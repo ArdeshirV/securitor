@@ -10,6 +10,7 @@ Statuses: NOT_STARTED / READY / IN_PROGRESS / BLOCKED / COMPLETED / CANCELLED / 
 - [COMPLETED] T-003 CMake + Qt 6 foundation, structured sources, CTest, smoke mode (build PASS, tests 2/2 PASS).
 - [COMPLETED] T-004 Core/UI separation module (`securitor_core`, Qt-free; core_unit PASS).
 - [COMPLETED] T-005 CI foundation (workflow config + CMakePresets; local configure/build/test PASS, GitHub Actions NOT_TESTED).
+- [COMPLETED] T-005a Fix optional libsecnet build: link dependency propagated via `securitor_core` PUBLIC; opt-in build verified 2/2 PASS in temp dir. Removed QML palette buttonText binding-loop warning.
 
 ## Milestone 2 — Initial Qt Prototype
 - [PARTIAL] T-006 Qt Quick/QML app shell: navigation, workspace view, editor view, file interface, settings, about, desktop/mobile adaptive layout (offscreen smoke PASS; interactive behavior NOT_TESTED).
@@ -40,7 +41,7 @@ Statuses: NOT_STARTED / READY / IN_PROGRESS / BLOCKED / COMPLETED / CANCELLED / 
 - [NOT_STARTED] T-020 Encrypted save/recovery policy (depends T-013).
 
 ## Milestone 7 — libsecnet Integration
-- [READY] T-021 libsecnet adapter for verified available capabilities (core lifecycle probe) — no fake features.
+- [PARTIAL] T-021 libsecnet adapter for verified available capabilities: `SecnetAdapter::status()` reports link state/version; optional build against committed libsecnet HEAD verified (temp out-of-tree build + tests PASS). Runtime networking use of TCP API not yet implemented.
 - [BLOCKED] T-022 TLS/session/transport integration (BLOCKED: B-002).
 
 ## Milestone 8-9 — Communication Core, P2P and File Transfer

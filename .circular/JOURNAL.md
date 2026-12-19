@@ -36,3 +36,8 @@
 - Added `goToLine` controller command emitting `cursorMoveRequested`; QML locates cursor; added "Go to line" spinbox.
 - Added line-number gutter beside editor (scroll-synced, monospace, no content access).
 - Verification: build PASS; CTest 2/2 PASS.
+
+## 2026-12-19 — Optional libsecnet build verification
+- Verified out-of-tree opt-in build with `-DSECNET_ROOT=/tmp/secnet-head -DSECNET_LIBRARY=/tmp/secnet-head-build/libsecnet.a` (committed HEAD export): found `securitor_core_tests` failed to link `secnet_version`.
+- Fixed CMake to link `${SECNET_LIBRARY}` PUBLIC on `securitor_core`; removed duplicate app-level link. Opt-in build + CTest 2/2 PASS; `nm` confirms `secnet_version` linked; smoke output clean.
+- Fixed QML palette `buttonText` self-binding warning in Main.qml.

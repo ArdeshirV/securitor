@@ -26,3 +26,7 @@ Result: PASS 2/2 (re-run after go-to-line/line gutter increment)
 ## Dependencies verification (read-only)
 - BENC: `git check-ignore` + `nm -g` confirmed public API symbols absent; blocker B-001.
 - libsecnet committed HEAD (`27496ff`) built from `git archive` in `/tmp/secnet-head`: CTest 2/2 PASS. Working tree WIP fails build (not used).
+
+## Opt-in libsecnet build (temp dir)
+- Command: `cmake -S . -B /tmp/securitor-secnet -DCMAKE_PREFIX_PATH=<Qt> -DSECNET_ROOT=/tmp/secnet-head -DSECNET_LIBRARY=/tmp/secnet-head-build/libsecnet.a && cmake --build ... && ctest ...`
+- Result: PASS build + 2/2 tests; `nm` shows `secnet_version` linked. Smoke output clean (no QML binding warning after fix).

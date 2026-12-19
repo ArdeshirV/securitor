@@ -21,7 +21,7 @@ ApplicationWindow {
     palette.base: app.theme === "dark" ? "#20232a" : "#ffffff"
     palette.text: app.theme === "dark" ? "#e8eaed" : "#1b1d21"
     palette.button: app.theme === "dark" ? "#2b303a" : "#e3e6eb"
-    palette.buttonText: palette.text
+    palette.buttonText: app.theme === "dark" ? "#e8eaed" : "#1b1d21"
 
     header: ToolBar {
         RowLayout {
