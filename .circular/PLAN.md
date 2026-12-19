@@ -37,7 +37,7 @@ Statuses: NOT_STARTED / READY / IN_PROGRESS / BLOCKED / COMPLETED / CANCELLED / 
 
 ## Milestone 6 — Document Editor
 - [PARTIAL] T-018 Document editor: TXT/Markdown/RTF open/save, multi-tab, Markdown preview (escaped raw HTML, http/https links only), line-ending preservation, line-number gutter, tab size, wrap, font size/theme, cursor line/column done; RTF-specific handling pending.
-- [PARTIAL] T-019 Search/replace UI with flags done; go-to-line, line-number gutter, cursor line/column done; match highlighting and find-wrap UX pending.
+- [PARTIAL] T-019 Search/replace UI with flags done; go-to-line, line-number gutter, cursor line/column done; current match highlighting (selection-based) implemented; find-wrap UX and multi-match highlighting pending.
 - [NOT_STARTED] T-020 Encrypted save/recovery policy (depends T-013).
 
 ## Milestone 7 — libsecnet Integration

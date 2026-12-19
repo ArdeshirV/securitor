@@ -52,3 +52,10 @@
 - Added `TextDocument::offsetToLineColumn` and unit test; exposed `cursorLine`/`cursorColumn` controller properties updated from editor cursor; displayed in editor info line.
 - Deduplicated T-018 plan entry (merged into Milestone 6).
 - Verification: build PASS; CTest 2/2 PASS.
+
+## 2026-12-19 — Search Match Highlighting
+- Added `searchMatchStart` and `searchMatchLength` properties to `AppController`, updated by `findNext`/`findPrevious`/`replaceAll`/document changes.
+- Added `Connections` in `EditorPage.qml` listening to `app.searchMatchStartChanged`, calling `editor.select()` to highlight the current match.
+- Cleared highlight on document change, tab switch, new document, replace all.
+- Note: Selection-based highlighting replaces user selection during find; multi-match highlighting and find-wrap UX remain pending.
+- Verification: build PASS; CTest 2/2 PASS.

@@ -29,6 +29,8 @@ class AppController : public QObject {
     Q_PROPERTY(QString documentState READ documentState NOTIFY documentChanged)
     Q_PROPERTY(QString documentError READ documentError NOTIFY documentChanged)
     Q_PROPERTY(int cursorLine READ cursorLine NOTIFY cursorChanged)
+    Q_PROPERTY(int searchMatchStart READ searchMatchStart NOTIFY searchMatchChanged)
+    Q_PROPERTY(int searchMatchLength READ searchMatchLength NOTIFY searchMatchChanged)
     Q_PROPERTY(int cursorColumn READ cursorColumn NOTIFY cursorChanged)
     Q_PROPERTY(int wordCount READ wordCount NOTIFY documentChanged)
     Q_PROPERTY(int charCount READ charCount NOTIFY documentChanged)
@@ -102,6 +104,8 @@ public:
     Q_INVOKABLE bool goToLine(int lineNumber);
     Q_INVOKABLE void updateCursor(int offset);
     int cursorLine() const { return cursorLine_; }
+    int searchMatchStart() const { return searchMatchStart_; }
+    int searchMatchLength() const { return searchMatchLength_; }
     int cursorColumn() const { return cursorColumn_; }
     Q_INVOKABLE bool findNext();
     Q_INVOKABLE bool findPrevious();
@@ -121,6 +125,7 @@ signals:
     void statusMessageChanged();
     void cursorMoveRequested(int position);
     void cursorChanged();
+    void searchMatchChanged();
 
 private:
     void setStatus(const QString &msg);
@@ -133,4 +138,6 @@ private:
     QString statusMessage_;
     int cursorLine_ = 1;
     int cursorColumn_ = 1;
+    int searchMatchStart_ = -1;
+    int searchMatchLength_ = 0;
 };

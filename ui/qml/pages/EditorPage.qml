@@ -134,6 +134,15 @@ Page {
                     leftPadding: lineNumbers.width + 12
                     onCursorPositionChanged: app.updateCursor(cursorPosition)
                 }
+                
+                Connections {
+                    target: app
+                    function onSearchMatchStartChanged() {
+                        if (app.searchMatchStart >= 0 && app.searchMatchLength > 0) {
+                            editor.select(app.searchMatchStart, app.searchMatchStart + app.searchMatchLength)
+                        }
+                    }
+                }
 
                 Item {
                     id: lineNumbers

@@ -113,6 +113,9 @@ void AppController::setDocumentText(const QString &v) {
         session_.newDocument();
     }
     session_.setActiveContent(v.toStdString());
+    searchMatchStart_ = -1;
+    searchMatchLength_ = 0;
+    emit searchMatchChanged();
     emit documentChanged();
     emit tabsChanged();
 }
@@ -268,6 +271,9 @@ bool AppController::openDocument(const QString &path) {
         }
     }
     session_.openDocument(p, content);
+    searchMatchStart_ = -1;
+    searchMatchLength_ = 0;
+    emit searchMatchChanged();
     recentFiles_.add(p, ext.toUpper().toStdString());
     infrastructure::FileStore::writeTextAtomic(recentStorePath().toStdString(), recentFiles_.serialize());
     setStatus(tr("Opened %1").arg(path));
@@ -346,6 +352,9 @@ bool AppController::saveDocumentAs(const QString &path) {
 
 void AppController::newDocument() {
     session_.newDocument();
+    searchMatchStart_ = -1;
+    searchMatchLength_ = 0;
+    emit searchMatchChanged();
     setStatus(tr("New document"));
     emit documentChanged();
     emit tabsChanged();
@@ -353,6 +362,9 @@ void AppController::newDocument() {
 
 void AppController::selectTab(int index) {
     if (!session_.setActive(index)) return;
+    searchMatchStart_ = -1;
+    searchMatchLength_ = 0;
+    emit searchMatchChanged();
     emit documentChanged();
     emit tabsChanged();
 }
@@ -399,9 +411,15 @@ bool AppController::findNext() {
     bool ok = core::DocumentSearch::find(doc->content(), searchQuery_.toStdString(),
                                          opts, 0, true, &range, &err);
     if (!ok) {
+        searchMatchStart_ = -1;
+        searchMatchLength_ = 0;
+        emit searchMatchChanged();
         setStatus(err.empty() ? tr("No match") : tr("Search error: %1").arg(QString::fromStdString(err)));
         return false;
     }
+    searchMatchStart_ = static_cast<int>(range.start);
+    searchMatchLength_ = static_cast<int>(range.length);
+    emit searchMatchChanged();
     setStatus(tr("Match at %1").arg(static_cast<qulonglong>(range.start)));
     return true;
 }
@@ -415,9 +433,15 @@ bool AppController::findPrevious() {
     bool ok = core::DocumentSearch::find(doc->content(), searchQuery_.toStdString(),
                                          opts, doc->content().size(), false, &range, &err);
     if (!ok) {
+        searchMatchStart_ = -1;
+        searchMatchLength_ = 0;
+        emit searchMatchChanged();
         setStatus(err.empty() ? tr("No match") : tr("Search error: %1").arg(QString::fromStdString(err)));
         return false;
     }
+    searchMatchStart_ = static_cast<int>(range.start);
+    searchMatchLength_ = static_cast<int>(range.length);
+    emit searchMatchChanged();
     setStatus(tr("Match at %1").arg(static_cast<qulonglong>(range.start)));
     return true;
 }
@@ -436,6 +460,9 @@ int AppController::replaceAll() {
     }
     if (n > 0) {
         session_.setActiveContent(text);
+        searchMatchStart_ = -1;
+        searchMatchLength_ = 0;
+        emit searchMatchChanged();
         emit documentChanged();
         emit tabsChanged();
     }
