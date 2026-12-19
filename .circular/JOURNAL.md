@@ -14,3 +14,8 @@
 - Updated `AppController` to manage document tabs via `DocumentSession`, exposing `tabs`, `activeTab`, `selectTab`, `closeTab`.
 - Added horizontal tab strip with close buttons to `EditorPage.qml`.
 - Verification: build PASS; CTest 2/2 PASS.
+
+## 2026-12-19 — Logging and CI foundation
+- Added Qt-free `core::Logger` (level filter, newline sanitization, bounded message size) wired into app startup/shutdown/exit; added `loggerWritesSanitizedLines` unit test.
+- Added `CMakePresets.json` and `.github/workflows/ci.yml` (CI execution NOT_TESTED locally).
+- Verification: build PASS; CTest 2/2 PASS.

@@ -9,7 +9,7 @@ Statuses: NOT_STARTED / READY / IN_PROGRESS / BLOCKED / COMPLETED / CANCELLED / 
 ## Milestone 1 — Architecture and Build Foundation
 - [COMPLETED] T-003 CMake + Qt 6 foundation, structured sources, CTest, smoke mode (build PASS, tests 2/2 PASS).
 - [COMPLETED] T-004 Core/UI separation module (`securitor_core`, Qt-free; core_unit PASS).
-- [NOT_STARTED] T-005 CI foundation (workflow config).
+- [COMPLETED] T-005 CI foundation (workflow config + CMakePresets; local configure/build/test PASS, GitHub Actions NOT_TESTED).
 
 ## Milestone 2 — Initial Qt Prototype
 - [PARTIAL] T-006 Qt Quick/QML app shell: navigation, workspace view, editor view, file interface, settings, about, desktop/mobile adaptive layout (offscreen smoke PASS; interactive behavior NOT_TESTED).
@@ -21,7 +21,7 @@ Statuses: NOT_STARTED / READY / IN_PROGRESS / BLOCKED / COMPLETED / CANCELLED / 
 - [COMPLETED] T-009a Multi-document tab session in core (`DocumentSession`) + QML tabs (core_unit + gui_smoke PASS).
 - [NOT_STARTED] T-010 Workspace domain model + metadata-protected storage abstraction.
 - [COMPLETED] T-011 Recent files list (no secrets/plaintext; serialization/pin/search/remove PASS).
-- [NOT_STARTED] T-012 Error handling and logging foundation (no secrets/plaintext content).
+- [COMPLETED] T-012 Logging/error foundation (`core::Logger`, line-sanitized, level-filtered, init in app; logger unit test PASS). Error handling via DocumentState + status messages.
 - [PARTIAL] T-018 Multi-document tabs implemented; TXT/Markdown/RTF editing basics present; Markdown preview, line numbers, font/theme UI, RTF handling pending.
 
 ## Milestone 4 — BENC Integration

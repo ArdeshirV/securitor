@@ -3,8 +3,8 @@
 - Version: 0.1.0 (unreleased)
 - Branch: main
 - Stage: Milestone 1/2 foundation in progress.
-- Implemented (source): multi-document tab session (`DocumentSession`), Qt-free core (`Settings` + atomic persistence, `DocumentSearch`, `TextDocument`, `RecentFiles`), `BencAdapter` capability probe (honest unavailable), optional `SecnetAdapter`, `FileStore`, Qt Quick/QML application shell with 6 pages (Workspace, Editor, Files, Communications, Settings, About), desktop sidebar + compact mobile top nav, `--smoke` mode.
-- Verified (Linux): CMake configure + build with Qt 6.12.1 PASS; CTest 2/2 PASS (`core_unit` [17 cases incl. tabs], `gui_smoke` offscreen).
-- NOT_TESTED: interactive GUI behavior beyond offscreen smoke, Windows/macOS/Android/iOS, libsecnet linked build (adapter compiled without SECNET_ROOT), file dialogs.
+- Implemented (source): `core::Logger` (level-filtered, sanitized lines, init/shutdown in app), CI workflow + CMakePresets, multi-document tab session (`DocumentSession`), Qt-free core (`Settings` + atomic persistence, `DocumentSearch`, `TextDocument`, `RecentFiles`), `BencAdapter` capability probe (honest unavailable), optional `SecnetAdapter`, `FileStore`, Qt Quick/QML application shell with 6 pages (Workspace, Editor, Files, Communications, Settings, About), desktop sidebar + compact mobile top nav, `--smoke` mode.
+- Verified (Linux): CMake configure + build with Qt 6.12.1 PASS; CTest 2/2 PASS (`core_unit` [18 cases incl. tabs/logger], `gui_smoke` offscreen).
+- NOT_TESTED: GitHub Actions CI run, interactive GUI behavior beyond offscreen smoke, Windows/macOS/Android/iOS, libsecnet linked build (adapter compiled without SECNET_ROOT), file dialogs.
 - BLOCKED: BENC integration (B-001); libsecnet advanced networking (B-002).
 - Next: interactive/expanded verification of core, logging/error foundation (T-012), persistence foundation (T-009), workspace model (T-010), editor enhancements (T-018/T-019), CI (T-005).

@@ -1,5 +1,6 @@
 #include "securitor/core/document_search.hpp"
 #include "securitor/core/document_session.hpp"
+#include "securitor/core/logger.hpp"
 #include "securitor/core/recent_files.hpp"
 #include "securitor/core/settings.hpp"
 #include "securitor/core/text_document.hpp"
@@ -29,6 +30,7 @@ private slots:
     void recentFiles();
     void adaptersReportHonestly();
     void documentSessionTabs();
+    void loggerWritesSanitizedLines();
 };
 
 void CoreTests::settingsValidate() {
@@ -266,6 +268,27 @@ void CoreTests::documentSessionTabs() {
     QVERIFY(session.close(0));
     QVERIFY(session.empty());
     QCOMPARE(session.activeIndex(), -1);
+}
+
+void CoreTests::loggerWritesSanitizedLines() {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const std::string path = (dir.path() + "/logs/app.log").toStdString();
+    std::string err;
+    QVERIFY2(core::Logger::init(path, core::LogLevel::Warning, &err), err.c_str());
+    QVERIFY(core::Logger::enabled());
+    core::Logger::log(core::LogLevel::Info, "filtered out");
+    core::Logger::log(core::LogLevel::Error, "line1\nline2");
+    core::Logger::shutdown();
+    QVERIFY(!core::Logger::enabled());
+    std::string out;
+    QVERIFY(infrastructure::FileStore::readText(path, &out, &err));
+    QVERIFY(out.find("filtered out") == std::string::npos);
+    QVERIFY(out.find("[ERROR] line1 line2") != std::string::npos);
+    // Newline injection neutralized: exactly one line written.
+    size_t lines = 0;
+    for (char c : out) if (c == '\n') ++lines;
+    QCOMPARE(lines, size_t(1));
 }
 
 QTEST_APPLESS_MAIN(CoreTests)

@@ -1,5 +1,7 @@
 #include "app/app_controller.hpp"
 
+#include "securitor/core/logger.hpp"
+
 #include <QCommandLineParser>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
@@ -20,6 +22,9 @@ int main(int argc, char **argv) {
     parser.addOption(smokeOpt);
     parser.process(app);
 
+    securitor::core::Logger::init(securitor::core::Logger::defaultPath(), securitor::core::LogLevel::Info);
+    securitor::core::Logger::log(securitor::core::LogLevel::Info, "Securitor application starting");
+
     QQuickStyle::setStyle(QStringLiteral("Basic"));
 
     AppController controller;
@@ -27,11 +32,15 @@ int main(int argc, char **argv) {
     engine.rootContext()->setContextProperty(QStringLiteral("app"), &controller);
     engine.load(QUrl(QStringLiteral("qrc:/qml/Main.qml")));
     if (engine.rootObjects().isEmpty()) {
+        securitor::core::Logger::log(securitor::core::LogLevel::Error, "QML root load failed");
         return 1;
     }
 
     if (parser.isSet(smokeOpt)) {
         QTimer::singleShot(100, &app, &QCoreApplication::quit);
     }
-    return app.exec();
+    const int rc = app.exec();
+    securitor::core::Logger::log(securitor::core::LogLevel::Info, "Securitor application exiting");
+    securitor::core::Logger::shutdown();
+    return rc;
 }

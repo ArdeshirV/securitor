@@ -1,0 +1,28 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 21, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "linux-qt6",
+      "displayName": "Linux Qt 6 (gcc_64)",
+      "generator": "Unix Makefiles",
+      "binaryDir": "${sourceDir}/build",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_PREFIX_PATH": "/home/asohishn/Documents/Apps/Qt/6.12/6.12.1/gcc_64",
+        "SECURITOR_BUILD_TESTS": "ON"
+      }
+    }
+  ],
+  "buildPresets": [{ "name": "linux-qt6", "configurePreset": "linux-qt6" }],
+  "testPresets": [
+    {
+      "name": "linux-qt6",
+      "configurePreset": "linux-qt6",
+      "environment": {
+        "QT_QPA_PLATFORM": "offscreen"
+      },
+      "output": { "outputOnFailure": true }
+    }
+  ]
+}
