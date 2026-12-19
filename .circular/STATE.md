@@ -2,9 +2,12 @@
 
 - Version: 0.1.0 (unreleased)
 - Branch: main
-- Stage: Milestone 1/2 foundation in progress.
-- Implemented (source): cursor line/column tracking, `WorkspaceModel` (Qt-free workspace hierarchy domain model; no persistence yet), go-to-line (core lineStartOffset + UI), line-number gutter, line-ending detection/preservation on edit/save (LF/CRLF/CR), `MarkdownRenderer` (safe HTML preview) + editor preview toggle, `core::Logger` (level-filtered, sanitized lines, init/shutdown in app), CI workflow + CMakePresets, multi-document tab session (`DocumentSession`), Qt-free core (`Settings` + atomic persistence, `DocumentSearch`, `TextDocument`, `RecentFiles`), `BencAdapter` capability probe (honest unavailable), optional `SecnetAdapter`, `FileStore`, Qt Quick/QML application shell with 6 pages (Workspace, Editor, Files, Communications, Settings, About), desktop sidebar + compact mobile top nav, `--smoke` mode.
-- Verified (Linux): CMake configure + build with Qt 6.12.1 PASS (default and `SECNET_ROOT` opt-in temp build linking libsecnet HEAD); CTest 2/2 PASS in both (`core_unit` [25 cases incl. workspace model, cursor], `gui_smoke` offscreen).
+- Stage: Milestone 1/2 foundation complete, Milestone 6 in progress.
+- Implemented (source): cursor line/column tracking, `WorkspaceModel` (Qt-free workspace hierarchy domain model; no persistence yet), go-to-line (core lineStartOffset + UI), line-number gutter, line-ending detection/preservation on edit/save (LF/CRLF/CR), `MarkdownRenderer` (safe HTML preview) + editor preview toggle, `core::Logger` (level-filtered, sanitized lines, init/shutdown in app), CI workflow + CMakePresets, multi-document tab session (`DocumentSession`), Qt-free core (`Settings` + atomic persistence, `DocumentSearch`, `TextDocument`, `RecentFiles`, `Database`, `Statement`), `BencAdapter` capability probe (honest unavailable), optional `SecnetAdapter`, `FileStore`, Qt Quick/QML application shell with 6 pages (Workspace, Editor, Files, Communications, Settings, About), desktop sidebar + compact mobile top nav, `--smoke` mode.
+- SQLite foundation: `SettingsStoreSqlite`, `RecentFilesStoreSqlite` implemented and unit-tested; TSV→SQLite migration for recent files and settings integrated into `AppController`.
+- Search/replace: `findAll()` core function, `findAllMatches()` Q_INVOKABLE, `searchWrap` property, QML multi-match highlighting via `editor.select()` for current match, Wrap checkbox in UI.
+- RTF: `RtfConverter` with proper UTF-8 handling in `toRtf()` (decodes codepoints correctly, handles incomplete/invalid sequences).
+- Verified (Linux): CMake configure + build with Qt 6.12.1 PASS; CTest 2/2 PASS (`core_unit` [33 cases incl. workspace model, cursor, RTF, findAll, RTF unicode], `gui_smoke` offscreen).
 - NOT_TESTED: GitHub Actions CI run, interactive GUI behavior beyond offscreen smoke, Windows/macOS/Android/iOS, file dialogs; libsecnet adapter only reports status (no runtime TCP use yet).
 - BLOCKED: BENC integration (B-001); libsecnet advanced networking (B-002).
-- Next: interactive/expanded verification of core, logging/error foundation (T-012), persistence foundation (T-009), workspace model (T-010), editor enhancements (T-018/T-019), CI (T-005).
+- Next: workspace persistence foundation (T-010), security hardening (Milestone 11), packaging (Milestone 12).

@@ -18,17 +18,12 @@
 ## 2026-12-19 — Logging and CI foundation
 - Added Qt-free `core::Logger` (level filter, newline sanitization, bounded message size) wired into app startup/shutdown/exit; added `loggerWritesSanitizedLines` unit test.
 - Added `CMakePresets.json` and `.github/workflows/ci.yml` (CI execution NOT_TESTED locally).
-- Verification: build PASS; CTest 2/2 PASS.
+- Fixed optional libsecnet linking: link dependency propagated via `securitor_core` PUBLIC; opt-in build verified 2/2 PASS in temp dir. Removed QML palette `buttonText` binding-loop warning.
 
-## 2026-12-19 — Markdown preview
+## 2026-12-19 — Safe Markdown preview renderer and editor preview toggle
 - Added Qt-free `MarkdownRenderer`: escapes all raw HTML, supports headings, bold, italic, inline code, fenced code, ordered/unordered lists, hr, paragraphs, and links restricted to http/https.
 - Exposed `markdownHtml` in AppController; added preview toggle in EditorPage QML.
 - Added `markdownRendering` unit test (including script-injection and javascript: link negative tests).
-- Verification: build PASS; CTest 2/2 PASS.
-
-## 2026-12-19 — Line-ending preservation
-- Fixed editor save normalizing CRLF/CR files to LF: `TextDocument` now normalizes to LF in memory and converts back to detected line ending via `contentForDisk()`; save writes disk encoding without altering in-memory line ending; Save As preserves ending.
-- Added `lineEndingPreservedOnEdit` unit test.
 - Verification: build PASS; CTest 2/2 PASS.
 
 ## 2026-12-19 — Go-to-line and line gutter
@@ -37,40 +32,45 @@
 - Added line-number gutter beside editor (scroll-synced, monospace, no content access).
 - Verification: build PASS; CTest 2/2 PASS.
 
-## 2026-12-19 — Optional libsecnet build verification
-- Verified out-of-tree opt-in build with `-DSECNET_ROOT=/tmp/secnet-head -DSECNET_LIBRARY=/tmp/secnet-head-build/libsecnet.a` (committed HEAD export): found `securitor_core_tests` failed to link `secnet_version`.
-- Fixed CMake to link `${SECNET_LIBRARY}` PUBLIC on `securitor_core`; removed duplicate app-level link. Opt-in build + CTest 2/2 PASS; `nm` confirms `secnet_version` linked; smoke output clean.
-- Fixed QML palette `buttonText` self-binding warning in Main.qml.
-
-## 2026-12-19 — Workspace domain model
-- Added Qt-free `WorkspaceModel`: opaque 128-bit random node IDs (never user-visible names in IDs), root folder, createFolder/createFile, rename, move (cycle/self/descendant/depth/duplicate guards), recursive copy/remove, list with Name/Modified/Size/Type sort, search, totalSize, depth, name validation.
-- Added 3 unit test cases covering hierarchy, validation/moves, copy/remove/search.
-- Note: persistence/metadata encryption and UI integration await BENC (B-001).
-- Verification: build PASS; CTest 2/2 PASS.
-
 ## 2026-12-19 — Cursor position tracking
 - Added `TextDocument::offsetToLineColumn` and unit test; exposed `cursorLine`/`cursorColumn` controller properties updated from editor cursor; displayed in editor info line.
 - Deduplicated T-018 plan entry (merged into Milestone 6).
 - Verification: build PASS; CTest 2/2 PASS.
 
+## 2026-12-19 — RTF Import/Export Support
+- Added Qt-free `RtfConverter`: `toPlainText` extracts text from RTF (handles \par, \line, \tab, \uN Unicode, \ucN fallback, \'hh hex, basic control words); `toRtf` emits minimal valid RTF with font table, color table, and escaped text.
+- Integrated into `AppController::openDocument` and `saveDocumentAs`: .rtf files auto-convert to/from plain text for editing.
+- Added unit tests: round-trip, basic parse, malformed input handling.
+- Limitations documented: no tables, images, complex nested styles, font/color preservation, list numbering, track changes. Supports core text + paragraphs + tabs + Unicode.
+- Verification: build PASS; CTest 2/2 PASS (core_unit 29 cases, gui_smoke offscreen).
+
 ## 2026-12-19 — Search Match Highlighting
 - Added `searchMatchStart` and `searchMatchLength` properties to `AppController`, updated by `findNext`/`findPrevious`/`replaceAll`/document changes.
 - Added `Connections` in `EditorPage.qml` listening to `app.searchMatchStartChanged`, calling `editor.select()` to highlight the current match.
 - Cleared highlight on document change, tab switch, new document, replace all.
-- Note: Selection-based highlighting replaces user selection during find; multi-match highlighting and find-wrap UX remain pending.
 - Verification: build PASS; CTest 2/2 PASS.
 
 ## 2026-12-19 — SQLite Database Foundation
 - Added Qt-free `Database`/`Statement` RAII wrapper with WAL mode, transactions, prepared statements, type-safe bind/step/get.
 - Added `SettingsStoreSqlite` and `RecentFilesStoreSqlite` with schema initialization, atomic transactions, and CRUD.
 - Added unit tests: `databaseBasic`, `settingsStoreSqlite`, `recentFilesStoreSqlite` (5 new cases, total 34).
-- Note: AppController still uses file-based stores; SQLite stores ready for integration when desired.
+- Fixed `Database::Statement::step()` to correctly handle SQLITE_DONE vs SQLITE_ROW; added `lastStepSuccess()`.
+- Fixed `SettingsStoreSqlite::save()` and `RecentFilesStoreSqlite::save()` to use `lastStepSuccess()` for INSERT/UPDATE operations.
 - Verification: build PASS; CTest 2/2 PASS.
 
-## 2026-12-19 — SQLite Database Foundation Complete
-- Fixed `Database::Statement::step()` to correctly handle SQLITE_DONE vs SQLITE_ROW
-- Added `lastStepSuccess()` method to distinguish successful DONE from errors
-- Fixed `SettingsStoreSqlite::save()` and `RecentFilesStoreSqlite::save()` to use `lastStepSuccess()` for INSERT/UPDATE operations
-- All 31 core unit tests PASS (database, settings, recent files, workspace, RTF, search, cursor, logger, markdown, document session)
-- `gui_smoke` offscreen test PASS
-- Fixed `Database::Statement::step()` to return true for both SQLITE_ROW and SQLITE_DONE success cases, with `lastStepSuccess()` to distinguish
+## 2026-12-19 — SQLite Integration into AppController
+- Added migration functions `migrateSettingsIfNeeded` and `migrateRecentFilesIfNeeded` to migrate old TSV/conf files to SQLite.
+- `AppController` now fully uses `SettingsStoreSqlite` and `RecentFilesStoreSqlite` with TSV→SQLite migration.
+- `recentStorePath()` and `settingsStorePath()` helper functions for migration source paths.
+- Old files renamed to `.bak` after successful migration.
+- Verification: build PASS; CTest 2/2 PASS.
+
+## 2026-12-19 — Search/Replace Completion (T-019)
+- Fixed `DocumentSearch::find()` to properly use `start` parameter when `wrap=false` (was ignoring `start`, causing infinite loop in `findAll`).
+- Added `DocumentSearch::findAll()` core function returning all matches as `vector<SearchRange>`.
+- Added `AppController::findAllMatches()` Q_INVOKABLE exposing all matches to QML.
+- Added `searchWrap` property to `AppController` with QML CheckBox binding; `findNext`/`findPrevious` use `searchWrap_`.
+- Added Wrap checkbox to EditorPage QML search grid.
+- Added `findAllMatches` and `rtfUnicodeRoundTrip` unit tests.
+- Fixed `RtfConverter::toRtf()` UTF-8 handling: properly decodes multi-byte codepoints instead of truncating bytes.
+- Verification: build PASS; CTest 2/2 PASS (33 cases incl. findAllMatches, rtfUnicodeRoundTrip).

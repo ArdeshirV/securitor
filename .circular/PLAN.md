@@ -18,13 +18,12 @@ Statuses: NOT_STARTED / READY / IN_PROGRESS / BLOCKED / COMPLETED / CANCELLED / 
 - [COMPLETED] T-008 Document editor core: state tracking, search/replace (case, whole-word, regex, next/prev), line endings, counts (core_unit PASS).
 
 ## Milestone 3 — Application Core
-- [PARTIAL] T-009 Persistence/database foundation: SQLite abstraction (`Database`, `Statement`) with RAII, WAL mode, transactions; `SettingsStoreSqlite` and `RecentFilesStoreSqlite` implemented and unit-tested (31 core tests PASS); integration into AppController pending.
+- [PARTIAL] T-009 Persistence/database foundation: SQLite abstraction (`Database`, `Statement`) with RAII, WAL mode, transactions; `SettingsStoreSqlite` and `RecentFilesStoreSqlite` implemented and unit-tested; TSV→SQLite migration for recent files and settings implemented.
 - [COMPLETED] T-009a Multi-document tab session in core (`DocumentSession`) + QML tabs (core_unit + gui_smoke PASS).
-- [COMPLETED] T-009b Markdown renderer (`MarkdownRenderer`) with HTML escaping and safe link filtering; preview toggle in editor (unit tests + gui_smoke PASS).
+- [COMPLETED] T-009b SQLite integration into AppController (migration from TSV to SQLite, TSV→SQLite migration for recent files and settings).
 - [PARTIAL] T-010 Workspace domain model (`WorkspaceModel`: opaque IDs, folder hierarchy up to depth 64, create/rename/move/copy/remove, duplicate/name/cycle/depth validation, list/sort/search/total size) — unit tests PASS. Encrypted metadata persistence/UI integration depends on BENC (B-001).
 - [COMPLETED] T-011 Recent files list (no secrets/plaintext; serialization/pin/search/remove PASS).
 - [COMPLETED] T-012 Logging/error foundation (`core::Logger`, line-sanitized, level-filtered, init in app; logger unit test PASS). Error handling via DocumentState + status messages.
-- [DUPLICATE-REMOVED] T-018 (Milestone 2 entry merged into Milestone 6 T-018 to avoid duplicate task id).
 
 ## Milestone 4 — BENC Integration
 - [BLOCKED] T-013 BENC adapter + verified memory API integration (BLOCKED: B-001).
@@ -36,8 +35,8 @@ Statuses: NOT_STARTED / READY / IN_PROGRESS / BLOCKED / COMPLETED / CANCELLED / 
 - [BLOCKED] T-017 Workspace metadata privacy (opaque physical names/encrypted index) (depends T-013).
 
 ## Milestone 6 — Document Editor
-- [PARTIAL] T-018 Document editor: TXT/Markdown/RTF open/save, multi-tab, Markdown preview (escaped raw HTML, http/https links only), line-ending preservation, line-number gutter, tab size, wrap, font size/theme, cursor line/column done; RTF-specific handling pending.
-- [PARTIAL] T-019 Search/replace UI with flags done; go-to-line, line-number gutter, cursor line/column done; current match highlighting (selection-based) implemented; find-wrap UX and multi-match highlighting pending.
+- [PARTIAL] T-018 Document editor: TXT/Markdown/RTF open/save, multi-tab, Markdown preview (escaped raw HTML, http/https links only), line-ending preservation, line-number gutter, tab size, wrap, font size/theme, cursor line/column done; RTF Unicode handling in toRtf fixed.
+- [COMPLETED] T-019 Search/replace UI with flags done; go-to-line, line-number gutter, cursor line/column done; current match highlighting (selection-based) implemented; find-wrap UX (searchWrap property + QML CheckBox) COMPLETED; multi-match highlighting (findAll/findAllMatches) COMPLETED.
 - [NOT_STARTED] T-020 Encrypted save/recovery policy (depends T-013).
 
 ## Milestone 7 — libsecnet Integration

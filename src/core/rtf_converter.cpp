@@ -124,12 +124,49 @@ std::string RtfConverter::toRtf(const std::string &plainText, std::string *error
     out += "{\\fonttbl {\\f0 DejaVu Sans;}} ";
     out += "{\\colortbl;\\red0\\green0\\blue0;} ";
     out += "\\f0 \\fs24 ";
-    for (char c : plainText) {
-        if (c == '\n') out += "\\par ";
-        else if (c == '\r') {}
-        else if (c == '\\' || c == '{' || c == '}') { out += '\\'; out += c; }
-        else if (static_cast<unsigned char>(c) >= 0x80) { out += "\\u"; out += std::to_string(static_cast<unsigned char>(c)); out += "?"; }
-        else out += c;
+
+    // Process UTF-8 string properly - decode codepoints
+    for (size_t i = 0; i < plainText.size(); ) {
+        unsigned char c = static_cast<unsigned char>(plainText[i]);
+        uint32_t codepoint = 0;
+        size_t seqLen = 0;
+
+        if (c < 0x80) {
+            codepoint = c;
+            seqLen = 1;
+        } else if ((c & 0xE0) == 0xC0) {
+            if (i + 1 >= plainText.size()) { if (error) *error = "incomplete UTF-8 sequence"; return {}; }
+            codepoint = ((c & 0x1F) << 6) | (static_cast<unsigned char>(plainText[i+1]) & 0x3F);
+            seqLen = 2;
+        } else if ((c & 0xF0) == 0xE0) {
+            if (i + 2 >= plainText.size()) { if (error) *error = "incomplete UTF-8 sequence"; return {}; }
+            codepoint = ((c & 0x0F) << 12) | ((static_cast<unsigned char>(plainText[i+1]) & 0x3F) << 6) | (static_cast<unsigned char>(plainText[i+2]) & 0x3F);
+            seqLen = 3;
+        } else if ((c & 0xF8) == 0xF0) {
+            if (i + 3 >= plainText.size()) { if (error) *error = "incomplete UTF-8 sequence"; return {}; }
+            codepoint = ((c & 0x07) << 18) | ((static_cast<unsigned char>(plainText[i+1]) & 0x3F) << 12) | ((static_cast<unsigned char>(plainText[i+2]) & 0x3F) << 6) | (static_cast<unsigned char>(plainText[i+3]) & 0x3F);
+            seqLen = 4;
+        } else {
+            if (error) *error = "invalid UTF-8 sequence";
+            return {};
+        }
+
+        if (codepoint == '\n') {
+            out += "\\par ";
+        } else if (codepoint == '\r') {
+            // Skip
+        } else if (codepoint == '\\' || codepoint == '{' || codepoint == '}') {
+            out += '\\';
+            out += static_cast<char>(codepoint);
+        } else if (codepoint >= 0x80) {
+            out += "\\u";
+            out += std::to_string(codepoint);
+            out += "?";
+        } else {
+            out += static_cast<char>(codepoint);
+        }
+
+        i += seqLen;
     }
     out += "}";
     return out;

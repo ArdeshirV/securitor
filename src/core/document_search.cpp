@@ -1,4 +1,5 @@
 #include "securitor/core/document_search.hpp"
+#include <iostream>
 
 #include <cctype>
 #include <regex>
@@ -28,6 +29,7 @@ std::string lower(std::string s) {
 
 bool DocumentSearch::find(const std::string &text, const std::string &pattern,
                           const SearchOptions &opts, size_t start, bool forward,
+                          bool wrap,
                           SearchRange *out, std::string *error) {
     if (!out) {
         if (error) *error = "null output";
@@ -42,34 +44,53 @@ bool DocumentSearch::find(const std::string &text, const std::string &pattern,
             auto flags = std::regex::ECMAScript;
             if (!opts.caseSensitive) flags |= std::regex::icase;
             std::regex re(pattern, flags);
-            if (forward) {
-                size_t pos = start <= text.size() ? start : text.size();
-                for (auto it = std::sregex_iterator(text.begin() + static_cast<long>(pos), text.end(), re);
-                     it != std::sregex_iterator(); ++it) {
-                    size_t p = static_cast<size_t>(it->position()) + pos;
-                    size_t l = static_cast<size_t>(it->length());
-                    if (opts.wholeWord && !isWholeWord(text, p, l)) continue;
-                    out->start = p;
-                    out->length = l;
-                    return true;
-                }
-                return false;
+            auto regexSearchOnce = [&](size_t from, size_t to, bool fwd) -> bool {
+        if (fwd) {
+            size_t pos = from <= text.size() ? from : text.size();
+            for (auto it = std::sregex_iterator(text.begin() + static_cast<long>(pos), text.end(), re);
+                 it != std::sregex_iterator(); ++it) {
+                size_t p = static_cast<size_t>(it->position()) + pos;
+                size_t l = static_cast<size_t>(it->length());
+                if (p > to) break;
+                if (opts.wholeWord && !isWholeWord(text, p, l)) continue;
+                out->start = p;
+                out->length = l;
+                return true;
             }
+            return false;
+        } else {
             SearchRange best;
             bool found = false;
-            size_t limit = start < text.size() ? start : text.size();
+            size_t limit = from < text.size() ? from : text.size();
             for (auto it = std::sregex_iterator(text.begin(), text.end(), re);
                  it != std::sregex_iterator(); ++it) {
                 size_t p = static_cast<size_t>(it->position());
                 size_t l = static_cast<size_t>(it->length());
-                if (p + l > limit) break;
-                if (opts.wholeWord && !isWholeWord(text, p, l)) continue;
-                best.start = p;
-                best.length = l;
-                found = true;
+                if (p >= to && p + l <= limit) {
+                    if (opts.wholeWord && !isWholeWord(text, p, l)) continue;
+                    best.start = p;
+                    best.length = l;
+                    found = true;
+                }
+                if (p >= limit) break;
             }
             if (found) *out = best;
             return found;
+        }
+    };
+
+    if (!wrap) {
+        return regexSearchOnce(start, text.size(), forward);
+    }
+
+    // Wrap search for regex
+    if (forward) {
+        if (regexSearchOnce(start, text.size(), true)) return true;
+        return regexSearchOnce(0, start, true);
+    } else {
+        if (regexSearchOnce(0, start, false)) return true;
+        return regexSearchOnce(start, text.size(), false);
+    }
         } catch (const std::regex_error &e) {
             if (error) *error = std::string("invalid regular expression: ") + e.what();
             return false;
@@ -78,36 +99,59 @@ bool DocumentSearch::find(const std::string &text, const std::string &pattern,
 
     std::string hay = opts.caseSensitive ? text : lower(text);
     std::string needle = opts.caseSensitive ? pattern : lower(pattern);
-    if (forward) {
-        size_t pos = start <= hay.size() ? start : hay.size();
-        while (pos <= hay.size()) {
-            size_t p = hay.find(needle, pos);
-            if (p == std::string::npos) return false;
-            if (!opts.wholeWord || isWholeWord(text, p, needle.size())) {
-                out->start = p;
+    auto searchOnce = [&hay, &needle, &opts, &text, out](size_t from, size_t to, bool fwd) -> bool {
+        if (fwd) {
+            size_t pos = from <= hay.size() ? from : hay.size();
+            while (pos <= to) {
+                size_t p = hay.find(needle, pos);
+                if (p == std::string::npos || p > to) return false;
+                if (!opts.wholeWord || isWholeWord(text, p, needle.size())) {
+                    out->start = p;
+                    out->length = needle.size();
+                    return true;
+                }
+                pos = p + 1;
+            }
+            return false;
+        } else {
+            // Backward search: find the LAST occurrence strictly before 'to' and at or after 'from'
+            // (match at 'to' is not "previous" - it's at the cursor)
+            size_t upperBound = to < text.size() ? to : text.size();
+            size_t lowerBound = from < text.size() ? from : 0;
+            size_t lastMatch = std::string::npos;
+            size_t p = hay.find(needle);
+            while (p != std::string::npos) {
+                if (p >= lowerBound && p < upperBound && (!opts.wholeWord || isWholeWord(text, p, needle.size()))) {
+                    lastMatch = p;
+                    }
+                if (p >= upperBound) break;
+                p = hay.find(needle, p + 1);
+            }
+            if (lastMatch != std::string::npos) {
+                out->start = lastMatch;
                 out->length = needle.size();
                 return true;
             }
-            pos = p + 1;
+            return false;
         }
-        return false;
+    };
+
+    if (!wrap) {
+        return searchOnce(start, text.size(), forward);
     }
-    size_t limit = start < text.size() ? start : text.size();
-    size_t searchEnd = limit;
-    bool found = false;
-    SearchRange best;
-    size_t p = hay.find(needle);
-    while (p != std::string::npos) {
-        if (p + needle.size() <= limit && (!opts.wholeWord || isWholeWord(text, p, needle.size()))) {
-            best.start = p;
-            best.length = needle.size();
-            found = true;
-        }
-        if (p >= searchEnd) break;
-        p = hay.find(needle, p + 1);
+
+    // Wrap search
+    if (forward) {
+        // Search from start to end
+        if (searchOnce(start, text.size(), true)) return true;
+        // Wrap to beginning
+        return searchOnce(0, start, true);
+    } else {
+        // Search from start to beginning
+        if (searchOnce(0, start, false)) return true;
+        // Wrap to end
+        return searchOnce(start, text.size(), false);
     }
-    if (found) *out = best;
-    return found;
 }
 
 size_t DocumentSearch::replaceAll(std::string *text, const std::string &pattern,
@@ -183,7 +227,29 @@ size_t DocumentSearch::replaceAll(std::string *text, const std::string &pattern,
         ++count;
     }
     if (count > 0) *text = result;
-    return count;
+        return count;
+    }
+
+std::vector<SearchRange> DocumentSearch::findAll(const std::string &text, const std::string &pattern,
+                                                 const SearchOptions &opts, std::string *error) {
+    std::vector<SearchRange> matches;
+    if (pattern.empty()) {
+        if (error) *error = "empty search pattern";
+        return matches;
+    }
+
+    SearchRange range;
+    std::string err;
+    size_t start = 0;
+    while (true) {
+        bool ok = find(text, pattern, opts, start, true, false, &range, &err);
+        if (!ok) break;
+        matches.push_back(range);
+        if (range.start + range.length >= text.size()) break;
+        start = range.start + range.length;
+        if (start >= text.size()) break;
+    }
+    return matches;
 }
 
 } // namespace securitor::core

@@ -42,6 +42,8 @@ private slots:
     void lineEndingPreservedOnEdit();
     void lineStartOffsets();
     void offsetToLineColumn();
+    void findAllMatches();
+    void rtfUnicodeRoundTrip();
     void databaseBasic();
     void settingsStoreSqlite();
     void recentFilesStoreSqlite();
@@ -161,14 +163,14 @@ void CoreTests::lineEndingDetection() {
 void CoreTests::searchPlain() {
     core::SearchOptions opts;
     core::SearchRange r;
-    QVERIFY(core::DocumentSearch::find("abc ABC abc", "abc", opts, 0, true, &r));
+    QVERIFY(core::DocumentSearch::find("abc ABC abc", "abc", opts, 0, true, true, &r));
     QCOMPARE(r.start, size_t(0));
     QCOMPARE(r.length, size_t(3));
-    QVERIFY(core::DocumentSearch::find("abc ABC abc", "abc", opts, 1, true, &r));
+    QVERIFY(core::DocumentSearch::find("abc ABC abc", "abc", opts, 1, true, true, &r));
     QCOMPARE(r.start, size_t(4));
-    QVERIFY(!core::DocumentSearch::find("abc", "zzz", opts, 0, true, &r));
+    QVERIFY(!core::DocumentSearch::find("abc", "zzz", opts, 0, true, true, &r));
     std::string err;
-    QVERIFY(!core::DocumentSearch::find("abc", "", opts, 0, true, &r, &err));
+    QVERIFY(!core::DocumentSearch::find("abc", "", opts, 0, true, true, &r, &err));
     QVERIFY(!err.empty());
 }
 
@@ -176,14 +178,14 @@ void CoreTests::searchCaseWholeWord() {
     core::SearchOptions opts;
     opts.caseSensitive = true;
     core::SearchRange r;
-    QVERIFY(core::DocumentSearch::find("abc ABC abc", "ABC", opts, 0, true, &r));
+    QVERIFY(core::DocumentSearch::find("abc ABC abc", "ABC", opts, 0, true, true, &r));
     QCOMPARE(r.start, size_t(4));
 
     core::SearchOptions w;
     w.wholeWord = true;
-    QVERIFY(core::DocumentSearch::find("cat scatter cat", "cat", w, 0, true, &r));
+    QVERIFY(core::DocumentSearch::find("cat scatter cat", "cat", w, 0, true, true, &r));
     QCOMPARE(r.start, size_t(0));
-    QVERIFY(core::DocumentSearch::find("cat scatter cat", "cat", w, 1, true, &r));
+    QVERIFY(core::DocumentSearch::find("cat scatter cat", "cat", w, 1, true, true, &r));
     QCOMPARE(r.start, size_t(12));
 }
 
@@ -191,23 +193,25 @@ void CoreTests::searchRegex() {
     core::SearchOptions opts;
     opts.regex = true;
     core::SearchRange r;
-    QVERIFY(core::DocumentSearch::find("x123y abc45", "[0-9]+", opts, 0, true, &r));
+    QVERIFY(core::DocumentSearch::find("x123y abc45", "[0-9]+", opts, 0, true, true, &r));
     QCOMPARE(r.start, size_t(1));
     QCOMPARE(r.length, size_t(3));
 
     std::string err;
-    QVERIFY(!core::DocumentSearch::find("abc", "(", opts, 0, true, &r, &err));
+    QVERIFY(!core::DocumentSearch::find("abc", "(", opts, 0, true, true, &r, &err));
     QVERIFY(err.find("invalid regular expression") != std::string::npos);
 }
 
 void CoreTests::searchBackward() {
     core::SearchOptions opts;
     core::SearchRange r;
-    QVERIFY(core::DocumentSearch::find("abc abc abc", "abc", opts, 7, false, &r));
+    QVERIFY(core::DocumentSearch::find("abc abc abc", "abc", opts, 7, false, true, &r));
     QCOMPARE(r.start, size_t(4));
-    QVERIFY(core::DocumentSearch::find("abc abc abc", "abc", opts, 4, false, &r));
+    QVERIFY(core::DocumentSearch::find("abc abc abc", "abc", opts, 4, false, true, &r));
     QCOMPARE(r.start, size_t(0));
-    QVERIFY(!core::DocumentSearch::find("abc abc", "abc", opts, 0, false, &r));
+    // Searching backward from position 0 with wrap should find the last occurrence
+    QVERIFY(core::DocumentSearch::find("abc abc", "abc", opts, 0, false, true, &r));
+    QCOMPARE(r.start, size_t(4));
 }
 
 void CoreTests::replaceAllPlain() {
@@ -591,6 +595,49 @@ void CoreTests::recentFilesStoreSqlite() {
     QVERIFY2(store.load(&loaded2, &err), err.c_str());
     QCOMPARE(loaded2.entries().size(), size_t(3));
     QCOMPARE(loaded2.entries()[0].path, std::string("/c.txt"));
+}
+
+void CoreTests::findAllMatches() {
+    std::string text = "abc def abc ghi abc";
+    core::SearchOptions opts;
+    std::string err;
+    auto matches = core::DocumentSearch::findAll(text, "abc", opts, &err);
+    QVERIFY(err.empty());
+    QCOMPARE(matches.size(), size_t(3));
+    QCOMPARE(matches[0].start, size_t(0));
+    QCOMPARE(matches[1].start, size_t(8));
+    QCOMPARE(matches[2].start, size_t(16));
+    // Test with case sensitive
+    opts.caseSensitive = true;
+    matches = core::DocumentSearch::findAll("abc ABC abc", "abc", opts, &err);
+    QCOMPARE(matches.size(), size_t(2));
+    // Test with whole word
+    opts.caseSensitive = false;
+    opts.wholeWord = true;
+    matches = core::DocumentSearch::findAll("abc abcdef abc", "abc", opts, &err);
+    QCOMPARE(matches.size(), size_t(2));
+    // Test regex
+    opts.regex = true;
+    opts.wholeWord = false;
+    matches = core::DocumentSearch::findAll("a1 b22 c333", "[0-9]+", opts, &err);
+    QCOMPARE(matches.size(), size_t(3));
+}
+
+void CoreTests::rtfUnicodeRoundTrip() {
+    // Test basic Unicode round-trip
+    std::string plain = "Hello World\ncafé naïve résumé 🎉";
+    std::string err;
+    std::string rtf = core::RtfConverter::toRtf(plain, &err);
+    QVERIFY(err.empty());
+    QVERIFY(!rtf.empty());
+    std::string back = core::RtfConverter::toPlainText(rtf, &err);
+    QVERIFY(err.empty());
+    // Check that key Unicode characters are preserved
+    QVERIFY(back.find("café") != std::string::npos);
+    QVERIFY(back.find("naïve") != std::string::npos);
+    QVERIFY(back.find("résumé") != std::string::npos);
+    // Emoji may not survive round-trip in this simple implementation, but shouldn't crash
+    QVERIFY(!back.empty());
 }
 
 QTEST_APPLESS_MAIN(CoreTests)

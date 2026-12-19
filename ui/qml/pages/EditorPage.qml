@@ -254,6 +254,12 @@ Page {
                 onToggled: app.searchRegex = checked
                 font.pixelSize: app.fontSize
             }
+            CheckBox {
+                text: "Wrap"
+                checked: app.searchWrap
+                onToggled: app.searchWrap = checked
+                font.pixelSize: app.fontSize
+            }
         }
     }
 }

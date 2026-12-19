@@ -19,14 +19,11 @@ Command:
 ```sh
 ctest --test-dir build --output-on-failure
 ```
-Result: PASS 2/2 (re-run after workspace domain model increment)
-- `core_unit` (QtTest, 16 cases: settings validation/round-trip/store, atomic file store, text document state/stats, line endings, plain/case/whole-word/regex/backward search, replace all plain/regex, recent files, honest adapter reporting): PASS 0.00s.
-- `gui_smoke` (`QT_QPA_PLATFORM=offscreen SECURITOR_CONFIG_DIR=build/test-config ./securitor --smoke`): PASS 0.24s.
+Result: PASS 2/2
+- `core_unit` (QtTest, 33 cases): PASS 0.01s
+  - settings validation/round-trip/store, atomic file store, text document state/stats, line endings, plain/case/whole-word/regex/backward search, replace all plain/regex, recent files, honest adapter reporting, findAll matches, RTF unicode round-trip, database basic, settings SQLite, recent files SQLite
+- `gui_smoke` (`QT_QPA_PLATFORM=offscreen SECURITOR_CONFIG_DIR=build/test-config ./securitor --smoke`): PASS 0.56s
 
 ## Dependencies verification (read-only)
 - BENC: `git check-ignore` + `nm -g` confirmed public API symbols absent; blocker B-001.
-- libsecnet committed HEAD (`27496ff`) built from `git archive` in `/tmp/secnet-head`: CTest 2/2 PASS. Working tree WIP fails build (not used).
-
-## Opt-in libsecnet build (temp dir)
-- Command: `cmake -S . -B /tmp/securitor-secnet -DCMAKE_PREFIX_PATH=<Qt> -DSECNET_ROOT=/tmp/secnet-head -DSECNET_LIBRARY=/tmp/secnet-head-build/libsecnet.a && cmake --build ... && ctest ...`
-- Result: PASS build + 2/2 tests; `nm` shows `secnet_version` linked. Smoke output clean (no QML binding warning after fix).
+- libsecnet committed HEAD (`27496ff`) built from `git archive` in `/tmp/secnet-head`: CTest 2/2 PASS. Working tree WIP fails to build (`src/core/time.c`, `test_async.c`); Securitor uses only committed HEAD interface and reports feature unavailability honestly.

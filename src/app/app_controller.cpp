@@ -18,12 +18,97 @@ using namespace securitor;
 
 namespace {
 
-QString recentStorePath() {
+QString configDir() {
     const QString dir = qEnvironmentVariable("SECURITOR_CONFIG_DIR");
     const QString base = dir.isEmpty()
         ? QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation)
         : dir;
-    return QDir(base).filePath("recent.tsv");
+    return base;
+}
+
+QString recentStorePath() {
+    return QDir(configDir()).filePath("recent.tsv");
+}
+
+QString settingsStorePath() {
+    return QDir(configDir()).filePath("settings.conf");
+}
+
+bool migrateRecentFilesIfNeeded(const QString &tsvPath, const std::string &dbPath, std::string *error) {
+    QFile tsvFile(tsvPath);
+    if (!tsvFile.exists()) {
+        return true; // Nothing to migrate
+    }
+    if (!tsvFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        if (error) *error = "failed to open recent.tsv for migration";
+        return false;
+    }
+
+    core::RecentFiles recent(50);
+    QTextStream in(&tsvFile);
+    while (!in.atEnd()) {
+        QString line = in.readLine().trimmed();
+        if (line.isEmpty()) continue;
+        QStringList parts = line.split('\t');
+        if (parts.size() != 3) continue;
+        bool pinned = parts[0] == "1";
+        QString type = parts[1];
+        QString path = parts[2];
+        if (!path.isEmpty()) {
+            recent.add(path.toStdString(), type.toStdString());
+            recent.setPinned(path.toStdString(), pinned);
+        }
+    }
+    tsvFile.close();
+
+    core::RecentFilesStoreSqlite store(dbPath);
+    std::string err;
+    if (!store.initialize(&err) || !store.save(recent, &err)) {
+        if (error) *error = "failed to save migrated recent files: " + err;
+        return false;
+    }
+
+    // Rename old file to .bak after successful migration
+    if (!tsvFile.rename(tsvPath + ".bak")) {
+        if (error) *error = "failed to rename recent.tsv after migration";
+        return false;
+    }
+    return true;
+}
+
+bool migrateSettingsIfNeeded(const QString &confPath, const std::string &dbPath, std::string *error) {
+    QFile confFile(confPath);
+    if (!confFile.exists()) {
+        return true; // Nothing to migrate
+    }
+    if (!confFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        if (error) *error = "failed to open settings.conf for migration";
+        return false;
+    }
+
+    core::Settings settings;
+    QTextStream in(&confFile);
+    QString content = in.readAll();
+    confFile.close();
+
+    std::string err;
+    if (!core::Settings::deserialize(content.toStdString(), &settings, &err)) {
+        if (error) *error = "failed to parse settings.conf: " + err;
+        return false;
+    }
+
+    core::SettingsStoreSqlite store(dbPath);
+    if (!store.initialize(&err) || !store.save(settings, &err)) {
+        if (error) *error = "failed to save migrated settings: " + err;
+        return false;
+    }
+
+    // Rename old file to .bak after successful migration
+    if (!confFile.rename(confPath + ".bak")) {
+        if (error) *error = "failed to rename settings.conf after migration";
+        return false;
+    }
+    return true;
 }
 
 } // namespace
@@ -34,10 +119,22 @@ AppController::AppController(QObject *parent)
       recentFilesStore_(core::SettingsStore::defaultPath() + ".db") {
     std::string err;
     core::Settings loaded;
+
+    // Migrate old settings file if needed
+    if (!migrateSettingsIfNeeded(settingsStorePath(), core::SettingsStore::defaultPath() + ".db", &err)) {
+        qWarning() << "Settings migration failed:" << QString::fromStdString(err);
+    }
+
     if (!settingsStore_.initialize(&err) || !settingsStore_.load(&loaded, &err)) {
         // Ignore errors, use defaults
     }
     settings_ = loaded;
+
+    // Migrate old recent files TSV if needed
+    if (!migrateRecentFilesIfNeeded(recentStorePath(), core::SettingsStore::defaultPath() + ".db", &err)) {
+        qWarning() << "Recent files migration failed:" << QString::fromStdString(err);
+    }
+
     if (!recentFilesStore_.initialize(&err) || !recentFilesStore_.load(&recentFilesCache_, &err)) {
         // Ignore errors
     }
@@ -233,13 +330,6 @@ void AppController::setStatus(const QString &msg) {
     emit statusMessageChanged();
 }
 
-void AppController::persistSettings() {
-    std::string err;
-    if (!settingsStore_.save(settings_, &err)) {
-        setStatus(tr("Failed to save settings: %1").arg(QString::fromStdString(err)));
-    }
-}
-
 bool AppController::saveSettings() {
     std::string err;
     if (!settingsStore_.save(settings_, &err)) {
@@ -420,7 +510,7 @@ bool AppController::findNext() {
     core::SearchRange range;
     std::string err;
     bool ok = core::DocumentSearch::find(doc->content(), searchQuery_.toStdString(),
-                                         opts, 0, true, &range, &err);
+                                         opts, 0, true, searchWrap_, &range, &err);
     if (!ok) {
         searchMatchStart_ = -1;
         searchMatchLength_ = 0;
@@ -442,7 +532,7 @@ bool AppController::findPrevious() {
     core::SearchRange range;
     std::string err;
     bool ok = core::DocumentSearch::find(doc->content(), searchQuery_.toStdString(),
-                                         opts, doc->content().size(), false, &range, &err);
+                                         opts, doc->content().size(), false, searchWrap_, &range, &err);
     if (!ok) {
         searchMatchStart_ = -1;
         searchMatchLength_ = 0;
@@ -455,6 +545,24 @@ bool AppController::findPrevious() {
     emit searchMatchChanged();
     setStatus(tr("Match at %1").arg(static_cast<qulonglong>(range.start)));
     return true;
+}
+
+QVariantList AppController::findAllMatches() const {
+    auto *doc = session_.active();
+    if (!doc) return QVariantList();
+
+    core::SearchOptions opts{searchCaseSensitive_, searchWholeWord_, searchRegex_};
+    std::string err;
+    auto matches = core::DocumentSearch::findAll(doc->content(), searchQuery_.toStdString(), opts, &err);
+
+    QVariantList out;
+    for (const auto &m : matches) {
+        QVariantMap map;
+        map["start"] = static_cast<qlonglong>(m.start);
+        map["length"] = static_cast<qlonglong>(m.length);
+        out.append(map);
+    }
+    return out;
 }
 
 int AppController::replaceAll() {

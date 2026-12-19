@@ -50,6 +50,7 @@ class AppController : public QObject {
     Q_PROPERTY(bool searchWholeWord MEMBER searchWholeWord_ NOTIFY searchChanged)
     Q_PROPERTY(bool searchRegex MEMBER searchRegex_ NOTIFY searchChanged)
     Q_PROPERTY(QString replaceText MEMBER replaceText_ NOTIFY searchChanged)
+    Q_PROPERTY(bool searchWrap MEMBER searchWrap_ NOTIFY searchChanged)
     Q_PROPERTY(QString statusMessage READ statusMessage NOTIFY statusMessageChanged)
     Q_PROPERTY(QString bencStatus READ bencStatus CONSTANT)
     Q_PROPERTY(QString bencDetail READ bencDetail CONSTANT)
@@ -87,6 +88,7 @@ public:
     bool searchCaseSensitive_ = false;
     bool searchWholeWord_ = false;
     bool searchRegex_ = false;
+    bool searchWrap_ = true;
 
     QString statusMessage() const { return statusMessage_; }
     QString bencStatus() const;
@@ -114,6 +116,7 @@ public:
     Q_INVOKABLE bool findNext();
     Q_INVOKABLE bool findPrevious();
     Q_INVOKABLE int replaceAll();
+    Q_INVOKABLE QVariantList findAllMatches() const;
     Q_INVOKABLE void addRecentFile(const QString &path, const QString &type);
     Q_INVOKABLE void removeRecentFile(const QString &path);
     Q_INVOKABLE bool togglePinRecentFile(const QString &path);
