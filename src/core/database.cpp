@@ -125,6 +125,8 @@ bool Database::Statement::bind(int index, const std::string &value) {
     return sqlite3_bind_text(stmt_, index, value.c_str(), -1, SQLITE_TRANSIENT) == SQLITE_OK;
 }
 
+bool Database::Statement::bind(int index, int value) { return bind(index, static_cast<int64_t>(value)); }
+
 bool Database::Statement::bind(int index, int64_t value) {
     return sqlite3_bind_int64(stmt_, index, value) == SQLITE_OK;
 }
@@ -140,18 +142,22 @@ bool Database::Statement::bindNull(int index) {
 bool Database::Statement::step(std::string *error) {
     if (!stmt_) {
         if (error) *error = "statement not prepared";
+        error_ = "statement not prepared";
         return false;
     }
     int rc = sqlite3_step(stmt_);
     if (rc == SQLITE_ROW) {
         done_ = false;
+        error_.clear();
         return true;
     }
     if (rc == SQLITE_DONE) {
         done_ = true;
+        error_.clear();
         return false;
     }
-    if (error) *error = sqlite3_errmsg(sqlite3_db_handle(stmt_));
+    error_ = sqlite3_errmsg(sqlite3_db_handle(stmt_));
+    if (error) *error = error_;
     return false;
 }
 

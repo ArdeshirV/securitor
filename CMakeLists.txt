@@ -53,10 +53,15 @@ if(SECNET_ROOT)
   if(SECNET_INCLUDE_DIR AND SECNET_LIBRARY)
     target_compile_definitions(securitor_core PUBLIC SECURITOR_HAVE_SECNET=1)
     target_include_directories(securitor_core PRIVATE "${SECNET_INCLUDE_DIR}")
-    target_link_libraries(securitor_core PUBLIC "${SECNET_LIBRARY}")
+    target_link_libraries(securitor_core PUBLIC "${SECNET_LIBRARY}" sqlite3)
   else()
     message(WARNING "SECNET_ROOT set but header/library not found; networking adapter disabled")
   endif()
+endif()
+
+# Ensure securitor_core links sqlite3 even without SECNET_ROOT
+if(NOT SECNET_ROOT)
+  target_link_libraries(securitor_core PUBLIC sqlite3)
 endif()
 
 # --- Tests (Qt Test only; core itself stays Qt-free) ---
@@ -64,7 +69,7 @@ if(SECURITOR_BUILD_TESTS)
   find_package(Qt6 REQUIRED COMPONENTS Test)
   enable_testing()
   add_executable(securitor_core_tests tests/unit/test_core.cpp)
-  target_link_libraries(securitor_core_tests PRIVATE securitor_core Qt6::Test)
+  target_link_libraries(securitor_core_tests PRIVATE securitor_core Qt6::Test sqlite3)
   add_test(NAME core_unit COMMAND securitor_core_tests)
 endif()
 
@@ -82,6 +87,7 @@ if(SECURITOR_BUILD_GUI)
     Qt6::Quick
     Qt6::QuickControls2
     Qt6::QuickDialogs2
+    sqlite3
   )
   if(MSVC)
     set_target_properties(securitor PROPERTIES WIN32_EXECUTABLE TRUE)

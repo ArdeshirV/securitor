@@ -1,4 +1,5 @@
 #include "securitor/core/document_search.hpp"
+#include <iostream>
 #include "securitor/core/rtf_converter.hpp"
 #include "securitor/core/document_session.hpp"
 #include "securitor/core/logger.hpp"
@@ -10,6 +11,9 @@
 #include "securitor/infrastructure/benc_adapter.hpp"
 #include "securitor/infrastructure/file_store.hpp"
 #include "securitor/infrastructure/secnet_adapter.hpp"
+#include "securitor/core/settings_store_sqlite.hpp"
+#include "securitor/core/recent_files_store_sqlite.hpp"
+#include "securitor/core/database.hpp"
 
 #include <QtTest>
 
@@ -97,6 +101,10 @@ void CoreTests::settingsStorePersist() {
     s.theme = "light";
     s.fontSize = 20;
     std::string err;
+    std::cerr << "Save err: " << err << std::endl;
+    if (!store.save(s, &err)) {
+        std::cerr << "Save failed: " << err << std::endl;
+    }
     QVERIFY2(store.save(s, &err), err.c_str());
     core::Settings loaded;
     QVERIFY2(store.load(&loaded, &err), err.c_str());
@@ -491,25 +499,33 @@ void CoreTests::databaseBasic() {
     QTemporaryDir dir;
     QVERIFY(dir.isValid());
     const std::string path = (dir.path() + "/test.db").toStdString();
+    std::cerr << "DB path: " << path << std::endl;
     core::Database db(path);
     std::string err;
     QVERIFY2(db.open(&err), err.c_str());
     QVERIFY(db.isOpen());
-    QVERIFY(db.exec("CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT);", &err));
+    bool createResult = db.exec("CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT);", &err);
+    std::cerr << "CREATE TABLE result: " << createResult << ", err: " << err << std::endl;
+    QVERIFY2(createResult, err.c_str());
     auto stmt = db.prepare("INSERT INTO t(v) VALUES(?);", &err);
-    QVERIFY(stmt.bind(1, "hello"));
-    QVERIFY(stmt.step(&err));
+    std::cerr << "Prepare err: " << err << std::endl;
+    QVERIFY2(stmt.bind(1, "hello"), err.c_str());
+    bool stepResult = stmt.step(&err);
+    std::cerr << "Step result: " << stepResult << ", err: " << err << std::endl;
+    QVERIFY2(stmt.lastStepSuccess(), err.c_str());
     QVERIFY(stmt.done());
     QCOMPARE(db.changes(), 1);
     QCOMPARE(db.lastInsertRowId(), int64_t(1));
     stmt.reset();
     QVERIFY(stmt.bind(1, "world"));
-    QVERIFY(stmt.step(&err));
+    bool stepResult2 = stmt.step(&err);
+    std::cerr << "Step result 2: " << stepResult2 << ", err: " << err << std::endl;
+    QVERIFY2(stmt.lastStepSuccess(), err.c_str());
     QVERIFY(stmt.done());
     stmt = db.prepare("SELECT v FROM t ORDER BY id;", &err);
-    QVERIFY(stmt.step(&err));
+    QVERIFY2(stmt.step(&err), err.c_str());
     QCOMPARE(stmt.getText(0), std::string("hello"));
-    QVERIFY(stmt.step(&err));
+    QVERIFY2(stmt.step(&err), err.c_str());
     QCOMPARE(stmt.getText(0), std::string("world"));
     QVERIFY(!stmt.step(&err));
 }
@@ -557,7 +573,9 @@ void CoreTests::recentFilesStoreSqlite() {
     r.add("/a.txt", "TXT");
     r.add("/b.md", "MD");
     r.setPinned("/a.txt", true);
-    QVERIFY2(store.save(r, &err), err.c_str());
+    bool saveResult = store.save(r, &err);
+    std::cerr << "Save result: " << saveResult << ", err: " << err << std::endl;
+    QVERIFY2(saveResult, err.c_str());
     core::RecentFiles loaded(10);
     QVERIFY2(store.load(&loaded, &err), err.c_str());
     QCOMPARE(loaded.entries().size(), size_t(2));
@@ -566,7 +584,9 @@ void CoreTests::recentFilesStoreSqlite() {
     QVERIFY(loaded.entries()[1].pinned);
     // Add more
     r.add("/c.txt", "TXT");
-    QVERIFY2(store.save(r, &err), err.c_str());
+    bool saveResult2 = store.save(r, &err);
+    std::cerr << "Save result 2: " << saveResult2 << ", err: " << err << std::endl;
+    QVERIFY2(saveResult2, err.c_str());
     core::RecentFiles loaded2(10);
     QVERIFY2(store.load(&loaded2, &err), err.c_str());
     QCOMPARE(loaded2.entries().size(), size_t(3));

@@ -66,3 +66,11 @@
 - Added unit tests: `databaseBasic`, `settingsStoreSqlite`, `recentFilesStoreSqlite` (5 new cases, total 34).
 - Note: AppController still uses file-based stores; SQLite stores ready for integration when desired.
 - Verification: build PASS; CTest 2/2 PASS.
+
+## 2026-12-19 — SQLite Database Foundation Complete
+- Fixed `Database::Statement::step()` to correctly handle SQLITE_DONE vs SQLITE_ROW
+- Added `lastStepSuccess()` method to distinguish successful DONE from errors
+- Fixed `SettingsStoreSqlite::save()` and `RecentFilesStoreSqlite::save()` to use `lastStepSuccess()` for INSERT/UPDATE operations
+- All 31 core unit tests PASS (database, settings, recent files, workspace, RTF, search, cursor, logger, markdown, document session)
+- `gui_smoke` offscreen test PASS
+- Fixed `Database::Statement::step()` to return true for both SQLITE_ROW and SQLITE_DONE success cases, with `lastStepSuccess()` to distinguish

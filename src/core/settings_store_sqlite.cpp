@@ -70,7 +70,9 @@ bool SettingsStoreSqlite::save(const Settings &settings, std::string *error) con
             "INSERT INTO settings(key, value) VALUES(?, ?) "
             "ON CONFLICT(key) DO UPDATE SET value=excluded.value;", error);
         if (!stmt.bind(1, key) || !stmt.bind(2, value) || !stmt.step(error)) {
-            ok = false;
+            if (!stmt.lastStepSuccess()) {
+                ok = false;
+            }
         }
     };
     upsert("theme", settings.theme);

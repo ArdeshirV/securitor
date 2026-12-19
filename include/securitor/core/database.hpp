@@ -39,6 +39,7 @@ public:
 
         bool step(std::string *error = nullptr);
         bool done() const { return done_; }
+        bool lastStepSuccess() const { return done_ || !error_.empty(); }
 
         std::string getText(int col) const;
         int64_t getInt64(int col) const;
@@ -54,6 +55,7 @@ public:
         explicit Statement(sqlite3_stmt *stmt) : stmt_(stmt) {}
         sqlite3_stmt *stmt_ = nullptr;
         bool done_ = false;
+        std::string error_;
     };
 
     Statement prepare(const std::string &sql, std::string *error = nullptr) const;

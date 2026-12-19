@@ -2,6 +2,10 @@
 
 #include "securitor/core/document_session.hpp"
 #include "securitor/core/recent_files.hpp"
+#include "securitor/core/settings_store_sqlite.hpp"
+#include "securitor/core/recent_files_store_sqlite.hpp"
+#include "securitor/core/settings_store_sqlite.hpp"
+#include "securitor/core/recent_files_store_sqlite.hpp"
 #include "securitor/core/settings.hpp"
 #include "securitor/core/text_document.hpp"
 
@@ -12,9 +16,11 @@
 
 using securitor::core::Settings;
 using securitor::core::SettingsStore;
+using securitor::core::SettingsStoreSqlite;
 using securitor::core::TextDocument;
 using securitor::core::DocumentSession;
 using securitor::core::RecentFiles;
+using securitor::core::RecentFilesStoreSqlite;
 
 class AppController : public QObject {
     Q_OBJECT
@@ -38,7 +44,7 @@ class AppController : public QObject {
     Q_PROPERTY(QVariantList tabs READ tabs NOTIFY tabsChanged)
     Q_PROPERTY(int activeTab READ activeTab NOTIFY tabsChanged)
     Q_PROPERTY(QString markdownHtml READ markdownHtml NOTIFY documentChanged)
-    Q_PROPERTY(QVariantList recentFiles READ recentFiles NOTIFY recentFilesChanged)
+    Q_PROPERTY(QVariantList recentFiles READ recentFilesForQml NOTIFY recentFilesChanged)
     Q_PROPERTY(QString searchQuery MEMBER searchQuery_ NOTIFY searchChanged)
     Q_PROPERTY(bool searchCaseSensitive MEMBER searchCaseSensitive_ NOTIFY searchChanged)
     Q_PROPERTY(bool searchWholeWord MEMBER searchWholeWord_ NOTIFY searchChanged)
@@ -75,8 +81,6 @@ public:
     int wordCount() const;
     int charCount() const;
     int lineCount() const;
-
-    QVariantList recentFiles() const;
 
     QString searchQuery_;
     QString replaceText_;
@@ -115,6 +119,8 @@ public:
     Q_INVOKABLE bool togglePinRecentFile(const QString &path);
     Q_INVOKABLE void clearRecentFiles();
     Q_INVOKABLE QVariantList searchRecentFiles(const QString &query);
+    RecentFiles recentFiles() const;
+    QVariantList recentFilesForQml() const;
 
 signals:
     void settingsChanged();
@@ -132,9 +138,10 @@ private:
     void persistSettings();
 
     Settings settings_;
-    SettingsStore settingsStore_;
+    SettingsStoreSqlite settingsStore_;
     DocumentSession session_;
-    RecentFiles recentFiles_;
+    RecentFilesStoreSqlite recentFilesStore_;
+    RecentFiles recentFilesCache_;
     QString statusMessage_;
     int cursorLine_ = 1;
     int cursorColumn_ = 1;

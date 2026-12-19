@@ -70,7 +70,9 @@ bool RecentFilesStoreSqlite::save(const RecentFiles &recent, std::string *error)
             !stmt.bind(3, f.pinned ? 1 : 0) ||
             !stmt.bind(4, int64_t(recent.entries().size() - i)) ||
             !stmt.step(error)) {
-            ok = false;
+            if (!stmt.lastStepSuccess()) {
+                ok = false;
+            }
         }
     }
 

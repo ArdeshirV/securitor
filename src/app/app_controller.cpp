@@ -6,6 +6,8 @@ using namespace securitor;
 #include "securitor/core/markdown_renderer.hpp"
 #include "securitor/core/rtf_converter.hpp"
 #include "securitor/infrastructure/benc_adapter.hpp"
+#include "securitor/core/settings_store_sqlite.hpp"
+#include "securitor/core/recent_files_store_sqlite.hpp"
 #include "securitor/infrastructure/file_store.hpp"
 #include "securitor/infrastructure/secnet_adapter.hpp"
 
@@ -28,21 +30,20 @@ QString recentStorePath() {
 
 AppController::AppController(QObject *parent)
     : QObject(parent),
-      settingsStore_(core::SettingsStore::defaultPath()),
-      recentFiles_(50) {
+      settingsStore_(core::SettingsStore::defaultPath() + ".db"),
+      recentFilesStore_(core::SettingsStore::defaultPath() + ".db") {
     std::string err;
     core::Settings loaded;
-    if (settingsStore_.load(&loaded, &err)) {
-        settings_ = loaded;
+    if (!settingsStore_.initialize(&err) || !settingsStore_.load(&loaded, &err)) {
+        // Ignore errors, use defaults
     }
-    std::string recentData;
-    if (infrastructure::FileStore::readText(recentStorePath().toStdString(), &recentData)) {
-        core::RecentFiles::deserialize(recentData, &recentFiles_, 50);
+    settings_ = loaded;
+    if (!recentFilesStore_.initialize(&err) || !recentFilesStore_.load(&recentFilesCache_, &err)) {
+        // Ignore errors
     }
 }
 
 void AppController::setTheme(const QString &v) {
-    if (theme() == v) return;
     auto next = settings_;
     next.theme = v.toStdString();
     if (!next.validate()) {
@@ -184,9 +185,13 @@ QString AppController::markdownHtml() const {
     return QString::fromStdString(html);
 }
 
-QVariantList AppController::recentFiles() const {
+RecentFiles AppController::recentFiles() const {
+    return recentFilesCache_;
+}
+
+QVariantList AppController::recentFilesForQml() const {
     QVariantList out;
-    for (const auto &f : recentFiles_.entries()) {
+    for (const auto &f : recentFilesCache_.entries()) {
         QVariantMap m;
         m["path"] = QString::fromStdString(f.path);
         m["type"] = QString::fromStdString(f.type);
@@ -274,8 +279,11 @@ bool AppController::openDocument(const QString &path) {
     searchMatchStart_ = -1;
     searchMatchLength_ = 0;
     emit searchMatchChanged();
-    recentFiles_.add(p, ext.toUpper().toStdString());
-    infrastructure::FileStore::writeTextAtomic(recentStorePath().toStdString(), recentFiles_.serialize());
+    recentFilesCache_.add(p, ext.toUpper().toStdString());
+    std::string recentErr;
+    if (!recentFilesStore_.save(recentFilesCache_, &recentErr)) {
+        qWarning() << "Failed to save recent files:" << QString::fromStdString(recentErr);
+    }
     setStatus(tr("Opened %1").arg(path));
     emit documentChanged();
     emit tabsChanged();
@@ -341,8 +349,11 @@ bool AppController::saveDocumentAs(const QString &path) {
         *target = std::move(saved);
     }
     const std::string extUpper = QFileInfo(path).suffix().toUpper().toStdString();
-    recentFiles_.add(p, extUpper.empty() ? "TXT" : extUpper);
-    infrastructure::FileStore::writeTextAtomic(recentStorePath().toStdString(), recentFiles_.serialize());
+    recentFilesCache_.add(p, extUpper.empty() ? "TXT" : extUpper);
+    std::string recentErr;
+    if (!recentFilesStore_.save(recentFilesCache_, &recentErr)) {
+        qWarning() << "Failed to save recent files:" << QString::fromStdString(recentErr);
+    }
     setStatus(tr("Saved %1").arg(path));
     emit documentChanged();
     emit tabsChanged();
@@ -471,22 +482,31 @@ int AppController::replaceAll() {
 }
 
 void AppController::addRecentFile(const QString &path, const QString &type) {
-    recentFiles_.add(path.toStdString(), type.toStdString());
-    infrastructure::FileStore::writeTextAtomic(recentStorePath().toStdString(), recentFiles_.serialize());
+    recentFilesCache_.add(path.toStdString(), type.toStdString());
+    std::string err;
+    if (!recentFilesStore_.save(recentFilesCache_, &err)) {
+        qWarning() << "Failed to save recent files:" << QString::fromStdString(err);
+    }
     emit recentFilesChanged();
 }
 
 void AppController::removeRecentFile(const QString &path) {
-    recentFiles_.remove(path.toStdString());
-    infrastructure::FileStore::writeTextAtomic(recentStorePath().toStdString(), recentFiles_.serialize());
+    recentFilesCache_.remove(path.toStdString());
+    std::string err;
+    if (!recentFilesStore_.save(recentFilesCache_, &err)) {
+        qWarning() << "Failed to save recent files:" << QString::fromStdString(err);
+    }
     emit recentFilesChanged();
 }
 
 bool AppController::togglePinRecentFile(const QString &path) {
-    for (const auto &f : recentFiles_.entries()) {
+    for (const auto &f : recentFilesCache_.entries()) {
         if (f.path == path.toStdString()) {
-            recentFiles_.setPinned(f.path, !f.pinned);
-            infrastructure::FileStore::writeTextAtomic(recentStorePath().toStdString(), recentFiles_.serialize());
+            recentFilesCache_.setPinned(f.path, !f.pinned);
+            std::string err;
+            if (!recentFilesStore_.save(recentFilesCache_, &err)) {
+                qWarning() << "Failed to save recent files:" << QString::fromStdString(err);
+            }
             emit recentFilesChanged();
             return true;
         }
@@ -495,14 +515,17 @@ bool AppController::togglePinRecentFile(const QString &path) {
 }
 
 void AppController::clearRecentFiles() {
-    recentFiles_.clear();
-    infrastructure::FileStore::writeTextAtomic(recentStorePath().toStdString(), recentFiles_.serialize());
+    recentFilesCache_.clear();
+    std::string err;
+    if (!recentFilesStore_.save(recentFilesCache_, &err)) {
+        qWarning() << "Failed to save recent files:" << QString::fromStdString(err);
+    }
     emit recentFilesChanged();
 }
 
 QVariantList AppController::searchRecentFiles(const QString &query) {
     QVariantList out;
-    for (const auto &f : recentFiles_.search(query.toStdString())) {
+    for (const auto &f : recentFilesCache_.search(query.toStdString())) {
         QVariantMap m;
         m["path"] = QString::fromStdString(f.path);
         m["type"] = QString::fromStdString(f.type);
