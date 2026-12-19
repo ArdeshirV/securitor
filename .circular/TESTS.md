@@ -27,3 +27,16 @@ Result: PASS 2/2
 ## Dependencies verification (read-only)
 - BENC: `git check-ignore` + `nm -g` confirmed public API symbols absent; blocker B-001.
 - libsecnet committed HEAD (`27496ff`) built from `git archive` in `/tmp/secnet-head`: CTest 2/2 PASS. Working tree WIP fails to build (`src/core/time.c`, `test_async.c`); Securitor uses only committed HEAD interface and reports feature unavailability honestly.
+
+## Remediation verification (2026-12-19)
+### Configuration A — no BENC_ROOT (fresh out-of-tree `/tmp/sec-nobenc`)
+- Configure + build PASS; no compiler warnings; no unresolved `benc_*` symbols in `libsecuritor_core.a` (empty `nm -u | grep benc_`).
+- CTest 3/3 PASS: `core_unit` 37 passed, 1 skipped (BENC-only test); `controller_unit` 7 PASS; `gui_smoke` PASS.
+
+### Configuration B — BENC_ROOT set (real BENC linked)
+- Configure + build PASS; no compiler warnings.
+- CTest 3/3 PASS: `core_unit` 38 PASS (`bencEncryptDecryptRoundTrip` real encrypt/decrypt/wrong-password/container-info PASS); `controller_unit` 7 PASS; `gui_smoke` PASS.
+
+### Checks
+- `git diff --check` clean.
+- Controller tests use `SECURITOR_CONFIG_DIR` temp dir (no pollution of user config).

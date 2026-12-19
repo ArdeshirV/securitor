@@ -18,7 +18,15 @@ Statuses: NOT_STARTED / READY / IN_PROGRESS / BLOCKED / COMPLETED / CANCELLED / 
 - [COMPLETED] T-008 Document editor core: state tracking, search/replace (case, whole-word, regex, next/prev), line endings, counts (core_unit PASS).
 
 ## Milestone 3 — Application Core
-- [PARTIAL] T-009 Persistence/database foundation: SQLite abstraction (`Database`, `Statement`) with RAII, WAL mode, transactions; `SettingsStoreSqlite` and `RecentFilesStoreSqlite` implemented and unit-tested; TSV→SQLite migration for recent files and settings implemented.
+- [COMPLETED] T-009 Persistence/database foundation: SQLite abstraction (`Database`, `Statement`) with RAII, WAL mode, transactions; `SettingsStoreSqlite` and `RecentFilesStoreSqlite`; TSV→SQLite migration; null-error and SQL-error handling fixed (F-006).
+- [COMPLETED] F-007 SQLite linkage via `SQLite::SQLite3` PUBLIC on `securitor_core` (unconditional).
+- [COMPLETED] F-001 Default build without BENC restored via `SECURITOR_HAVE_BENC` guards; no-BENC build PASS, BENC build PASS.
+- [COMPLETED] F-002 RTF save keeps editor text plain (RTF generated only for disk; state/line-ending preserved).
+- [COMPLETED] F-003 RTF destination groups (fonttbl/colortbl/stylesheet/info/*) skipped; nested groups; escaped braces/backslashes; `\ucN` fallback preserved.
+- [COMPLETED] F-004 Find Next/Previous advance from current match/cursor; consecutive navigation verified.
+- [COMPLETED] F-005 `findAll()` zero-length regex progress (UTF-8 boundary aware); no infinite loop.
+- [COMPLETED] F-008 Closing modified tabs requires Save/Discard/Cancel; close resets cursor/search state and emits signals.
+- [COMPLETED] BENC adapter cleanup: guarded implementation, runtime version from `benc_version()`, no hardcoded version claim, no unused opts/const_cast/includes.
 - [COMPLETED] T-009a Multi-document tab session in core (`DocumentSession`) + QML tabs (core_unit + gui_smoke PASS).
 - [COMPLETED] T-009b SQLite integration into AppController (migration from TSV to SQLite, TSV→SQLite migration for recent files and settings).
 - [PARTIAL] T-010 Workspace domain model (`WorkspaceModel`: opaque IDs, folder hierarchy up to depth 64, create/rename/move/copy/remove, duplicate/name/cycle/depth validation, list/sort/search/total size) — unit tests PASS. Encrypted metadata persistence/UI integration depends on BENC (B-001).
@@ -35,8 +43,8 @@ Statuses: NOT_STARTED / READY / IN_PROGRESS / BLOCKED / COMPLETED / CANCELLED / 
 - [READY] T-017 Workspace metadata privacy (opaque physical names/encrypted index) (depends T-013).
 
 ## Milestone 6 — Document Editor
-- [PARTIAL] T-018 Document editor: TXT/Markdown/RTF open/save, multi-tab, Markdown preview (escaped raw HTML, http/https links only), line-ending preservation, line-number gutter, tab size, wrap, font size/theme, cursor line/column done; RTF Unicode handling in toRtf fixed.
-- [COMPLETED] T-019 Search/replace UI with flags done; go-to-line, line-number gutter, cursor line/column done; current match highlighting (selection-based) implemented; find-wrap UX (searchWrap property + QML CheckBox) COMPLETED; multi-match highlighting (findAll/findAllMatches) COMPLETED.
+- [PARTIAL] T-018 Document editor: TXT/Markdown/RTF open/save, multi-tab, Markdown preview, line-ending preservation, line-number gutter, tab size, wrap, font size/theme, cursor line/column; RTF save-state and destination-group parsing fixed (F-002/F-003). RTF formatting limitations documented.
+- [COMPLETED] T-019 Search/replace UI with flags; go-to-line, line-number gutter, cursor tracking; current-match highlighting; find-wrap; multi-match finding (`findAll`/`findAllMatches`); Find Next/Previous advance from current match (F-004); zero-length regex termination (F-005).
 - [NOT_STARTED] T-020 Encrypted save/recovery policy (depends T-013).
 
 ## Milestone 7 — libsecnet Integration

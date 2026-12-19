@@ -8,3 +8,15 @@
 - Added Qt Quick/QML application shell: Main.qml, components (AppButton, NavItem, StatusBadge), pages (Workspace, Editor, Files, Communications, Settings, About), resources.qrc.
 - Added QtTest core tests (16 cases) and `--smoke` GUI test.
 - Recorded Circular records and dependency blockers B-001/B-002.
+
+## 2026-12-19 — Code Review Remediation
+- F-001: optional BENC build guards; default build restored.
+- F-002: RTF save keeps editor plain text.
+- F-003: RTF destination groups skipped.
+- F-004: Find Next/Previous advance from current match.
+- F-005: findAll zero-length regex termination.
+- F-006: SQLite store null-error and SQL-error handling.
+- F-007: unconditional `SQLite::SQLite3` linkage via `securitor_core`.
+- F-008: modified tab close Save/Discard/Cancel + state reset.
+- BENC adapter cleanup (runtime version, no hardcoded version, no unused code/const_cast).
+- New `securitor_controller_tests` target; core tests extended (38 cases); docs/CI updated.

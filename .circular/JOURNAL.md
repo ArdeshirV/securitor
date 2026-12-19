@@ -83,3 +83,16 @@
 - Added `bencEncryptDecryptRoundTrip` unit test: memory encrypt/decrypt, wrong-password rejection, container info.
 - Updated `adaptersReportHonestly` test to expect BENC available.
 - Build PASS; CTest 2/2 PASS (34 core unit tests, gui_smoke offscreen).
+## 2026-12-19 — Code Review Remediation (F-001..F-008)
+- F-001: `benc_adapter.cpp` guarded with `SECURITOR_HAVE_BENC`; no-BENC build restored (previously failed: missing `benc/benc.h`). No-BENC adapter reports `Unavailable` and returns explicit errors; no substitute crypto.
+- F-002: `AppController::saveDocumentAs` keeps in-memory document text plain; RTF generated only for the output file; dirty/saved state and line-ending preserved; failed save keeps modified state.
+- F-003: `RtfConverter::toPlainText` now tracks brace-group stack and skips destination groups (`fonttbl`, `colortbl`, `stylesheet`, `info`, `*` destinations, etc.), preserves nested groups, escaped braces/backslashes, and `\ucN` fallback skipping. Removed unused `skipWs`.
+- F-004: `findNext` advances from `searchMatchStart_ + searchMatchLength_`; `findPrevious` starts from `searchMatchStart_`; wrap respected.
+- F-005: `findAll` advances by one UTF-8 character on zero-length matches; terminates for `a*`, `.*`, empty input, Unicode.
+- F-006: SQLite stores accept `error == nullptr`; `Statement::hasError()` distinguishes SQLITE_DONE from SQL errors; `SettingsStoreSqlite::load` no longer swallows SQL errors; strict integer parsing for corrupt stored values; bind failures handled explicitly.
+- F-007: `find_package(SQLite3 REQUIRED)`; `SQLite::SQLite3` linked PUBLIC unconditionally to `securitor_core`; redundant executable linkage removed.
+- F-008: `isTabModified` + `closeTabWithDecision(index, 0=save|1=discard|2=cancel)`; `closeTab` refuses modified docs; QML dialog for unsaved changes; `resetTransientState()` clears cursor/search and emits signals.
+- BENC adapter cleanup: runtime version from `benc_version()`; removed hardcoded version claim, unused `benc_decrypt_opts`, `const_cast` `makeBuf`, unused includes.
+- Low-priority cleanup: duplicate includes, unused `SettingsStore` using, stale `persistSettings` declaration, unused `QUrl`/`<iostream>`/`<optional>`, `database.hpp` indentation.
+- Tests: added `findAllZeroLengthRegex`, `rtfDestinationGroups`, `sqliteNullErrorPointers`, `sqliteSqlErrorPropagates` (core); new `controller_unit` target with `rtfSaveKeepsEditorText`, `findNextAdvances`, `findPreviousMovesBack`, `closeModifiedTabRequiresDecision`, `closeClearsSearchAndCursor`.
+- Verification: BENC build CTest 3/3 PASS (core 38, controller 7, gui_smoke); no-BENC build CTest 3/3 PASS (core 37 + 1 skip, controller 7, gui_smoke); `git diff --check` clean; no compiler warnings.

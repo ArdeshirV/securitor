@@ -1,0 +1,136 @@
+#include "app/app_controller.hpp"
+
+#include "securitor/core/document_search.hpp"
+#include "securitor/core/rtf_converter.hpp"
+#include "securitor/infrastructure/benc_adapter.hpp"
+#include "securitor/infrastructure/file_store.hpp"
+
+#include <QDir>
+#include <QFile>
+#include <QTemporaryDir>
+#include <QtTest>
+
+#include <vector>
+
+using namespace securitor;
+
+class ControllerTests : public QObject {
+    Q_OBJECT
+private:
+    QTemporaryDir configDir_;
+private slots:
+    void initTestCase();
+    void rtfSaveKeepsEditorText();
+    void findNextAdvances();
+    void findPreviousMovesBack();
+    void closeModifiedTabRequiresDecision();
+    void closeClearsSearchAndCursor();
+};
+
+void ControllerTests::initTestCase() {
+    QVERIFY(configDir_.isValid());
+    qputenv("SECURITOR_CONFIG_DIR", configDir_.path().toUtf8());
+}
+
+void ControllerTests::rtfSaveKeepsEditorText() {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    AppController c;
+    const QString path = dir.filePath("doc.rtf");
+    c.setDocumentText("Hello RTF world");
+    QVERIFY(c.saveDocumentAs(path));
+    // Editor content must remain plain text, not RTF markup.
+    QCOMPARE(c.documentText(), QStringLiteral("Hello RTF world"));
+    QCOMPARE(c.documentState(), QStringLiteral("Saved"));
+    // The file on disk is RTF with expected plain text after conversion.
+    std::string disk, err;
+    QVERIFY(infrastructure::FileStore::readText(path.toStdString(), &disk, &err));
+    QVERIFY(disk.find("{\\rtf1") != std::string::npos);
+    auto plain = core::RtfConverter::toPlainText(disk, &err);
+    QVERIFY2(err.empty(), err.c_str());
+    QVERIFY(plain.find("Hello RTF world") != std::string::npos);
+    // Reopening yields plain text.
+    c.newDocument();
+    QVERIFY(c.openDocument(path));
+    QCOMPARE(c.documentText(), QStringLiteral("Hello RTF world"));
+}
+
+void ControllerTests::findNextAdvances() {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    AppController c;
+    c.setDocumentText("one two one two one");
+    c.searchQuery_ = "one";
+    QVERIFY(c.findNext());
+    QCOMPARE(c.searchMatchStart(), 0);
+    QVERIFY(c.findNext());
+    QCOMPARE(c.searchMatchStart(), 8);
+    QVERIFY(c.findNext());
+    QCOMPARE(c.searchMatchStart(), 16);
+    // Wrap enabled: next wraps to first match.
+    QVERIFY(c.findNext());
+    QCOMPARE(c.searchMatchStart(), 0);
+}
+
+void ControllerTests::findPreviousMovesBack() {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    AppController c;
+    c.setDocumentText("one two one two one");
+    c.searchQuery_ = "one";
+    QVERIFY(c.findNext());
+    QCOMPARE(c.searchMatchStart(), 0);
+    QVERIFY(c.findNext());
+    QCOMPARE(c.searchMatchStart(), 8);
+    // Previous from current match moves to preceding match.
+    QVERIFY(c.findPrevious());
+    QCOMPARE(c.searchMatchStart(), 0);
+    // No match before first -> wraps to last.
+    QVERIFY(c.findPrevious());
+    QCOMPARE(c.searchMatchStart(), 16);
+}
+
+void ControllerTests::closeModifiedTabRequiresDecision() {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    AppController c;
+    c.newDocument();
+    c.setDocumentText("dirty");
+    c.newDocument();
+    QCOMPARE(c.tabs().size(), 2);
+    // Cancel keeps the tab.
+    c.closeTabWithDecision(0, 2);
+    QCOMPARE(c.tabs().size(), 2);
+    // Discard closes the tab.
+    c.closeTabWithDecision(0, 1);
+    QCOMPARE(c.tabs().size(), 1);
+    // Unmodified document closes directly.
+    c.closeTab(0);
+    QCOMPARE(c.tabs().size(), 0);
+}
+
+void ControllerTests::closeClearsSearchAndCursor() {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    AppController c;
+    c.newDocument();
+    c.setDocumentText("abc abc");
+    c.searchQuery_ = "abc";
+    QVERIFY(c.findNext());
+    QCOMPARE(c.searchMatchStart(), 0);
+    c.updateCursor(3);
+    QCOMPARE(c.cursorColumn(), 4);
+    // Modified document: closeTab must refuse; explicit discard closes and resets state.
+    c.closeTab(0);
+    QCOMPARE(c.tabs().size(), 1);
+    QCOMPARE(c.searchMatchStart(), 0);
+    c.closeTabWithDecision(0, 1);
+    QCOMPARE(c.tabs().size(), 0);
+    QCOMPARE(c.searchMatchStart(), -1);
+    QCOMPARE(c.searchMatchLength(), 0);
+    QCOMPARE(c.cursorLine(), 1);
+    QCOMPARE(c.cursorColumn(), 1);
+}
+
+QTEST_GUILESS_MAIN(ControllerTests)
+#include "test_controller.moc"

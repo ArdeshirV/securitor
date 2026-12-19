@@ -3,7 +3,7 @@
 ## Current Status
 - Branch: main, clean working tree (after commit)
 - Build: PASS with Qt 6.12.1 at `/home/asohishn/Documents/Apps/Qt/6.12/6.12.1/gcc_64` (with BENC_ROOT linked)
-- CTest: 2/2 PASS (`core_unit` 34 cases, `gui_smoke` offscreen)
+- CTest: 3/3 PASS (`core_unit` 38 / controller_unit 7 / gui_smoke; no-BENC build: 37 + 1 skip / 7 / smoke)
 - Build command: `cmake -S . -B build -DCMAKE_PREFIX_PATH=/home/asohishn/Documents/Apps/Qt/6.12/6.12.1/gcc_64 -DBENC_ROOT=/home/asohishn/Documents/Projects/C-C++/Plain\ C++/benc && cmake --build build -j4`
 - Test command: `ctest --test-dir build --output-on-failure`
 
@@ -24,6 +24,11 @@
 - You may modify ONLY `ArdeshirV/securitor`.
 - NEVER modify `ArdeshirV/benc` or `ArdeshirV/secnet` repositories.
 - If a dependency capability is missing, record the blocker in `.circular/BLOCKERS.md` and continue with independent work.
+
+## Latest: Code-review remediation (F-001..F-008) complete
+- Default build works without BENC; BENC_ROOT build works with real BENC v1.10.0 API.
+- RTF save state, RTF destination-group parsing, find navigation, zero-length regex termination, SQLite null/SQL error handling, unconditional SQLite linkage, and modified-tab close decisions are fixed and covered by regression tests.
+- Note: BENC's own `benc_version()` returns "1.9.5" while its VERSION header says 1.10.0 (upstream discrepancy; not modified).
 
 ## Next Recommended Tasks (in priority order)
 1. **T-013**: Implement `BencAdapter` integration into document open/save flow (RTF and TXT files should be encrypted/decrypted through BENC).

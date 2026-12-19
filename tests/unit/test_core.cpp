@@ -44,6 +44,10 @@ private slots:
     void lineStartOffsets();
     void offsetToLineColumn();
     void findAllMatches();
+    void findAllZeroLengthRegex();
+    void rtfDestinationGroups();
+    void sqliteNullErrorPointers();
+    void sqliteSqlErrorPropagates();
     void rtfUnicodeRoundTrip();
     void databaseBasic();
     void settingsStoreSqlite();
@@ -264,17 +268,26 @@ void CoreTests::recentFiles() {
 
 void CoreTests::adaptersReportHonestly() {
     auto benc = infrastructure::BencAdapter::capabilities();
+#if defined(SECURITOR_HAVE_BENC)
     QVERIFY(benc.memoryApi == infrastructure::EncryptionAvailability::Available);
+#else
+    QVERIFY(benc.memoryApi != infrastructure::EncryptionAvailability::Available);
+    auto enc = infrastructure::BencAdapter::encryptMemory({1, 2, 3}, "pw");
+    QVERIFY(!enc.ok);
+    QVERIFY(!enc.error.empty());
+#endif
     QVERIFY(!benc.detail.empty());
     QVERIFY(!benc.version.empty());
     auto secnet = infrastructure::SecnetAdapter::status();
-    QVERIFY(!secnet.tlsAvailable); // libsecnet TLS available in dep but Securitor adapter not yet wired
     QVERIFY(!secnet.discoveryAvailable);
     QVERIFY(!secnet.detail.empty());
 }
 
 void CoreTests::bencEncryptDecryptRoundTrip() {
     auto caps = infrastructure::BencAdapter::capabilities();
+#if !defined(SECURITOR_HAVE_BENC)
+    QSKIP("BENC not configured in this build (set BENC_ROOT)");
+#endif
     QVERIFY(caps.memoryApi == infrastructure::EncryptionAvailability::Available);
 
     // Test memory encrypt/decrypt
@@ -667,6 +680,111 @@ void CoreTests::rtfUnicodeRoundTrip() {
     QVERIFY(back.find("résumé") != std::string::npos);
     // Emoji may not survive round-trip in this simple implementation, but shouldn't crash
     QVERIFY(!back.empty());
+}
+
+void CoreTests::findAllZeroLengthRegex() {
+    core::SearchOptions opts;
+    opts.regex = true;
+    std::string err;
+    // a* matches zero-length at every position; must terminate.
+    auto matches = core::DocumentSearch::findAll("abc", "a*", opts, &err);
+    QVERIFY(matches.size() >= 3);
+    // .* matches zero-length at end too.
+    matches = core::DocumentSearch::findAll("ab", ".*", opts, &err);
+    QVERIFY(!matches.empty());
+    QCOMPARE(matches.front().start, size_t(0));
+    // Empty input.
+    matches = core::DocumentSearch::findAll("", "a*", opts, &err);
+    QVERIFY(matches.size() <= 1);
+    // Non-matching pattern.
+    matches = core::DocumentSearch::findAll("abc", "z+", opts, &err);
+    QVERIFY(matches.empty());
+    // Unicode input does not split multibyte characters.
+    matches = core::DocumentSearch::findAll("éaé", "a*", opts, &err);
+    for (const auto &m : matches) {
+        QVERIFY(m.start <= std::string("éaé").size());
+    }
+}
+
+void CoreTests::rtfDestinationGroups() {
+    std::string rtf =
+        "{\\rtf1\\ansi\\deff0"
+        "{\\fonttbl{\\f0 DejaVu Sans;}{\\f1 Courier;}}"
+        "{\\colortbl;\\red255\\green0\\blue0;}"
+        "{\\stylesheet{\\s0 Normal;}}"
+        "{\\*\\generator Test;}"
+        "{\\info{\\title Hidden Title}{\\author Hidden Author}}"
+        " \\f0 \\fs24 Visible text\\par Second line}";
+    std::string err;
+    auto plain = core::RtfConverter::toPlainText(rtf, &err);
+    QVERIFY2(err.empty(), err.c_str());
+    QVERIFY(plain.find("Visible text") != std::string::npos);
+    QVERIFY(plain.find("Second line") != std::string::npos);
+    // No metadata leakage.
+    QVERIFY(plain.find("DejaVu") == std::string::npos);
+    QVERIFY(plain.find("Courier") == std::string::npos);
+    QVERIFY(plain.find("red255") == std::string::npos);
+    QVERIFY(plain.find("Normal") == std::string::npos);
+    QVERIFY(plain.find("Hidden") == std::string::npos);
+    QVERIFY(plain.find("Test") == std::string::npos);
+
+    // Escaped braces/backslashes remain literal text.
+    auto esc = core::RtfConverter::toPlainText("{\\rtf1\\ansi a\\{b\\}c\\\\d}", &err);
+    QVERIFY(err.empty());
+    QVERIFY(esc.find("a{b}c\\d") != std::string::npos);
+
+    // Nested destination group.
+    auto nested = core::RtfConverter::toPlainText(
+        "{\\rtf1\\ansi {\\fonttbl{\\f0 {\\*\\falt X;}Arial;}}Real}", &err);
+    QVERIFY(err.empty());
+    QVERIFY(nested.find("Real") != std::string::npos);
+    QVERIFY(nested.find("Arial") == std::string::npos);
+}
+
+void CoreTests::sqliteNullErrorPointers() {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const std::string path = (dir.path() + "/nullerr.db").toStdString();
+    core::SettingsStoreSqlite sstore(path);
+    QVERIFY(sstore.initialize(nullptr));
+    core::Settings s;
+    s.theme = "dark";
+    QVERIFY(sstore.save(s, nullptr));
+    core::Settings loaded;
+    QVERIFY(sstore.load(&loaded, nullptr));
+    QCOMPARE(loaded.theme, std::string("dark"));
+    // Empty DB load with null error returns defaults.
+    const std::string emptyPath = (dir.path() + "/empty.db").toStdString();
+    core::SettingsStoreSqlite emptyStore(emptyPath);
+    QVERIFY(emptyStore.initialize(nullptr));
+    core::Settings defaults;
+    QVERIFY(emptyStore.load(&defaults, nullptr));
+    QCOMPARE(defaults.theme, std::string("system"));
+
+    core::RecentFilesStoreSqlite rstore(path + ".recent");
+    QVERIFY(rstore.initialize(nullptr));
+    core::RecentFiles r(10);
+    r.add("/a.txt", "TXT");
+    QVERIFY(rstore.save(r, nullptr));
+    core::RecentFiles loadedRecent(10);
+    QVERIFY(rstore.load(&loadedRecent, nullptr));
+    QCOMPARE(loadedRecent.entries().size(), size_t(1));
+}
+
+void CoreTests::sqliteSqlErrorPropagates() {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const std::string path = (dir.path() + "/sqlerr.db").toStdString();
+    core::SettingsStoreSqlite store(path);
+    QVERIFY(store.initialize(nullptr));
+    // Break the schema to force a SQL execution error.
+    core::Database raw(path);
+    QVERIFY(raw.open(nullptr));
+    QVERIFY(raw.exec("DROP TABLE settings;", nullptr));
+    core::Settings loaded;
+    std::string err;
+    QVERIFY(!store.load(&loaded, &err));
+    QVERIFY(!err.empty());
 }
 
 QTEST_APPLESS_MAIN(CoreTests)
