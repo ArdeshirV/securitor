@@ -1,4 +1,5 @@
 #include "securitor/core/document_search.hpp"
+#include "securitor/core/rtf_converter.hpp"
 #include "securitor/core/document_session.hpp"
 #include "securitor/core/logger.hpp"
 #include "securitor/core/markdown_renderer.hpp"
@@ -37,6 +38,9 @@ private slots:
     void lineEndingPreservedOnEdit();
     void lineStartOffsets();
     void offsetToLineColumn();
+    void rtfRoundTrip();
+    void rtfParseBasic();
+    void rtfMalformed();
     void workspaceFoldersAndFiles();
     void workspaceValidationAndMoves();
     void workspaceCopyRemoveAndSearch();
@@ -438,6 +442,46 @@ void CoreTests::offsetToLineColumn() {
     QCOMPARE(line, size_t(3)); QCOMPARE(col, size_t(1));
     core::TextDocument::offsetToLineColumn(text, 1000, &line, &col);
     QCOMPARE(line, size_t(3)); QCOMPARE(col, size_t(4));
+}
+
+void CoreTests::rtfRoundTrip() {
+    std::string plain = "Hello World\nSecond line\tTabbed";
+    std::string rtf = core::RtfConverter::toRtf(plain);
+    QVERIFY(!rtf.empty());
+    QVERIFY(rtf.find("\\rtf1") != std::string::npos);
+    std::string err;
+    std::string back = core::RtfConverter::toPlainText(rtf, &err);
+    QVERIFY(err.empty());
+    QVERIFY(back.find("Hello World") != std::string::npos);
+    QVERIFY(back.find("Second line") != std::string::npos);
+}
+
+void CoreTests::rtfParseBasic() {
+    // Minimal valid RTF
+    std::string rtf = "{\\rtf1\\ansi Hello}";
+    std::string err;
+    std::string text = core::RtfConverter::toPlainText(rtf, &err);
+    QVERIFY(err.empty());
+    QVERIFY(text.find("Hello") != std::string::npos);
+
+    // With par and line
+    rtf = "{\\rtf1\\ansi Line1\\par Line2\\line}";
+    text = core::RtfConverter::toPlainText(rtf, &err);
+    QVERIFY(err.empty());
+    QVERIFY(text.find("Line1") != std::string::npos && text.find("Line2") != std::string::npos);
+}
+
+void CoreTests::rtfMalformed() {
+    std::string err;
+    QVERIFY(core::RtfConverter::toPlainText("not rtf", &err).empty());
+    QVERIFY(!err.empty());
+    QVERIFY(core::RtfConverter::toPlainText("", &err).empty());
+    QVERIFY(core::RtfConverter::toPlainText("{", &err).empty());
+    // Unclosed brace - parser may treat as error or partial; accept either
+    std::string rtf = "{\\rtf1\\ansi unclosed";
+    std::string text = core::RtfConverter::toPlainText(rtf, &err);
+    // If no error, should contain the text
+    if (err.empty()) QVERIFY(text.find("unclosed") != std::string::npos);
 }
 
 QTEST_APPLESS_MAIN(CoreTests)

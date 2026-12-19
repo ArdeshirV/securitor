@@ -4,6 +4,7 @@ using namespace securitor;
 
 #include "securitor/core/document_search.hpp"
 #include "securitor/core/markdown_renderer.hpp"
+#include "securitor/core/rtf_converter.hpp"
 #include "securitor/infrastructure/benc_adapter.hpp"
 #include "securitor/infrastructure/file_store.hpp"
 #include "securitor/infrastructure/secnet_adapter.hpp"
@@ -255,7 +256,18 @@ bool AppController::openDocument(const QString &path) {
         setStatus(tr("Open failed: %1").arg(QString::fromStdString(err)));
         return false;
     }
-    session_.openDocument(p, data);
+    // Convert RTF to plain text for editing
+    std::string content = data;
+    const std::string extStr = ext.toStdString();
+    if (extStr == "rtf") {
+        std::string rtfErr;
+        content = core::RtfConverter::toPlainText(data, &rtfErr);
+        if (!rtfErr.empty()) {
+            setStatus(tr("RTF parse error: %1").arg(QString::fromStdString(rtfErr)));
+            return false;
+        }
+    }
+    session_.openDocument(p, content);
     recentFiles_.add(p, ext.toUpper().toStdString());
     infrastructure::FileStore::writeTextAtomic(recentStorePath().toStdString(), recentFiles_.serialize());
     setStatus(tr("Opened %1").arg(path));
@@ -289,7 +301,20 @@ bool AppController::saveDocumentAs(const QString &path) {
         return false;
     }
     const int idx = session_.activeIndex();
-    const std::string content = doc->contentForDisk();
+    const std::string extStr = QFileInfo(path).suffix().toLower().toStdString();
+    std::string content = doc->contentForDisk();
+    // Convert to RTF if target is .rtf
+    if (extStr == "rtf") {
+        std::string rtfErr;
+        content = core::RtfConverter::toRtf(content, &rtfErr);
+        if (!rtfErr.empty()) {
+            session_.markActiveError(rtfErr);
+            setStatus(tr("RTF export error: %1").arg(QString::fromStdString(rtfErr)));
+            emit documentChanged();
+            emit tabsChanged();
+            return false;
+        }
+    }
     session_.markActiveSaving();
     emit documentChanged();
     emit tabsChanged();
@@ -309,8 +334,8 @@ bool AppController::saveDocumentAs(const QString &path) {
         saved.load(content);
         *target = std::move(saved);
     }
-    const auto ext = QFileInfo(path).suffix().toUpper().toStdString();
-    recentFiles_.add(p, ext.empty() ? "TXT" : ext);
+    const std::string extUpper = QFileInfo(path).suffix().toUpper().toStdString();
+    recentFiles_.add(p, extUpper.empty() ? "TXT" : extUpper);
     infrastructure::FileStore::writeTextAtomic(recentStorePath().toStdString(), recentFiles_.serialize());
     setStatus(tr("Saved %1").arg(path));
     emit documentChanged();

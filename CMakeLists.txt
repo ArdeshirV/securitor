@@ -25,6 +25,7 @@ add_library(securitor_core STATIC
   src/core/markdown_renderer.cpp
   src/core/text_document.cpp
   src/core/workspace_model.cpp
+  src/core/rtf_converter.cpp
   src/core/recent_files.cpp
   src/infrastructure/benc_adapter.cpp
   src/infrastructure/secnet_adapter.cpp
