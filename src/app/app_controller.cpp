@@ -14,7 +14,6 @@ using namespace securitor;
 #include <QDir>
 #include <QFileInfo>
 #include <QStandardPaths>
-#include <QUrl>
 
 namespace {
 
@@ -406,11 +405,13 @@ bool AppController::saveDocumentAs(const QString &path) {
     }
     const int idx = session_.activeIndex();
     const std::string extStr = QFileInfo(path).suffix().toLower().toStdString();
-    std::string content = doc->contentForDisk();
-    // Convert to RTF if target is .rtf
+    const std::string inMemory = doc->content();          // LF-normalized internal text
+    const core::LineEnding ending = doc->lineEnding();
+    std::string onDisk = doc->contentForDisk();
+    // RTF conversion applies only to the output file, never to editor state.
     if (extStr == "rtf") {
         std::string rtfErr;
-        content = core::RtfConverter::toRtf(content, &rtfErr);
+        onDisk = core::RtfConverter::toRtf(inMemory, &rtfErr);
         if (!rtfErr.empty()) {
             session_.markActiveError(rtfErr);
             setStatus(tr("RTF export error: %1").arg(QString::fromStdString(rtfErr)));
@@ -424,19 +425,26 @@ bool AppController::saveDocumentAs(const QString &path) {
     emit tabsChanged();
     std::string err;
     const std::string p = path.toStdString();
-    if (!infrastructure::FileStore::writeTextAtomic(p, content, &err)) {
+    if (!infrastructure::FileStore::writeTextAtomic(p, onDisk, &err)) {
         session_.markActiveError(err);
         setStatus(tr("Save failed: %1").arg(QString::fromStdString(err)));
         emit documentChanged();
         emit tabsChanged();
         return false;
     }
-    // Preserve tab position while updating path and saved content.
+    // Keep the editor's plain text; only path/state change. Line ending is preserved
+    // (RTF always stores paragraphs, so LF is the internal representation).
     auto *target = session_.at(idx);
     if (target) {
-        core::TextDocument saved(p);
-        saved.load(content);
-        *target = std::move(saved);
+        *target = core::TextDocument(p);
+        target->setContent(inMemory);
+        if (extStr != "rtf") {
+            // restore original ending for non-RTF output
+            core::TextDocument preserved(p);
+            preserved.load(core::TextDocument::convertFromLf(inMemory, ending));
+            *target = std::move(preserved);
+        }
+        target->markSaved();
     }
     const std::string extUpper = QFileInfo(path).suffix().toUpper().toStdString();
     recentFilesCache_.add(p, extUpper.empty() ? "TXT" : extUpper);
@@ -470,8 +478,56 @@ void AppController::selectTab(int index) {
     emit tabsChanged();
 }
 
+bool AppController::isTabModified(int index) const {
+    const auto *d = session_.at(index);
+    return d && d->state() != core::DocumentState::Saved;
+}
+
+void AppController::closeTabWithDecision(int index, int decision) {
+    // decision: 0 = save, 1 = discard, 2 = cancel
+    if (index < 0 || index >= static_cast<int>(session_.count())) return;
+    if (!isTabModified(index)) {
+        session_.close(index);
+    } else if (decision == 0) {
+        const int prevActive = session_.activeIndex();
+        session_.setActive(index);
+        if (!saveDocument()) {
+            // Save failed: keep the document open.
+            session_.setActive(prevActive);
+            return;
+        }
+        session_.setActive(index);
+        session_.close(index);
+    } else if (decision == 1) {
+        session_.close(index);
+    } else {
+        return; // cancel
+    }
+    resetTransientState();
+    setStatus(tr("Closed tab"));
+    emit documentChanged();
+    emit tabsChanged();
+}
+
+void AppController::resetTransientState() {
+    const bool hadSearch = searchMatchStart_ != -1 || searchMatchLength_ != 0;
+    const bool hadCursor = cursorLine_ != 1 || cursorColumn_ != 1;
+    searchMatchStart_ = -1;
+    searchMatchLength_ = 0;
+    cursorLine_ = 1;
+    cursorColumn_ = 1;
+    if (hadSearch) emit searchMatchChanged();
+    if (hadCursor) emit cursorChanged();
+}
+
 void AppController::closeTab(int index) {
-    if (!session_.close(index)) return;
+    if (index < 0 || index >= static_cast<int>(session_.count())) return;
+    if (isTabModified(index)) {
+        setStatus(tr("Unsaved changes; choose Save, Discard, or Cancel"));
+        return;
+    }
+    session_.close(index);
+    resetTransientState();
     setStatus(tr("Closed tab"));
     emit documentChanged();
     emit tabsChanged();
@@ -509,8 +565,13 @@ bool AppController::findNext() {
     core::SearchOptions opts{searchCaseSensitive_, searchWholeWord_, searchRegex_};
     core::SearchRange range;
     std::string err;
+    size_t startPos = 0;
+    if (searchMatchStart_ >= 0) {
+        startPos = static_cast<size_t>(searchMatchStart_) + static_cast<size_t>(searchMatchLength_);
+        if (startPos > doc->content().size()) startPos = 0;
+    }
     bool ok = core::DocumentSearch::find(doc->content(), searchQuery_.toStdString(),
-                                         opts, 0, true, searchWrap_, &range, &err);
+                                         opts, startPos, true, searchWrap_, &range, &err);
     if (!ok) {
         searchMatchStart_ = -1;
         searchMatchLength_ = 0;
@@ -531,8 +592,12 @@ bool AppController::findPrevious() {
     core::SearchOptions opts{searchCaseSensitive_, searchWholeWord_, searchRegex_};
     core::SearchRange range;
     std::string err;
+    size_t startPos = doc->content().size();
+    if (searchMatchStart_ >= 0) {
+        startPos = static_cast<size_t>(searchMatchStart_);
+    }
     bool ok = core::DocumentSearch::find(doc->content(), searchQuery_.toStdString(),
-                                         opts, doc->content().size(), false, searchWrap_, &range, &err);
+                                         opts, startPos, false, searchWrap_, &range, &err);
     if (!ok) {
         searchMatchStart_ = -1;
         searchMatchLength_ = 0;

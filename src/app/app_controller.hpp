@@ -4,8 +4,6 @@
 #include "securitor/core/recent_files.hpp"
 #include "securitor/core/settings_store_sqlite.hpp"
 #include "securitor/core/recent_files_store_sqlite.hpp"
-#include "securitor/core/settings_store_sqlite.hpp"
-#include "securitor/core/recent_files_store_sqlite.hpp"
 #include "securitor/core/settings.hpp"
 #include "securitor/core/text_document.hpp"
 
@@ -15,7 +13,6 @@
 #include <memory>
 
 using securitor::core::Settings;
-using securitor::core::SettingsStore;
 using securitor::core::SettingsStoreSqlite;
 using securitor::core::TextDocument;
 using securitor::core::DocumentSession;
@@ -104,6 +101,8 @@ public:
     Q_INVOKABLE void newDocument();
     Q_INVOKABLE void selectTab(int index);
     Q_INVOKABLE void closeTab(int index);
+    Q_INVOKABLE bool isTabModified(int index) const;
+    Q_INVOKABLE void closeTabWithDecision(int index, int decision);
     QVariantList tabs() const;
     QString markdownHtml() const;
     int activeTab() const { return session_.activeIndex(); }
@@ -138,7 +137,7 @@ signals:
 
 private:
     void setStatus(const QString &msg);
-    void persistSettings();
+    void resetTransientState();
 
     Settings settings_;
     SettingsStoreSqlite settingsStore_;

@@ -31,6 +31,30 @@ Page {
         }
     }
 
+    Dialog {
+        id: closeDialog
+        property int tabIndex: -1
+        title: "Unsaved changes"
+        modal: true
+        standardButtons: Dialog.NoButton
+        Text { text: "This document has unsaved changes." }
+        footer: RowLayout {
+            spacing: 6
+            AppButton {
+                text: "Save"
+                onClicked: { app.closeTabWithDecision(closeDialog.tabIndex, 0); closeDialog.close() }
+            }
+            AppButton {
+                text: "Discard"
+                onClicked: { app.closeTabWithDecision(closeDialog.tabIndex, 1); closeDialog.close() }
+            }
+            AppButton {
+                text: "Cancel"
+                onClicked: { app.closeTabWithDecision(closeDialog.tabIndex, 2); closeDialog.close() }
+            }
+        }
+    }
+
     FileDialog {
         id: saveDialog
         title: "Save Document As"
@@ -77,7 +101,14 @@ Page {
                         AppButton {
                             text: "x"
                             implicitWidth: 28
-                            onClicked: app.closeTab(index)
+                            onClicked: {
+                                if (app.isTabModified(index)) {
+                                    closeDialog.tabIndex = index
+                                    closeDialog.open()
+                                } else {
+                                    app.closeTab(index)
+                                }
+                            }
                         }
                     }
                 }
