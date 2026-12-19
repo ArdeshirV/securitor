@@ -41,3 +41,9 @@
 - Verified out-of-tree opt-in build with `-DSECNET_ROOT=/tmp/secnet-head -DSECNET_LIBRARY=/tmp/secnet-head-build/libsecnet.a` (committed HEAD export): found `securitor_core_tests` failed to link `secnet_version`.
 - Fixed CMake to link `${SECNET_LIBRARY}` PUBLIC on `securitor_core`; removed duplicate app-level link. Opt-in build + CTest 2/2 PASS; `nm` confirms `secnet_version` linked; smoke output clean.
 - Fixed QML palette `buttonText` self-binding warning in Main.qml.
+
+## 2026-12-19 — Workspace domain model
+- Added Qt-free `WorkspaceModel`: opaque 128-bit random node IDs (never user-visible names in IDs), root folder, createFolder/createFile, rename, move (cycle/self/descendant/depth/duplicate guards), recursive copy/remove, list with Name/Modified/Size/Type sort, search, totalSize, depth, name validation.
+- Added 3 unit test cases covering hierarchy, validation/moves, copy/remove/search.
+- Note: persistence/metadata encryption and UI integration await BENC (B-001).
+- Verification: build PASS; CTest 2/2 PASS.

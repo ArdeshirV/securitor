@@ -21,7 +21,7 @@ Statuses: NOT_STARTED / READY / IN_PROGRESS / BLOCKED / COMPLETED / CANCELLED / 
 - [NOT_STARTED] T-009 Persistence/database foundation (SQLite where appropriate).
 - [COMPLETED] T-009a Multi-document tab session in core (`DocumentSession`) + QML tabs (core_unit + gui_smoke PASS).
 - [COMPLETED] T-009b Markdown renderer (`MarkdownRenderer`) with HTML escaping and safe link filtering; preview toggle in editor (unit tests + gui_smoke PASS).
-- [NOT_STARTED] T-010 Workspace domain model + metadata-protected storage abstraction.
+- [PARTIAL] T-010 Workspace domain model (`WorkspaceModel`: opaque IDs, folder hierarchy up to depth 64, create/rename/move/copy/remove, duplicate/name/cycle/depth validation, list/sort/search/total size) — unit tests PASS. Encrypted metadata persistence/UI integration depends on BENC (B-001).
 - [COMPLETED] T-011 Recent files list (no secrets/plaintext; serialization/pin/search/remove PASS).
 - [COMPLETED] T-012 Logging/error foundation (`core::Logger`, line-sanitized, level-filtered, init in app; logger unit test PASS). Error handling via DocumentState + status messages.
 - [PARTIAL] T-018 Multi-document tabs implemented; TXT/Markdown/RTF editing basics present; Markdown preview, line numbers, font/theme UI, RTF handling pending.

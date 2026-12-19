@@ -5,6 +5,7 @@
 #include "securitor/core/recent_files.hpp"
 #include "securitor/core/settings.hpp"
 #include "securitor/core/text_document.hpp"
+#include "securitor/core/workspace_model.hpp"
 #include "securitor/infrastructure/benc_adapter.hpp"
 #include "securitor/infrastructure/file_store.hpp"
 #include "securitor/infrastructure/secnet_adapter.hpp"
@@ -35,6 +36,9 @@ private slots:
     void markdownRendering();
     void lineEndingPreservedOnEdit();
     void lineStartOffsets();
+    void workspaceFoldersAndFiles();
+    void workspaceValidationAndMoves();
+    void workspaceCopyRemoveAndSearch();
 };
 
 void CoreTests::settingsValidate() {
@@ -348,6 +352,76 @@ void CoreTests::lineStartOffsets() {
     QCOMPARE(core::TextDocument::lineStartOffset(text, 4), text.size());
     QCOMPARE(core::TextDocument::lineStartOffset("", 1), size_t(0));
     QCOMPARE(core::TextDocument::lineStartOffset("", 5), size_t(0));
+}
+
+void CoreTests::workspaceFoldersAndFiles() {
+    core::WorkspaceModel ws;
+    QVERIFY(ws.root() != nullptr);
+    std::string err;
+    const std::string docs = ws.createFolder(ws.root()->id, "Docs", &err);
+    QVERIFY2(!docs.empty(), err.c_str());
+    QVERIFY(docs != "Docs"); // opaque physical id
+    const std::string sub = ws.createFolder(docs, "Sub", &err);
+    QVERIFY(!sub.empty());
+    QVERIFY(ws.createFile(sub, "a.txt", 100, 10, false, &err) != "");
+    QVERIFY(ws.createFile(docs, "b.md", 50, 20, true, &err) != "");
+    QCOMPARE(ws.totalSize(), uint64_t(150));
+    QCOMPARE(ws.depth(docs), size_t(1));
+    QCOMPARE(ws.depth(sub), size_t(2));
+    QVERIFY(ws.createFolder(docs, "b.md", &err).empty()); // duplicate name rejected
+    QVERIFY(ws.createFile(docs, "", 0, 0, false, &err).empty());
+    QVERIFY(ws.createFile(docs, "a/b", 0, 0, false, &err).empty());
+    QVERIFY(ws.createFile(docs, "..", 0, 0, false, &err).empty());
+    auto children = ws.list(docs, core::SortKey::Name, true);
+    QCOMPARE(children.size(), size_t(2));
+    QCOMPARE(children[0].name, std::string("b.md"));
+    QCOMPARE(children[1].name, std::string("Sub"));
+    auto bySize = ws.list(docs, core::SortKey::Size, false);
+    QCOMPARE(bySize[0].name, std::string("b.md"));
+    auto search = ws.search("TXT");
+    QCOMPARE(search.size(), size_t(1));
+    QVERIFY(ws.setFileSize(search[0].id, 200, &err));
+    QCOMPARE(ws.totalSize(), uint64_t(250));
+}
+
+void CoreTests::workspaceValidationAndMoves() {
+    core::WorkspaceModel ws;
+    std::string err;
+    const std::string a = ws.createFolder(ws.root()->id, "A", &err);
+    const std::string b = ws.createFolder(ws.root()->id, "B", &err);
+    const std::string child = ws.createFolder(a, "Child", &err);
+    QVERIFY(!ws.move(a, a, &err));       // into itself
+    QVERIFY(!ws.move(a, child, &err));   // into descendant
+    QVERIFY(!ws.move(ws.root()->id, b, &err));
+    QVERIFY(ws.move(child, b, &err));
+    auto bKids = ws.list(b);
+    QCOMPARE(bKids.size(), size_t(1));
+    QCOMPARE(bKids[0].name, std::string("Child"));
+    QVERIFY(ws.rename(child, "Renamed", &err));
+    QVERIFY(ws.rename(child, "Renamed", &err)); // same-name rename is idempotent
+    const std::string other = ws.createFolder(b, "Other", &err);
+    QVERIFY(!other.empty());
+    QVERIFY(!ws.rename(other, "Renamed", &err)); // duplicate sibling rejected
+}
+
+void CoreTests::workspaceCopyRemoveAndSearch() {
+    core::WorkspaceModel ws;
+    std::string err;
+    const std::string a = ws.createFolder(ws.root()->id, "A", &err);
+    const std::string s1 = ws.createFolder(a, "S1", &err);
+    ws.createFile(s1, "f1.txt", 10, 1, false, &err);
+    const std::string dest = ws.createFolder(ws.root()->id, "Dest", &err);
+    const std::string copied = ws.copy(a, dest, &err);
+    QVERIFY2(!copied.empty(), err.c_str());
+    QCOMPARE(ws.totalSize(), uint64_t(20));
+    QVERIFY(ws.search("s1").size() == 2);
+    QVERIFY(ws.remove(a, &err));
+    QCOMPARE(ws.totalSize(), uint64_t(10));
+    QVERIFY(!ws.remove(ws.root()->id, &err));
+    QVERIFY(!ws.remove("missing", &err));
+    QVERIFY(ws.remove(copied, &err));
+    QCOMPARE(ws.totalSize(), uint64_t(0));
+    QVERIFY(ws.search("S1").empty());
 }
 
 QTEST_APPLESS_MAIN(CoreTests)
