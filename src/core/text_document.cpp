@@ -97,6 +97,22 @@ size_t TextDocument::lineStartOffset(const std::string &normalizedText, size_t l
     return normalizedText.size();
 }
 
+void TextDocument::offsetToLineColumn(const std::string &normalizedText, size_t offset,
+                                      size_t *line, size_t *column) {
+    size_t l = 1, c = 1;
+    const size_t limit = offset > normalizedText.size() ? normalizedText.size() : offset;
+    for (size_t i = 0; i < limit; ++i) {
+        if (normalizedText[i] == '\n') {
+            ++l;
+            c = 1;
+        } else {
+            ++c;
+        }
+    }
+    if (line) *line = l;
+    if (column) *column = c;
+}
+
 LineEnding TextDocument::detectLineEnding(const std::string &text) {
     size_t crlf = 0, lf = 0, cr = 0;
     for (size_t i = 0; i < text.size(); ++i) {

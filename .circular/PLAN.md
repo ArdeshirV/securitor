@@ -24,7 +24,7 @@ Statuses: NOT_STARTED / READY / IN_PROGRESS / BLOCKED / COMPLETED / CANCELLED / 
 - [PARTIAL] T-010 Workspace domain model (`WorkspaceModel`: opaque IDs, folder hierarchy up to depth 64, create/rename/move/copy/remove, duplicate/name/cycle/depth validation, list/sort/search/total size) — unit tests PASS. Encrypted metadata persistence/UI integration depends on BENC (B-001).
 - [COMPLETED] T-011 Recent files list (no secrets/plaintext; serialization/pin/search/remove PASS).
 - [COMPLETED] T-012 Logging/error foundation (`core::Logger`, line-sanitized, level-filtered, init in app; logger unit test PASS). Error handling via DocumentState + status messages.
-- [PARTIAL] T-018 Multi-document tabs implemented; TXT/Markdown/RTF editing basics present; Markdown preview, line numbers, font/theme UI, RTF handling pending.
+- [DUPLICATE-REMOVED] T-018 (Milestone 2 entry merged into Milestone 6 T-018 to avoid duplicate task id).
 
 ## Milestone 4 — BENC Integration
 - [BLOCKED] T-013 BENC adapter + verified memory API integration (BLOCKED: B-001).
@@ -36,8 +36,8 @@ Statuses: NOT_STARTED / READY / IN_PROGRESS / BLOCKED / COMPLETED / CANCELLED / 
 - [BLOCKED] T-017 Workspace metadata privacy (opaque physical names/encrypted index) (depends T-013).
 
 ## Milestone 6 — Document Editor
-- [PARTIAL] T-018 Document editor: TXT/Markdown/RTF open/save, multi-tab, Markdown preview (sandboxed HTML: escaped raw HTML, http/https links only), line-ending detection/preservation across edit+save, tab size, wrap, font size/theme settings done; line numbers, RTF-specific handling, go-line, cursor position pending.
-- [PARTIAL] T-019 Search/replace UI with flags done; go-to-line (core offset + UI spinbox + cursor move) and basic line-number gutter added; match highlighting and cursor position/column tracking pending. RTF-specific handling pending.
+- [PARTIAL] T-018 Document editor: TXT/Markdown/RTF open/save, multi-tab, Markdown preview (escaped raw HTML, http/https links only), line-ending preservation, line-number gutter, tab size, wrap, font size/theme, cursor line/column done; RTF-specific handling pending.
+- [PARTIAL] T-019 Search/replace UI with flags done; go-to-line, line-number gutter, cursor line/column done; match highlighting and find-wrap UX pending.
 - [NOT_STARTED] T-020 Encrypted save/recovery policy (depends T-013).
 
 ## Milestone 7 — libsecnet Integration

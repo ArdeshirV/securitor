@@ -28,6 +28,8 @@ class AppController : public QObject {
     Q_PROPERTY(QString documentPath READ documentPath NOTIFY documentChanged)
     Q_PROPERTY(QString documentState READ documentState NOTIFY documentChanged)
     Q_PROPERTY(QString documentError READ documentError NOTIFY documentChanged)
+    Q_PROPERTY(int cursorLine READ cursorLine NOTIFY cursorChanged)
+    Q_PROPERTY(int cursorColumn READ cursorColumn NOTIFY cursorChanged)
     Q_PROPERTY(int wordCount READ wordCount NOTIFY documentChanged)
     Q_PROPERTY(int charCount READ charCount NOTIFY documentChanged)
     Q_PROPERTY(int lineCount READ lineCount NOTIFY documentChanged)
@@ -98,6 +100,9 @@ public:
     QString markdownHtml() const;
     int activeTab() const { return session_.activeIndex(); }
     Q_INVOKABLE bool goToLine(int lineNumber);
+    Q_INVOKABLE void updateCursor(int offset);
+    int cursorLine() const { return cursorLine_; }
+    int cursorColumn() const { return cursorColumn_; }
     Q_INVOKABLE bool findNext();
     Q_INVOKABLE bool findPrevious();
     Q_INVOKABLE int replaceAll();
@@ -115,6 +120,7 @@ signals:
     void searchChanged();
     void statusMessageChanged();
     void cursorMoveRequested(int position);
+    void cursorChanged();
 
 private:
     void setStatus(const QString &msg);
@@ -125,4 +131,6 @@ private:
     DocumentSession session_;
     RecentFiles recentFiles_;
     QString statusMessage_;
+    int cursorLine_ = 1;
+    int cursorColumn_ = 1;
 };

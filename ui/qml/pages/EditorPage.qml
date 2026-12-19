@@ -89,7 +89,8 @@ Page {
                   "  [" + app.documentState + "]" +
                   "  Lines: " + app.lineCount +
                   "  Words: " + app.wordCount +
-                  "  Chars: " + app.charCount
+                  "  Chars: " + app.charCount +
+                  "  Ln " + app.cursorLine + ", Col " + app.cursorColumn
             elide: Text.ElideMiddle
             Layout.fillWidth: true
         }
@@ -131,6 +132,7 @@ Page {
                     color: page.palette.text
                     background: Rectangle { color: page.palette.base }
                     leftPadding: lineNumbers.width + 12
+                    onCursorPositionChanged: app.updateCursor(cursorPosition)
                 }
 
                 Item {

@@ -47,3 +47,8 @@
 - Added 3 unit test cases covering hierarchy, validation/moves, copy/remove/search.
 - Note: persistence/metadata encryption and UI integration await BENC (B-001).
 - Verification: build PASS; CTest 2/2 PASS.
+
+## 2026-12-19 — Cursor position tracking
+- Added `TextDocument::offsetToLineColumn` and unit test; exposed `cursorLine`/`cursorColumn` controller properties updated from editor cursor; displayed in editor info line.
+- Deduplicated T-018 plan entry (merged into Milestone 6).
+- Verification: build PASS; CTest 2/2 PASS.

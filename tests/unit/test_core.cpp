@@ -36,6 +36,7 @@ private slots:
     void markdownRendering();
     void lineEndingPreservedOnEdit();
     void lineStartOffsets();
+    void offsetToLineColumn();
     void workspaceFoldersAndFiles();
     void workspaceValidationAndMoves();
     void workspaceCopyRemoveAndSearch();
@@ -422,6 +423,21 @@ void CoreTests::workspaceCopyRemoveAndSearch() {
     QVERIFY(ws.remove(copied, &err));
     QCOMPARE(ws.totalSize(), uint64_t(0));
     QVERIFY(ws.search("S1").empty());
+}
+
+void CoreTests::offsetToLineColumn() {
+    const std::string text = "abc\ndef\nghi";
+    size_t line = 0, col = 0;
+    core::TextDocument::offsetToLineColumn(text, 0, &line, &col);
+    QCOMPARE(line, size_t(1)); QCOMPARE(col, size_t(1));
+    core::TextDocument::offsetToLineColumn(text, 2, &line, &col);
+    QCOMPARE(line, size_t(1)); QCOMPARE(col, size_t(3));
+    core::TextDocument::offsetToLineColumn(text, 4, &line, &col);
+    QCOMPARE(line, size_t(2)); QCOMPARE(col, size_t(1));
+    core::TextDocument::offsetToLineColumn(text, 8, &line, &col);
+    QCOMPARE(line, size_t(3)); QCOMPARE(col, size_t(1));
+    core::TextDocument::offsetToLineColumn(text, 1000, &line, &col);
+    QCOMPARE(line, size_t(3)); QCOMPARE(col, size_t(4));
 }
 
 QTEST_APPLESS_MAIN(CoreTests)

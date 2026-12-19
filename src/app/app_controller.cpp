@@ -352,6 +352,19 @@ bool AppController::goToLine(int lineNumber) {
     return true;
 }
 
+void AppController::updateCursor(int offset) {
+    auto *doc = session_.active();
+    if (!doc) return;
+    size_t line = 1, col = 1;
+    core::TextDocument::offsetToLineColumn(doc->content(),
+        offset > 0 ? static_cast<size_t>(offset) : 0, &line, &col);
+    if (cursorLine_ != static_cast<int>(line) || cursorColumn_ != static_cast<int>(col)) {
+        cursorLine_ = static_cast<int>(line);
+        cursorColumn_ = static_cast<int>(col);
+        emit cursorChanged();
+    }
+}
+
 bool AppController::findNext() {
     auto *doc = session_.active();
     if (!doc) return false;
