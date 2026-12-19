@@ -9,19 +9,13 @@
 - Impact: BENC integration (Milestone 4) is now UNBLOCKED. Encrypted workspace, file encryption, SMS/communication payload encryption can proceed.
 - Securitor action: Implement `src/infrastructure/benc_adapter.cpp` to wrap BENC public API behind Securitor-owned interface.
 
-## B-002 — PARTIALLY RESOLVED: libsecnet now has TLS and peer support
-- Affected dependency: libsecnet (`ArdeshirV/secnet`), HEAD `298d968` (Stage 2: Peer Identity and Session Management), re-inspected 2026-12-19.
-- Previous state: Only core context API, framing codec, POSIX TCP listen/connect/send/recv.
-- Now available:
-  - TLS 1.3: `secnet_tls_context_t`, `secnet_tls_config_t`, `secnet_tls_config_init`, `secnet_tls_context_create`, `secnet_tls_context_destroy`, `secnet_connection_start_tls`, `secnet_connection_shutdown_tls`, `secnet_connection_tls_established` (via OpenSSL 3)
-  - Peer identity: `secnet_peer_t`, `secnet_peer_create`, `secnet_peer_destroy`, `secnet_peer_get_info`, `secnet_peer_set_connection`, `secnet_peer_set_tls_context`, `secnet_peer_get_connection`
-  - Session: `secnet_session_t` type defined
-  - TCP: listen, connect, send, recv, send_frame, recv_frame, send_async
-  - Event loop: `secnet_context_poll`, `secnet_set_event_callback`, `secnet_operation_cancel`
-- Still missing:
-  - LAN peer discovery: No discovery API in public header
-  - File/message transfer: `src/core/transfer.c` exists (untracked) but not in public header
-  - Relay/NAT traversal: Not in public header
-  - Cross-platform execution: Not yet verified (Linux only)
-- Impact: TLS/session integration (T-022) is now UNBLOCKED. P2P discovery, file transfer, relay remain blocked.
-- Securitor action: Update `src/infrastructure/secnet_adapter.cpp` to expose TLS and peer capabilities. Discovery/transfer remain blocked pending dependency updates.
+## B-002 — PARTIALLY RESOLVED: libsecnet APIs have advanced, but committed HEAD fails to build
+- Affected dependency: libsecnet (`ArdeshirV/secnet`), committed HEAD `6541402` (Stage 4: File Transfer), re-inspected 2026-12-19.
+- Public API present at HEAD (read-only `git show HEAD:include/secnet/secnet.h`):
+  - TLS 1.3, peer identity, sessions (`secnet_session_create/establish/close`)
+  - Transfer (`secnet_transfer_create/destroy/send/recv/pause/resume/cancel`, `secnet_file_run`, `secnet_file_*`)
+  - LAN discovery (`secnet_discovery_config_init`, `secnet_discovery_start`)
+- Build verification (out-of-tree export of committed HEAD in `/tmp/secnet-head2`, never modifying the dependency):
+  - `cmake` configure OK; build FAILS: `src/core/peer.c:170,174` `-Werror=stringop-truncation` (dependency uses `-Werror`; overriding C flags does not remove it). All 9 tests Not Run.
+- Consequence: cannot yet verify libsecnet end-to-end from Securitor. This is a dependency-side build defect; do not modify secnet. Record for upstream.
+- Securitor status: `SecnetAdapter::status()` reports link state/version only; no runtime networking integration (T-021/T-022 still pending).

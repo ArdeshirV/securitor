@@ -96,3 +96,7 @@
 - Low-priority cleanup: duplicate includes, unused `SettingsStore` using, stale `persistSettings` declaration, unused `QUrl`/`<iostream>`/`<optional>`, `database.hpp` indentation.
 - Tests: added `findAllZeroLengthRegex`, `rtfDestinationGroups`, `sqliteNullErrorPointers`, `sqliteSqlErrorPropagates` (core); new `controller_unit` target with `rtfSaveKeepsEditorText`, `findNextAdvances`, `findPreviousMovesBack`, `closeModifiedTabRequiresDecision`, `closeClearsSearchAndCursor`.
 - Verification: BENC build CTest 3/3 PASS (core 38, controller 7, gui_smoke); no-BENC build CTest 3/3 PASS (core 37 + 1 skip, controller 7, gui_smoke); `git diff --check` clean; no compiler warnings.
+
+## 2026-12-19 — libsecnet re-inspection
+- Read-only `git archive HEAD` of libsecnet `6541402` into `/tmp/secnet-head2`: public header now declares TLS, peer, session, transfer, file-transfer and discovery APIs.
+- Build fails in dependency (`-Werror=stringop-truncation` in `src/core/peer.c:170,174`); 9 tests Not Run. No dependency files modified. Updated `.circular/BLOCKERS.md` B-002.
