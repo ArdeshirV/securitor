@@ -1,0 +1,14 @@
+<RCC>
+  <qresource prefix="/">
+    <file alias="qml/Main.qml">ui/qml/Main.qml</file>
+    <file alias="qml/components/AppButton.qml">ui/qml/components/AppButton.qml</file>
+    <file alias="qml/components/NavItem.qml">ui/qml/components/NavItem.qml</file>
+    <file alias="qml/components/StatusBadge.qml">ui/qml/components/StatusBadge.qml</file>
+    <file alias="qml/pages/WorkspacePage.qml">ui/qml/pages/WorkspacePage.qml</file>
+    <file alias="qml/pages/EditorPage.qml">ui/qml/pages/EditorPage.qml</file>
+    <file alias="qml/pages/FilesPage.qml">ui/qml/pages/FilesPage.qml</file>
+    <file alias="qml/pages/CommunicationsPage.qml">ui/qml/pages/CommunicationsPage.qml</file>
+    <file alias="qml/pages/SettingsPage.qml">ui/qml/pages/SettingsPage.qml</file>
+    <file alias="qml/pages/AboutPage.qml">ui/qml/pages/AboutPage.qml</file>
+  </qresource>
+</RCC>

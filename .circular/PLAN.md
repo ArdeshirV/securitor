@@ -1,0 +1,57 @@
+# Plan
+
+Statuses: NOT_STARTED / READY / IN_PROGRESS / BLOCKED / COMPLETED / CANCELLED / DEFERRED.
+
+## Milestone 0 — Discovery and Project Assessment
+- [COMPLETED] T-001 Inspect repository, git state, environment, dependencies; record evidence.
+ + [COMPLETED] T-002 Establish `.circular/` records and permanent governance docs.
+
+## Milestone 1 — Architecture and Build Foundation
+- [COMPLETED] T-003 CMake + Qt 6 foundation, structured sources, CTest, smoke mode (build PASS, tests 2/2 PASS).
+- [COMPLETED] T-004 Core/UI separation module (`securitor_core`, Qt-free; core_unit PASS).
+- [NOT_STARTED] T-005 CI foundation (workflow config).
+
+## Milestone 2 — Initial Qt Prototype
+- [PARTIAL] T-006 Qt Quick/QML app shell: navigation, workspace view, editor view, file interface, settings, about, desktop/mobile adaptive layout (offscreen smoke PASS; interactive behavior NOT_TESTED).
+- [COMPLETED] T-007 Settings persistence through core (validated, atomic, no secrets; core_unit PASS).
+- [COMPLETED] T-008 Document editor core: state tracking, search/replace (case, whole-word, regex, next/prev), line endings, counts (core_unit PASS).
+
+## Milestone 3 — Application Core
+- [NOT_STARTED] T-009 Persistence/database foundation (SQLite where appropriate).
+- [NOT_STARTED] T-010 Workspace domain model + metadata-protected storage abstraction.
+- [COMPLETED] T-011 Recent files list (no secrets/plaintext; serialization/pin/search/remove PASS).
+- [NOT_STARTED] T-012 Error handling and logging foundation (no secrets/plaintext content).
+
+## Milestone 4 — BENC Integration
+- [BLOCKED] T-013 BENC adapter + verified memory API integration (BLOCKED: B-001).
+- [BLOCKED] T-014 File operations via BENC file API (BLOCKED: B-001, `benc_fs.h` absent).
+- [BLOCKED] T-015 Explicit approval workflows for encrypt/decrypt (depends T-013/T-014).
+
+## Milestone 5 — Encrypted Workspace
+- [BLOCKED] T-016 Workspace create/lock/folders/import/export/backup (depends T-010, T-013).
+- [BLOCKED] T-017 Workspace metadata privacy (opaque physical names/encrypted index) (depends T-013).
+
+## Milestone 6 — Document Editor
+- [NOT_STARTED] T-018 TXT/Markdown/RTF editing, Markdown preview, multi-tab, line numbers, tab size, wrap, font/theme.
+- [NOT_STARTED] T-019 Search/replace UI with flags and go-to-line.
+- [NOT_STARTED] T-020 Encrypted save/recovery policy (depends T-013).
+
+## Milestone 7 — libsecnet Integration
+- [READY] T-021 libsecnet adapter for verified available capabilities (core lifecycle probe) — no fake features.
+- [BLOCKED] T-022 TLS/session/transport integration (BLOCKED: B-002).
+
+## Milestone 8-9 — Communication Core, P2P and File Transfer
+- [BLOCKED] T-023 Contacts/identities/conversations/messages/offline queue (networking parts depend B-002).
+- [BLOCKED] T-024 P2P discovery/pairing/auth/messaging/file transfer/resume/relay (BLOCKED: B-002).
+- [BLOCKED] T-025 SMS encrypted payload fragmentation/reassembly (payload crypto depends B-001).
+
+## Milestone 10 — Mobile Integration
+- [NOT_STARTED] T-026 Android adapter: Keystore, file access, clipboard, notifications, lifecycle, permissions.
+- [NOT_STARTED] T-027 iOS adapter: Keychain, document picker, share sheets, clipboard, notifications.
+
+## Milestone 11 — Security and Reliability
+- [NOT_STARTED] T-028 Threat review, memory safety, data retention, logging review, concurrency, security tests.
+- [NOT_STARTED] T-029 Locking/auto-lock/session security, clipboard handling.
+
+## Milestone 12 — Cross-Platform Release Preparation
+- [NOT_STARTED] T-030 Linux/Windows/Android/macOS/iOS packaging, CI, release docs, license review.

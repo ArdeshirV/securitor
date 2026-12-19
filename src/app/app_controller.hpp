@@ -1,0 +1,115 @@
+#pragma once
+
+#include "securitor/core/recent_files.hpp"
+#include "securitor/core/settings.hpp"
+#include "securitor/core/text_document.hpp"
+
+#include <QObject>
+#include <QString>
+#include <QVariantList>
+#include <memory>
+
+using securitor::core::Settings;
+using securitor::core::SettingsStore;
+using securitor::core::TextDocument;
+using securitor::core::RecentFiles;
+
+class AppController : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QString theme READ theme WRITE setTheme NOTIFY settingsChanged)
+    Q_PROPERTY(int fontSize READ fontSize WRITE setFontSize NOTIFY settingsChanged)
+    Q_PROPERTY(bool wordWrap READ wordWrap WRITE setWordWrap NOTIFY settingsChanged)
+    Q_PROPERTY(int tabSize READ tabSize WRITE setTabSize NOTIFY settingsChanged)
+    Q_PROPERTY(int autoLockMinutes READ autoLockMinutes WRITE setAutoLockMinutes NOTIFY settingsChanged)
+    Q_PROPERTY(int clipboardClearSeconds READ clipboardClearSeconds WRITE setClipboardClearSeconds NOTIFY settingsChanged)
+    Q_PROPERTY(QString documentText READ documentText WRITE setDocumentText NOTIFY documentChanged)
+    Q_PROPERTY(QString documentPath READ documentPath NOTIFY documentChanged)
+    Q_PROPERTY(QString documentState READ documentState NOTIFY documentChanged)
+    Q_PROPERTY(QString documentError READ documentError NOTIFY documentChanged)
+    Q_PROPERTY(int wordCount READ wordCount NOTIFY documentChanged)
+    Q_PROPERTY(int charCount READ charCount NOTIFY documentChanged)
+    Q_PROPERTY(int lineCount READ lineCount NOTIFY documentChanged)
+    Q_PROPERTY(QVariantList recentFiles READ recentFiles NOTIFY recentFilesChanged)
+    Q_PROPERTY(QString searchQuery MEMBER searchQuery_ NOTIFY searchChanged)
+    Q_PROPERTY(bool searchCaseSensitive MEMBER searchCaseSensitive_ NOTIFY searchChanged)
+    Q_PROPERTY(bool searchWholeWord MEMBER searchWholeWord_ NOTIFY searchChanged)
+    Q_PROPERTY(bool searchRegex MEMBER searchRegex_ NOTIFY searchChanged)
+    Q_PROPERTY(QString replaceText MEMBER replaceText_ NOTIFY searchChanged)
+    Q_PROPERTY(QString statusMessage READ statusMessage NOTIFY statusMessageChanged)
+    Q_PROPERTY(QString bencStatus READ bencStatus CONSTANT)
+    Q_PROPERTY(QString bencDetail READ bencDetail CONSTANT)
+    Q_PROPERTY(QString secnetStatus READ secnetStatus CONSTANT)
+    Q_PROPERTY(QString secnetDetail READ secnetDetail CONSTANT)
+    Q_PROPERTY(QString appVersion READ appVersion CONSTANT)
+
+public:
+    explicit AppController(QObject *parent = nullptr);
+
+    QString theme() const { return QString::fromStdString(settings_.theme); }
+    void setTheme(const QString &v);
+    int fontSize() const { return settings_.fontSize; }
+    void setFontSize(int v);
+    bool wordWrap() const { return settings_.wordWrap; }
+    void setWordWrap(bool v);
+    int tabSize() const { return settings_.tabSize; }
+    void setTabSize(int v);
+    int autoLockMinutes() const { return settings_.autoLockMinutes; }
+    void setAutoLockMinutes(int v);
+    int clipboardClearSeconds() const { return settings_.clipboardClearSeconds; }
+    void setClipboardClearSeconds(int v);
+
+    QString documentText() const { return QString::fromStdString(document_.content()); }
+    void setDocumentText(const QString &v);
+    QString documentPath() const { return QString::fromStdString(document_.path()); }
+    QString documentState() const;
+    QString documentError() const { return QString::fromStdString(document_.error()); }
+    int wordCount() const { return static_cast<int>(document_.stats().words); }
+    int charCount() const { return static_cast<int>(document_.stats().characters); }
+    int lineCount() const { return static_cast<int>(document_.stats().lines); }
+
+    QVariantList recentFiles() const;
+
+    QString searchQuery_;
+    QString replaceText_;
+    bool searchCaseSensitive_ = false;
+    bool searchWholeWord_ = false;
+    bool searchRegex_ = false;
+
+    QString statusMessage() const { return statusMessage_; }
+    QString bencStatus() const;
+    QString bencDetail() const;
+    QString secnetStatus() const;
+    QString secnetDetail() const;
+    QString appVersion() const;
+
+    Q_INVOKABLE bool saveSettings();
+    Q_INVOKABLE bool openDocument(const QString &path);
+    Q_INVOKABLE bool saveDocument();
+    Q_INVOKABLE bool saveDocumentAs(const QString &path);
+    Q_INVOKABLE void newDocument();
+    Q_INVOKABLE bool findNext();
+    Q_INVOKABLE bool findPrevious();
+    Q_INVOKABLE int replaceAll();
+    Q_INVOKABLE void addRecentFile(const QString &path, const QString &type);
+    Q_INVOKABLE void removeRecentFile(const QString &path);
+    Q_INVOKABLE bool togglePinRecentFile(const QString &path);
+    Q_INVOKABLE void clearRecentFiles();
+    Q_INVOKABLE QVariantList searchRecentFiles(const QString &query);
+
+signals:
+    void settingsChanged();
+    void documentChanged();
+    void recentFilesChanged();
+    void searchChanged();
+    void statusMessageChanged();
+
+private:
+    void setStatus(const QString &msg);
+    void persistSettings();
+
+    Settings settings_;
+    SettingsStore settingsStore_;
+    TextDocument document_;
+    RecentFiles recentFiles_;
+    QString statusMessage_;
+};

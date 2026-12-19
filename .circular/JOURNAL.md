@@ -1,0 +1,10 @@
+# Journal
+
+## 2026-12-19 — Discovery and Foundation
+- Inspected repository: only `.gitignore` and `LICENSE` at commit `fe0731c` (branch main, clean, sha256 object format, remote origin).
+- Inspected environment: Qt 6.12.1 at `/home/asohishn/Documents/Apps/Qt/6.12/6.12.1/gcc_64` (QtQuick, Controls, Dialogs, QtTest, Sql available); g++ 15.2.0, cmake 4.2.3.
+- Inspected dependencies without modifying them:
+  - BENC 1.9.5: public header exists but untracked/ignored; built library exports no declared public API symbols → blocker B-001. Generated build artifacts created during inspection were removed from BENC checkout; no source/tracked files changed.
+  - libsecnet 0.1.0 committed HEAD builds and tests 2/2 PASS (temp export). Working tree WIP fails to build; untouched.
+- Established governance docs: AGENTS.md, PROJECT_CONSTITUTION.md, ARCHITECTURE.md, SECURITY.md, CONTRIBUTING.md, DEPENDENCIES.md, docs/REPOSITORY_ISOLATION.md, README.md, README.md.fa.
+- Established Circular records and began Milestone 1/2 foundation.

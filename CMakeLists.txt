@@ -1,0 +1,100 @@
+cmake_minimum_required(VERSION 3.21)
+project(Securitor VERSION 0.1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTORCC ON)
+
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+
+option(SECURITOR_BUILD_TESTS "Build Securitor tests" ON)
+option(SECURITOR_BUILD_GUI "Build Qt Quick application" ON)
+set(SECNET_ROOT "" CACHE PATH "Read-only libsecnet checkout (optional, verified committed API only)")
+set(SECNET_LIBRARY "" CACHE FILEPATH "Path to prebuilt libsecnet static library (optional)")
+
+# --- UI-independent core (C++17, no Qt) ---
+add_library(securitor_core STATIC
+  src/core/settings.cpp
+  src/core/document_search.cpp
+  src/core/text_document.cpp
+  src/core/recent_files.cpp
+  src/infrastructure/benc_adapter.cpp
+  src/infrastructure/secnet_adapter.cpp
+  src/infrastructure/file_store.cpp
+)
+target_include_directories(securitor_core PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src>
+)
+if(MSVC)
+  target_compile_options(securitor_core PRIVATE /W4)
+else()
+  target_compile_options(securitor_core PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+# Optional libsecnet adapter: only uses verified committed public API.
+if(SECNET_ROOT)
+  find_path(SECNET_INCLUDE_DIR secnet/secnet.h PATHS "${SECNET_ROOT}/include" NO_DEFAULT_PATH)
+  if(NOT SECNET_LIBRARY)
+    find_library(SECNET_LIBRARY NAMES secnet PATHS "${SECNET_ROOT}/build" "${SECNET_ROOT}/lib" NO_DEFAULT_PATH)
+  endif()
+  if(SECNET_INCLUDE_DIR AND SECNET_LIBRARY)
+    target_compile_definitions(securitor_core PUBLIC SECURITOR_HAVE_SECNET=1)
+    target_include_directories(securitor_core PRIVATE "${SECNET_INCLUDE_DIR}")
+    set(SECNET_LINK_LIB "${SECNET_LIBRARY}")
+  else()
+    message(WARNING "SECNET_ROOT set but header/library not found; networking adapter disabled")
+  endif()
+endif()
+
+# --- Tests (Qt Test only; core itself stays Qt-free) ---
+if(SECURITOR_BUILD_TESTS)
+  find_package(Qt6 REQUIRED COMPONENTS Test)
+  enable_testing()
+  add_executable(securitor_core_tests tests/unit/test_core.cpp)
+  target_link_libraries(securitor_core_tests PRIVATE securitor_core Qt6::Test)
+  add_test(NAME core_unit COMMAND securitor_core_tests)
+endif()
+
+# --- Qt Quick application ---
+if(SECURITOR_BUILD_GUI)
+  find_package(Qt6 6.5 REQUIRED COMPONENTS Quick QuickControls2 QuickDialogs2)
+  add_executable(securitor
+    src/main.cpp
+    src/app/app_controller.cpp
+    resources.qrc
+  )
+  target_include_directories(securitor PRIVATE src)
+  target_link_libraries(securitor PRIVATE
+    securitor_core
+    Qt6::Quick
+    Qt6::QuickControls2
+    Qt6::QuickDialogs2
+  )
+  if(SECNET_LINK_LIB)
+    target_link_libraries(securitor PRIVATE "${SECNET_LINK_LIB}")
+  endif()
+  if(MSVC)
+    set_target_properties(securitor PROPERTIES WIN32_EXECUTABLE TRUE)
+  endif()
+  if(ANDROID)
+    set_target_properties(securitor PROPERTIES QT_ANDROID_PACKAGE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/packaging/android")
+  endif()
+
+  if(SECURITOR_BUILD_TESTS)
+    add_test(NAME gui_smoke COMMAND securitor --smoke)
+    set_tests_properties(gui_smoke PROPERTIES
+      ENVIRONMENT "QT_QPA_PLATFORM=offscreen;SECURITOR_CONFIG_DIR=${CMAKE_CURRENT_BINARY_DIR}/test-config"
+      TIMEOUT 20
+    )
+  endif()
+endif()
+
+install(TARGETS securitor_core ARCHIVE DESTINATION lib)
+if(SECURITOR_BUILD_GUI)
+  install(TARGETS securitor RUNTIME DESTINATION bin BUNDLE DESTINATION .)
+endif()

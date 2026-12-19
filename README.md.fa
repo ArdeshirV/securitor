@@ -1,0 +1,24 @@
+# Securitor — محیط امن جهانی اسناد و ارتباطات
+
+برنامه‌ی چندسکویی با تمرکز بر حریم خصوصی، مبتنی بر C++17، Qt 6، Qt Quick/QML و CMake.
+
+## وضعیت
+مرحله‌ی پایه. وضعیت مبتنی بر شواهد در `.circular/STATE.md` ثبت شده است.
+قابلیت‌های پیاده‌سازی‌نشده در رابط کاربری صراحتاً ناموجود نمایش داده می‌شوند.
+
+## وابستگی‌ها
+- **BENC** (`ArdeshirV/benc`، libbenc 1.9.5) — رمزنگاری محتوا. یکپارچه‌سازی API عمومی فعلاً **مسدود** است؛ `.circular/BLOCKERS.md` را ببینید.
+- **libsecnet** (`ArdeshirV/secnet`، 0.1.0) — شبکه. هسته/TCP کامیت‌شده؛ آداپتور اختیاری.
+
+اصلاح مخازن وابستگی از این مخزن مجاز نیست. `docs/REPOSITORY_ISOLATION.md` را ببینید.
+
+## ساخت (لینوکس)
+```sh
+cmake -S . -B build -DCMAKE_PREFIX_PATH=/home/asohishn/Documents/Apps/Qt/6.12/6.12.1/gcc_64
+cmake --build build -j
+ctest --test-dir build --output-on-failure
+QT_QPA_PLATFORM=offscreen ./build/securitor --smoke
+```
+
+## مجوز
+Apache-2.0. فایل `LICENSE` را ببینید.

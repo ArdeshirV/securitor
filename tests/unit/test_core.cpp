@@ -1,0 +1,243 @@
+#include "securitor/core/document_search.hpp"
+#include "securitor/core/recent_files.hpp"
+#include "securitor/core/settings.hpp"
+#include "securitor/core/text_document.hpp"
+#include "securitor/infrastructure/benc_adapter.hpp"
+#include "securitor/infrastructure/file_store.hpp"
+#include "securitor/infrastructure/secnet_adapter.hpp"
+
+#include <QtTest>
+
+using namespace securitor;
+
+class CoreTests : public QObject {
+    Q_OBJECT
+private slots:
+    void settingsValidate();
+    void settingsRoundTrip();
+    void settingsStorePersist();
+    void fileStoreAtomic();
+    void textDocumentStateAndStats();
+    void lineEndingDetection();
+    void searchPlain();
+    void searchCaseWholeWord();
+    void searchRegex();
+    void searchBackward();
+    void replaceAllPlain();
+    void replaceAllRegex();
+    void recentFiles();
+    void adaptersReportHonestly();
+};
+
+void CoreTests::settingsValidate() {
+    core::Settings s;
+    QVERIFY(s.validate());
+    s.theme = "neon";
+    QVERIFY(!s.validate());
+    s = core::Settings{};
+    s.fontSize = 2;
+    QVERIFY(!s.validate());
+    s = core::Settings{};
+    s.tabSize = 99;
+    QVERIFY(!s.validate());
+    s = core::Settings{};
+    s.autoLockMinutes = 0;
+    QVERIFY(!s.validate());
+    s = core::Settings{};
+    s.clipboardClearSeconds = -1;
+    QVERIFY(!s.validate());
+}
+
+void CoreTests::settingsRoundTrip() {
+    core::Settings s;
+    s.theme = "dark";
+    s.fontSize = 18;
+    s.wordWrap = false;
+    s.tabSize = 2;
+    s.autoLockMinutes = 5;
+    s.clipboardClearSeconds = 60;
+    std::string data = s.serialize();
+    core::Settings out;
+    std::string err;
+    QVERIFY2(core::Settings::deserialize(data, &out, &err), err.c_str());
+    QCOMPARE(out.theme, s.theme);
+    QCOMPARE(out.fontSize, s.fontSize);
+    QCOMPARE(out.wordWrap, s.wordWrap);
+    QCOMPARE(out.tabSize, s.tabSize);
+    QCOMPARE(out.autoLockMinutes, s.autoLockMinutes);
+    QCOMPARE(out.clipboardClearSeconds, s.clipboardClearSeconds);
+}
+
+void CoreTests::settingsStorePersist() {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const std::string path = (dir.path() + "/nested/settings.conf").toStdString();
+    core::SettingsStore store(path);
+    core::Settings s;
+    s.theme = "light";
+    s.fontSize = 20;
+    std::string err;
+    QVERIFY2(store.save(s, &err), err.c_str());
+    core::Settings loaded;
+    QVERIFY2(store.load(&loaded, &err), err.c_str());
+    QCOMPARE(loaded.theme, "light");
+    QCOMPARE(loaded.fontSize, 20);
+
+    core::Settings broken;
+    broken.theme = "invalid";
+    QVERIFY(!store.save(broken, &err));
+    // Original file remains intact after rejected save.
+    QVERIFY(store.load(&loaded, &err));
+    QCOMPARE(loaded.theme, "light");
+}
+
+void CoreTests::fileStoreAtomic() {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const std::string path = (dir.path() + "/a/b.txt").toStdString();
+    std::string err;
+    QVERIFY2(infrastructure::FileStore::writeTextAtomic(path, "hello", &err), err.c_str());
+    std::string out;
+    QVERIFY(infrastructure::FileStore::readText(path, &out, &err));
+    QCOMPARE(out, std::string("hello"));
+    QVERIFY(infrastructure::FileStore::exists(path));
+    QCOMPARE(infrastructure::FileStore::sizeBytes(path), 5ULL);
+    QVERIFY(!infrastructure::FileStore::readText((dir.path() + "/missing").toStdString(), &out, &err));
+}
+
+void CoreTests::textDocumentStateAndStats() {
+    core::TextDocument doc;
+    QCOMPARE(doc.state(), core::DocumentState::Saved);
+    doc.setContent("hello world\nsecond line");
+    QCOMPARE(doc.state(), core::DocumentState::Modified);
+    auto st = doc.stats();
+    QCOMPARE(st.lines, size_t(2));
+    QCOMPARE(st.words, size_t(4));
+    QCOMPARE(st.characters, size_t(23));
+    doc.markSaving();
+    QCOMPARE(doc.state(), core::DocumentState::Saving);
+    doc.markError("disk full");
+    QCOMPARE(doc.state(), core::DocumentState::Error);
+    QCOMPARE(doc.error(), std::string("disk full"));
+    doc.markSaved();
+    QCOMPARE(doc.state(), core::DocumentState::Saved);
+    QVERIFY(doc.error().empty());
+}
+
+void CoreTests::lineEndingDetection() {
+    QCOMPARE(core::TextDocument::detectLineEnding("a\r\nb\r\n"), core::LineEnding::CRLF);
+    QCOMPARE(core::TextDocument::detectLineEnding("a\nb\n"), core::LineEnding::LF);
+    QCOMPARE(core::TextDocument::detectLineEnding("a\rb\r"), core::LineEnding::CR);
+}
+
+void CoreTests::searchPlain() {
+    core::SearchOptions opts;
+    core::SearchRange r;
+    QVERIFY(core::DocumentSearch::find("abc ABC abc", "abc", opts, 0, true, &r));
+    QCOMPARE(r.start, size_t(0));
+    QCOMPARE(r.length, size_t(3));
+    QVERIFY(core::DocumentSearch::find("abc ABC abc", "abc", opts, 1, true, &r));
+    QCOMPARE(r.start, size_t(4));
+    QVERIFY(!core::DocumentSearch::find("abc", "zzz", opts, 0, true, &r));
+    std::string err;
+    QVERIFY(!core::DocumentSearch::find("abc", "", opts, 0, true, &r, &err));
+    QVERIFY(!err.empty());
+}
+
+void CoreTests::searchCaseWholeWord() {
+    core::SearchOptions opts;
+    opts.caseSensitive = true;
+    core::SearchRange r;
+    QVERIFY(core::DocumentSearch::find("abc ABC abc", "ABC", opts, 0, true, &r));
+    QCOMPARE(r.start, size_t(4));
+
+    core::SearchOptions w;
+    w.wholeWord = true;
+    QVERIFY(core::DocumentSearch::find("cat scatter cat", "cat", w, 0, true, &r));
+    QCOMPARE(r.start, size_t(0));
+    QVERIFY(core::DocumentSearch::find("cat scatter cat", "cat", w, 1, true, &r));
+    QCOMPARE(r.start, size_t(12));
+}
+
+void CoreTests::searchRegex() {
+    core::SearchOptions opts;
+    opts.regex = true;
+    core::SearchRange r;
+    QVERIFY(core::DocumentSearch::find("x123y abc45", "[0-9]+", opts, 0, true, &r));
+    QCOMPARE(r.start, size_t(1));
+    QCOMPARE(r.length, size_t(3));
+
+    std::string err;
+    QVERIFY(!core::DocumentSearch::find("abc", "(", opts, 0, true, &r, &err));
+    QVERIFY(err.find("invalid regular expression") != std::string::npos);
+}
+
+void CoreTests::searchBackward() {
+    core::SearchOptions opts;
+    core::SearchRange r;
+    QVERIFY(core::DocumentSearch::find("abc abc abc", "abc", opts, 7, false, &r));
+    QCOMPARE(r.start, size_t(4));
+    QVERIFY(core::DocumentSearch::find("abc abc abc", "abc", opts, 4, false, &r));
+    QCOMPARE(r.start, size_t(0));
+    QVERIFY(!core::DocumentSearch::find("abc abc", "abc", opts, 0, false, &r));
+}
+
+void CoreTests::replaceAllPlain() {
+    std::string text = "foo Foo foo";
+    core::SearchOptions opts;
+    QCOMPARE(core::DocumentSearch::replaceAll(&text, "foo", "bar", opts), size_t(3));
+    QCOMPARE(text, std::string("bar bar bar"));
+
+    text = "cat scatter cat";
+    opts.wholeWord = true;
+    QCOMPARE(core::DocumentSearch::replaceAll(&text, "cat", "dog", opts), size_t(2));
+    QCOMPARE(text, std::string("dog scatter dog"));
+}
+
+void CoreTests::replaceAllRegex() {
+    std::string text = "a1 b22 c333";
+    core::SearchOptions opts;
+    opts.regex = true;
+    QCOMPARE(core::DocumentSearch::replaceAll(&text, "[0-9]+", "#", opts), size_t(3));
+    QCOMPARE(text, std::string("a# b# c#"));
+}
+
+void CoreTests::recentFiles() {
+    core::RecentFiles r(3);
+    r.add("/a.txt", "TXT");
+    r.add("/b.md", "MD");
+    r.add("/c.txt", "TXT");
+    r.add("/d.txt", "TXT");
+    QCOMPARE(r.entries().size(), size_t(3));
+    QCOMPARE(r.entries().front().path, std::string("/d.txt"));
+    QVERIFY(r.search("a.txt").empty());
+    QVERIFY(r.setPinned("/c.txt", true));
+    r.add("/e.txt", "TXT");
+    QCOMPARE(r.entries().size(), size_t(3));
+    bool pinnedPresent = false;
+    for (const auto &f : r.entries()) pinnedPresent |= (f.path == "/c.txt" && f.pinned);
+    QVERIFY(pinnedPresent);
+    auto data = r.serialize();
+    core::RecentFiles parsed(3);
+    QVERIFY(core::RecentFiles::deserialize(data, &parsed, 3));
+    QCOMPARE(parsed.entries().size(), size_t(3));
+    const auto found = r.search("d.txt");
+    QCOMPARE(found.size(), size_t(1));
+    r.remove("/d.txt");
+    QCOMPARE(r.entries().size(), size_t(2));
+    r.clear();
+    QVERIFY(r.entries().empty());
+}
+
+void CoreTests::adaptersReportHonestly() {
+    auto benc = infrastructure::BencAdapter::capabilities();
+    QVERIFY(benc.memoryApi != infrastructure::EncryptionAvailability::Available);
+    QVERIFY(!benc.detail.empty());
+    auto secnet = infrastructure::SecnetAdapter::status();
+    QVERIFY(!secnet.tlsAvailable);
+    QVERIFY(!secnet.discoveryAvailable);
+    QVERIFY(!secnet.detail.empty());
+}
+
+QTEST_APPLESS_MAIN(CoreTests)
+#include "test_core.moc"
