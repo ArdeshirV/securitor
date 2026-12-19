@@ -3,6 +3,7 @@
 using namespace securitor;
 
 #include "securitor/core/document_search.hpp"
+#include "securitor/core/markdown_renderer.hpp"
 #include "securitor/infrastructure/benc_adapter.hpp"
 #include "securitor/infrastructure/file_store.hpp"
 #include "securitor/infrastructure/secnet_adapter.hpp"
@@ -10,6 +11,7 @@ using namespace securitor;
 #include <QDir>
 #include <QFileInfo>
 #include <QStandardPaths>
+#include <QUrl>
 
 namespace {
 
@@ -169,6 +171,13 @@ QVariantList AppController::tabs() const {
         out.append(m);
     }
     return out;
+}
+
+QString AppController::markdownHtml() const {
+    auto *doc = session_.active();
+    if (!doc) return QString();
+    const std::string html = core::MarkdownRenderer::toHtml(doc->content());
+    return QString::fromStdString(html);
 }
 
 QVariantList AppController::recentFiles() const {

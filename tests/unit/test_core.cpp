@@ -1,6 +1,7 @@
 #include "securitor/core/document_search.hpp"
 #include "securitor/core/document_session.hpp"
 #include "securitor/core/logger.hpp"
+#include "securitor/core/markdown_renderer.hpp"
 #include "securitor/core/recent_files.hpp"
 #include "securitor/core/settings.hpp"
 #include "securitor/core/text_document.hpp"
@@ -31,6 +32,7 @@ private slots:
     void adaptersReportHonestly();
     void documentSessionTabs();
     void loggerWritesSanitizedLines();
+    void markdownRendering();
 };
 
 void CoreTests::settingsValidate() {
@@ -289,6 +291,28 @@ void CoreTests::loggerWritesSanitizedLines() {
     size_t lines = 0;
     for (char c : out) if (c == '\n') ++lines;
     QCOMPARE(lines, size_t(1));
+}
+
+void CoreTests::markdownRendering() {
+    QVERIFY(core::MarkdownRenderer::escapeHtml("<a&\">") == "&lt;a&amp;&quot;&gt;");
+    // Raw HTML must be escaped.
+    auto html = core::MarkdownRenderer::toHtml("<script>alert(1)</script>");
+    QVERIFY(html.find("<script>") == std::string::npos);
+    QVERIFY(html.find("&lt;script&gt;") != std::string::npos);
+    // Headings, bold, inline code, lists, fenced code.
+    auto rich = std::string("# Title\n\n**bold** and `code`\n\n- one\n- two\n\n```\n<raw>\n```");
+    auto out = core::MarkdownRenderer::toHtml(rich);
+    QVERIFY(out.find("<h1>Title</h1>") != std::string::npos);
+    QVERIFY(out.find("<b>bold</b>") != std::string::npos);
+    QVERIFY(out.find("<code>code</code>") != std::string::npos);
+    QVERIFY(out.find("<li>one</li>") != std::string::npos);
+    QVERIFY(out.find("&lt;raw&gt;") != std::string::npos);
+    // Unsafe link URL is rendered as text only.
+    auto link = core::MarkdownRenderer::toHtml("[x](javascript:alert(1))");
+    QVERIFY(link.find("javascript:") == std::string::npos);
+    QVERIFY(link.find("<a ") == std::string::npos);
+    auto safe = core::MarkdownRenderer::toHtml("[site](https://example.org)");
+    QVERIFY(safe.find("<a href=\"https://example.org\">site</a>") != std::string::npos);
 }
 
 QTEST_APPLESS_MAIN(CoreTests)

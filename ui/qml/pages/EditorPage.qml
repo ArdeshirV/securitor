@@ -7,6 +7,7 @@ import "../components"
 Page {
     id: page
     property bool compact: false
+    property bool previewMode: false
     title: "Editor"
     padding: compact ? 8 : 12
 
@@ -85,26 +86,56 @@ Page {
             Layout.fillWidth: true
         }
 
-        ScrollView {
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
+            CheckBox {
+                text: "Markdown preview"
+                checked: page.previewMode
+                onToggled: page.previewMode = checked
+                font.pixelSize: app.fontSize
+            }
+            Item { Layout.fillWidth: true }
+        }
+
+        StackLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            clip: true
-            background: Rectangle { color: page.palette.base }
+            currentIndex: page.previewMode ? 1 : 0
 
-            TextArea {
-                id: editor
-                text: app.documentText
-                onTextChanged: {
-                    if (text !== app.documentText) app.documentText = text
-                }
-                font.pixelSize: app.fontSize
-                font.family: "monospace"
-                wrapMode: app.wordWrap ? TextArea.Wrap : TextArea.NoWrap
-                tabStopDistance: app.tabSize * font.pixelSize * 0.6
-                selectByMouse: true
-                placeholderText: "Open a .txt, .md or .rtf document or start typing..."
-                color: page.palette.text
+            ScrollView {
+                clip: true
                 background: Rectangle { color: page.palette.base }
+
+                TextArea {
+                    id: editor
+                    text: app.documentText
+                    onTextChanged: {
+                        if (text !== app.documentText) app.documentText = text
+                    }
+                    font.pixelSize: app.fontSize
+                    font.family: "monospace"
+                    wrapMode: app.wordWrap ? TextArea.Wrap : TextArea.NoWrap
+                    tabStopDistance: app.tabSize * font.pixelSize * 0.6
+                    selectByMouse: true
+                    placeholderText: "Open a .txt, .md or .rtf document or start typing..."
+                    color: page.palette.text
+                    background: Rectangle { color: page.palette.base }
+                }
+            }
+
+            ScrollView {
+                clip: true
+                background: Rectangle { color: page.palette.base }
+                TextArea {
+                    readOnly: true
+                    text: app.markdownHtml
+                    textFormat: TextEdit.RichText
+                    font.pixelSize: app.fontSize
+                    wrapMode: TextArea.Wrap
+                    color: page.palette.text
+                    background: Rectangle { color: page.palette.base }
+                }
             }
         }
 

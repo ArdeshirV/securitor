@@ -19,6 +19,7 @@ Statuses: NOT_STARTED / READY / IN_PROGRESS / BLOCKED / COMPLETED / CANCELLED / 
 ## Milestone 3 — Application Core
 - [NOT_STARTED] T-009 Persistence/database foundation (SQLite where appropriate).
 - [COMPLETED] T-009a Multi-document tab session in core (`DocumentSession`) + QML tabs (core_unit + gui_smoke PASS).
+- [COMPLETED] T-009b Markdown renderer (`MarkdownRenderer`) with HTML escaping and safe link filtering; preview toggle in editor (unit tests + gui_smoke PASS).
 - [NOT_STARTED] T-010 Workspace domain model + metadata-protected storage abstraction.
 - [COMPLETED] T-011 Recent files list (no secrets/plaintext; serialization/pin/search/remove PASS).
 - [COMPLETED] T-012 Logging/error foundation (`core::Logger`, line-sanitized, level-filtered, init in app; logger unit test PASS). Error handling via DocumentState + status messages.
@@ -34,8 +35,8 @@ Statuses: NOT_STARTED / READY / IN_PROGRESS / BLOCKED / COMPLETED / CANCELLED / 
 - [BLOCKED] T-017 Workspace metadata privacy (opaque physical names/encrypted index) (depends T-013).
 
 ## Milestone 6 — Document Editor
-- [NOT_STARTED] T-018 TXT/Markdown/RTF editing, Markdown preview, multi-tab, line numbers, tab size, wrap, font/theme.
-- [NOT_STARTED] T-019 Search/replace UI with flags and go-to-line.
+- [PARTIAL] T-018 Document editor: TXT/Markdown/RTF open/save, multi-tab, Markdown preview (sandboxed HTML: escaped raw HTML, http/https links only), tab size, wrap, font size/theme settings done; line numbers, RTF-specific handling, go-line, cursor position pending.
+- [PARTIAL] T-019 Search/replace UI with flags done (case/whole-word/regex/prev/next/replace-all); go-to-line and match highlighting pending.
 - [NOT_STARTED] T-020 Encrypted save/recovery policy (depends T-013).
 
 ## Milestone 7 — libsecnet Integration

@@ -33,6 +33,7 @@ class AppController : public QObject {
     Q_PROPERTY(int lineCount READ lineCount NOTIFY documentChanged)
     Q_PROPERTY(QVariantList tabs READ tabs NOTIFY tabsChanged)
     Q_PROPERTY(int activeTab READ activeTab NOTIFY tabsChanged)
+    Q_PROPERTY(QString markdownHtml READ markdownHtml NOTIFY documentChanged)
     Q_PROPERTY(QVariantList recentFiles READ recentFiles NOTIFY recentFilesChanged)
     Q_PROPERTY(QString searchQuery MEMBER searchQuery_ NOTIFY searchChanged)
     Q_PROPERTY(bool searchCaseSensitive MEMBER searchCaseSensitive_ NOTIFY searchChanged)
@@ -94,6 +95,7 @@ public:
     Q_INVOKABLE void selectTab(int index);
     Q_INVOKABLE void closeTab(int index);
     QVariantList tabs() const;
+    QString markdownHtml() const;
     int activeTab() const { return session_.activeIndex(); }
     Q_INVOKABLE bool findNext();
     Q_INVOKABLE bool findPrevious();

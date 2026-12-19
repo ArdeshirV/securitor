@@ -19,3 +19,9 @@
 - Added Qt-free `core::Logger` (level filter, newline sanitization, bounded message size) wired into app startup/shutdown/exit; added `loggerWritesSanitizedLines` unit test.
 - Added `CMakePresets.json` and `.github/workflows/ci.yml` (CI execution NOT_TESTED locally).
 - Verification: build PASS; CTest 2/2 PASS.
+
+## 2026-12-19 — Markdown preview
+- Added Qt-free `MarkdownRenderer`: escapes all raw HTML, supports headings, bold, italic, inline code, fenced code, ordered/unordered lists, hr, paragraphs, and links restricted to http/https.
+- Exposed `markdownHtml` in AppController; added preview toggle in EditorPage QML.
+- Added `markdownRendering` unit test (including script-injection and javascript: link negative tests).
+- Verification: build PASS; CTest 2/2 PASS.
