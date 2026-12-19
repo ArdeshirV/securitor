@@ -105,18 +105,70 @@ void AppController::setClipboardClearSeconds(int v) {
 }
 
 void AppController::setDocumentText(const QString &v) {
-    document_.setContent(v.toStdString());
+    auto *doc = session_.active();
+    if (!doc) {
+        session_.newDocument();
+    }
+    session_.setActiveContent(v.toStdString());
     emit documentChanged();
+    emit tabsChanged();
+}
+
+QString AppController::documentText() const {
+    auto *doc = session_.active();
+    return doc ? QString::fromStdString(doc->content()) : QString();
+}
+
+QString AppController::documentPath() const {
+    auto *doc = session_.active();
+    return doc ? QString::fromStdString(doc->path()) : QString();
 }
 
 QString AppController::documentState() const {
-    switch (document_.state()) {
+    auto *doc = session_.active();
+    if (!doc) return QStringLiteral("No document");
+    switch (doc->state()) {
     case core::DocumentState::Saved: return QStringLiteral("Saved");
     case core::DocumentState::Modified: return QStringLiteral("Modified");
     case core::DocumentState::Saving: return QStringLiteral("Saving");
     case core::DocumentState::Error: return QStringLiteral("Error");
     }
     return QStringLiteral("Unknown");
+}
+
+QString AppController::documentError() const {
+    auto *doc = session_.active();
+    return doc ? QString::fromStdString(doc->error()) : QString();
+}
+
+int AppController::wordCount() const {
+    auto *doc = session_.active();
+    return doc ? static_cast<int>(doc->stats().words) : 0;
+}
+
+int AppController::charCount() const {
+    auto *doc = session_.active();
+    return doc ? static_cast<int>(doc->stats().characters) : 0;
+}
+
+int AppController::lineCount() const {
+    auto *doc = session_.active();
+    return doc ? static_cast<int>(doc->stats().lines) : 0;
+}
+
+QVariantList AppController::tabs() const {
+    QVariantList out;
+    for (const auto &info : session_.infos()) {
+        QVariantMap m;
+        m["path"] = QString::fromStdString(info.path);
+        const QString name = info.path.empty()
+            ? tr("Untitled")
+            : QString::fromStdString(info.path).section('/', -1);
+        const bool dirty = info.state != core::DocumentState::Saved;
+        m["title"] = name + (dirty ? " *" : "");
+        out.append(m);
+    }
+    return out;
 }
 
 QVariantList AppController::recentFiles() const {
@@ -191,70 +243,100 @@ bool AppController::openDocument(const QString &path) {
     std::string data;
     std::string err;
     if (!infrastructure::FileStore::readText(p, &data, &err)) {
-        document_.markError(err);
         setStatus(tr("Open failed: %1").arg(QString::fromStdString(err)));
-        emit documentChanged();
         return false;
     }
-    core::TextDocument doc(p);
-    doc.setContent(data);
-    doc.markSaved();
-    document_ = std::move(doc);
+    session_.openDocument(p, data);
     recentFiles_.add(p, ext.toUpper().toStdString());
     infrastructure::FileStore::writeTextAtomic(recentStorePath().toStdString(), recentFiles_.serialize());
     setStatus(tr("Opened %1").arg(path));
     emit documentChanged();
+    emit tabsChanged();
     emit recentFilesChanged();
     return true;
 }
 
 bool AppController::saveDocument() {
-    if (document_.path().empty()) {
+    auto *doc = session_.active();
+    if (!doc) {
+        setStatus(tr("No active document"));
+        return false;
+    }
+    if (doc->path().empty()) {
         setStatus(tr("No document path; use Save As"));
         return false;
     }
-    return saveDocumentAs(QString::fromStdString(document_.path()));
+    return saveDocumentAs(QString::fromStdString(doc->path()));
 }
 
 bool AppController::saveDocumentAs(const QString &path) {
+    auto *doc = session_.active();
+    if (!doc) {
+        setStatus(tr("No active document"));
+        return false;
+    }
     if (path.isEmpty()) {
         setStatus(tr("No output path"));
         return false;
     }
-    document_.markSaving();
+    const int idx = session_.activeIndex();
+    const std::string content = doc->content();
+    session_.markActiveSaving();
     emit documentChanged();
+    emit tabsChanged();
     std::string err;
     const std::string p = path.toStdString();
-    if (!infrastructure::FileStore::writeTextAtomic(p, document_.content(), &err)) {
-        document_.markError(err);
+    if (!infrastructure::FileStore::writeTextAtomic(p, content, &err)) {
+        session_.markActiveError(err);
         setStatus(tr("Save failed: %1").arg(QString::fromStdString(err)));
         emit documentChanged();
+        emit tabsChanged();
         return false;
     }
-    core::TextDocument saved(p);
-    saved.setContent(document_.content());
-    saved.markSaved();
-    document_ = std::move(saved);
+    // Preserve tab position while updating path and saved content.
+    auto *target = session_.at(idx);
+    if (target) {
+        *target = core::TextDocument(p);
+        target->setContent(content);
+        target->markSaved();
+    }
     const auto ext = QFileInfo(path).suffix().toUpper().toStdString();
     recentFiles_.add(p, ext.empty() ? "TXT" : ext);
     infrastructure::FileStore::writeTextAtomic(recentStorePath().toStdString(), recentFiles_.serialize());
     setStatus(tr("Saved %1").arg(path));
     emit documentChanged();
+    emit tabsChanged();
     emit recentFilesChanged();
     return true;
 }
 
 void AppController::newDocument() {
-    document_ = core::TextDocument();
+    session_.newDocument();
     setStatus(tr("New document"));
     emit documentChanged();
+    emit tabsChanged();
+}
+
+void AppController::selectTab(int index) {
+    if (!session_.setActive(index)) return;
+    emit documentChanged();
+    emit tabsChanged();
+}
+
+void AppController::closeTab(int index) {
+    if (!session_.close(index)) return;
+    setStatus(tr("Closed tab"));
+    emit documentChanged();
+    emit tabsChanged();
 }
 
 bool AppController::findNext() {
+    auto *doc = session_.active();
+    if (!doc) return false;
     core::SearchOptions opts{searchCaseSensitive_, searchWholeWord_, searchRegex_};
     core::SearchRange range;
     std::string err;
-    bool ok = core::DocumentSearch::find(document_.content(), searchQuery_.toStdString(),
+    bool ok = core::DocumentSearch::find(doc->content(), searchQuery_.toStdString(),
                                          opts, 0, true, &range, &err);
     if (!ok) {
         setStatus(err.empty() ? tr("No match") : tr("Search error: %1").arg(QString::fromStdString(err)));
@@ -265,11 +347,13 @@ bool AppController::findNext() {
 }
 
 bool AppController::findPrevious() {
+    auto *doc = session_.active();
+    if (!doc) return false;
     core::SearchOptions opts{searchCaseSensitive_, searchWholeWord_, searchRegex_};
     core::SearchRange range;
     std::string err;
-    bool ok = core::DocumentSearch::find(document_.content(), searchQuery_.toStdString(),
-                                         opts, document_.content().size(), false, &range, &err);
+    bool ok = core::DocumentSearch::find(doc->content(), searchQuery_.toStdString(),
+                                         opts, doc->content().size(), false, &range, &err);
     if (!ok) {
         setStatus(err.empty() ? tr("No match") : tr("Search error: %1").arg(QString::fromStdString(err)));
         return false;
@@ -279,8 +363,10 @@ bool AppController::findPrevious() {
 }
 
 int AppController::replaceAll() {
+    auto *doc = session_.active();
+    if (!doc) return 0;
     core::SearchOptions opts{searchCaseSensitive_, searchWholeWord_, searchRegex_};
-    std::string text = document_.content();
+    std::string text = doc->content();
     std::string err;
     size_t n = core::DocumentSearch::replaceAll(&text, searchQuery_.toStdString(),
                                                 replaceText_.toStdString(), opts, &err);
@@ -289,8 +375,9 @@ int AppController::replaceAll() {
         return 0;
     }
     if (n > 0) {
-        document_.setContent(text);
+        session_.setActiveContent(text);
         emit documentChanged();
+        emit tabsChanged();
     }
     setStatus(tr("Replaced %1 occurrence(s)").arg(static_cast<qulonglong>(n)));
     return static_cast<int>(n);

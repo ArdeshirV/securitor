@@ -1,4 +1,5 @@
 #include "securitor/core/document_search.hpp"
+#include "securitor/core/document_session.hpp"
 #include "securitor/core/recent_files.hpp"
 #include "securitor/core/settings.hpp"
 #include "securitor/core/text_document.hpp"
@@ -27,6 +28,7 @@ private slots:
     void replaceAllRegex();
     void recentFiles();
     void adaptersReportHonestly();
+    void documentSessionTabs();
 };
 
 void CoreTests::settingsValidate() {
@@ -237,6 +239,33 @@ void CoreTests::adaptersReportHonestly() {
     QVERIFY(!secnet.tlsAvailable);
     QVERIFY(!secnet.discoveryAvailable);
     QVERIFY(!secnet.detail.empty());
+}
+
+void CoreTests::documentSessionTabs() {
+    core::DocumentSession session;
+    QVERIFY(session.empty());
+    QCOMPARE(session.activeIndex(), -1);
+    int a = session.openDocument("/tmp/a.txt", "alpha");
+    QCOMPARE(a, 0);
+    QCOMPARE(session.activeIndex(), 0);
+    int b = session.newDocument();
+    QCOMPARE(b, 1);
+    QCOMPARE(session.activeIndex(), 1);
+    QVERIFY(session.setActiveContent("beta"));
+    QCOMPARE(session.active()->state(), core::DocumentState::Modified);
+    QVERIFY(session.setActive(0));
+    QCOMPARE(session.active()->content(), std::string("alpha"));
+    QVERIFY(session.close(0));
+    QCOMPARE(session.count(), size_t(1));
+    QCOMPARE(session.activeIndex(), 0);
+    QCOMPARE(session.active()->content(), std::string("beta"));
+    auto infos = session.infos();
+    QCOMPARE(infos.size(), size_t(1));
+    QCOMPARE(infos[0].state, core::DocumentState::Modified);
+    QVERIFY(session.markActiveSaved());
+    QVERIFY(session.close(0));
+    QVERIFY(session.empty());
+    QCOMPARE(session.activeIndex(), -1);
 }
 
 QTEST_APPLESS_MAIN(CoreTests)

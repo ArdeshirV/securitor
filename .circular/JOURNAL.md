@@ -8,3 +8,9 @@
   - libsecnet 0.1.0 committed HEAD builds and tests 2/2 PASS (temp export). Working tree WIP fails to build; untouched.
 - Established governance docs: AGENTS.md, PROJECT_CONSTITUTION.md, ARCHITECTURE.md, SECURITY.md, CONTRIBUTING.md, DEPENDENCIES.md, docs/REPOSITORY_ISOLATION.md, README.md, README.md.fa.
 - Established Circular records and began Milestone 1/2 foundation.
+
+## 2026-12-19 — Multi-document tabs increment
+- Added Qt-free `DocumentSession` (open/new/close/select tabs, active document state transitions) and `documentSessionTabs` unit test.
+- Updated `AppController` to manage document tabs via `DocumentSession`, exposing `tabs`, `activeTab`, `selectTab`, `closeTab`.
+- Added horizontal tab strip with close buttons to `EditorPage.qml`.
+- Verification: build PASS; CTest 2/2 PASS.

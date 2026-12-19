@@ -18,9 +18,11 @@ Statuses: NOT_STARTED / READY / IN_PROGRESS / BLOCKED / COMPLETED / CANCELLED / 
 
 ## Milestone 3 — Application Core
 - [NOT_STARTED] T-009 Persistence/database foundation (SQLite where appropriate).
+- [COMPLETED] T-009a Multi-document tab session in core (`DocumentSession`) + QML tabs (core_unit + gui_smoke PASS).
 - [NOT_STARTED] T-010 Workspace domain model + metadata-protected storage abstraction.
 - [COMPLETED] T-011 Recent files list (no secrets/plaintext; serialization/pin/search/remove PASS).
 - [NOT_STARTED] T-012 Error handling and logging foundation (no secrets/plaintext content).
+- [PARTIAL] T-018 Multi-document tabs implemented; TXT/Markdown/RTF editing basics present; Markdown preview, line numbers, font/theme UI, RTF handling pending.
 
 ## Milestone 4 — BENC Integration
 - [BLOCKED] T-013 BENC adapter + verified memory API integration (BLOCKED: B-001).

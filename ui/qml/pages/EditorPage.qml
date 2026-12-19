@@ -44,6 +44,37 @@ Page {
             Item { Layout.fillWidth: true }
         }
 
+        Flickable {
+            visible: app.tabs.length > 0
+            Layout.fillWidth: true
+            Layout.preferredHeight: 32
+            clip: true
+            contentWidth: tabRow.width
+            contentHeight: 32
+            flickableDirection: Flickable.HorizontalFlick
+            Row {
+                id: tabRow
+                spacing: 4
+                Repeater {
+                    model: app.tabs
+                    Row {
+                        height: 30
+                        spacing: 2
+                        AppButton {
+                            text: modelData.title
+                            highlighted: index === app.activeTab
+                            onClicked: app.selectTab(index)
+                        }
+                        AppButton {
+                            text: "x"
+                            implicitWidth: 28
+                            onClicked: app.closeTab(index)
+                        }
+                    }
+                }
+            }
+        }
+
         Label {
             text: (app.documentPath.length > 0 ? app.documentPath : "Untitled") +
                   "  [" + app.documentState + "]" +

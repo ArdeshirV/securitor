@@ -1,5 +1,6 @@
 #pragma once
 
+#include "securitor/core/document_session.hpp"
 #include "securitor/core/recent_files.hpp"
 #include "securitor/core/settings.hpp"
 #include "securitor/core/text_document.hpp"
@@ -12,6 +13,7 @@
 using securitor::core::Settings;
 using securitor::core::SettingsStore;
 using securitor::core::TextDocument;
+using securitor::core::DocumentSession;
 using securitor::core::RecentFiles;
 
 class AppController : public QObject {
@@ -29,6 +31,8 @@ class AppController : public QObject {
     Q_PROPERTY(int wordCount READ wordCount NOTIFY documentChanged)
     Q_PROPERTY(int charCount READ charCount NOTIFY documentChanged)
     Q_PROPERTY(int lineCount READ lineCount NOTIFY documentChanged)
+    Q_PROPERTY(QVariantList tabs READ tabs NOTIFY tabsChanged)
+    Q_PROPERTY(int activeTab READ activeTab NOTIFY tabsChanged)
     Q_PROPERTY(QVariantList recentFiles READ recentFiles NOTIFY recentFilesChanged)
     Q_PROPERTY(QString searchQuery MEMBER searchQuery_ NOTIFY searchChanged)
     Q_PROPERTY(bool searchCaseSensitive MEMBER searchCaseSensitive_ NOTIFY searchChanged)
@@ -58,14 +62,14 @@ public:
     int clipboardClearSeconds() const { return settings_.clipboardClearSeconds; }
     void setClipboardClearSeconds(int v);
 
-    QString documentText() const { return QString::fromStdString(document_.content()); }
+    QString documentText() const;
     void setDocumentText(const QString &v);
-    QString documentPath() const { return QString::fromStdString(document_.path()); }
+    QString documentPath() const;
     QString documentState() const;
-    QString documentError() const { return QString::fromStdString(document_.error()); }
-    int wordCount() const { return static_cast<int>(document_.stats().words); }
-    int charCount() const { return static_cast<int>(document_.stats().characters); }
-    int lineCount() const { return static_cast<int>(document_.stats().lines); }
+    QString documentError() const;
+    int wordCount() const;
+    int charCount() const;
+    int lineCount() const;
 
     QVariantList recentFiles() const;
 
@@ -87,6 +91,10 @@ public:
     Q_INVOKABLE bool saveDocument();
     Q_INVOKABLE bool saveDocumentAs(const QString &path);
     Q_INVOKABLE void newDocument();
+    Q_INVOKABLE void selectTab(int index);
+    Q_INVOKABLE void closeTab(int index);
+    QVariantList tabs() const;
+    int activeTab() const { return session_.activeIndex(); }
     Q_INVOKABLE bool findNext();
     Q_INVOKABLE bool findPrevious();
     Q_INVOKABLE int replaceAll();
@@ -99,6 +107,7 @@ public:
 signals:
     void settingsChanged();
     void documentChanged();
+    void tabsChanged();
     void recentFilesChanged();
     void searchChanged();
     void statusMessageChanged();
@@ -109,7 +118,7 @@ private:
 
     Settings settings_;
     SettingsStore settingsStore_;
-    TextDocument document_;
+    DocumentSession session_;
     RecentFiles recentFiles_;
     QString statusMessage_;
 };
