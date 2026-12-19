@@ -1,0 +1,91 @@
+#include "securitor/core/settings_store_sqlite.hpp"
+
+#include <string>
+
+namespace securitor::core {
+
+SettingsStoreSqlite::SettingsStoreSqlite(std::string dbPath)
+    : db_(std::move(dbPath)) {}
+
+SettingsStoreSqlite::~SettingsStoreSqlite() = default;
+
+bool SettingsStoreSqlite::initialize(std::string *error) {
+    if (initialized_) return true;
+    if (!db_.open(error)) return false;
+
+    std::string schema = R"(
+        CREATE TABLE IF NOT EXISTS settings (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+        );
+    )";
+    if (!db_.exec(schema, error)) return false;
+
+    initialized_ = true;
+    return true;
+}
+
+bool SettingsStoreSqlite::load(Settings *out, std::string *error) const {
+    if (!initialized_) {
+        if (error) *error = "store not initialized";
+        return false;
+    }
+    auto stmt = db_.prepare("SELECT key, value FROM settings;", error);
+    if (!stmt.step(error)) {
+        // Empty settings, use defaults
+        *out = Settings{};
+        return true;
+    }
+
+    Settings s;
+    do {
+        std::string key = stmt.getText(0);
+        std::string value = stmt.getText(1);
+        if (key == "theme") s.theme = value;
+        else if (key == "fontSize") s.fontSize = std::stoi(value);
+        else if (key == "wordWrap") s.wordWrap = value == "1";
+        else if (key == "tabSize") s.tabSize = std::stoi(value);
+        else if (key == "autoLockMinutes") s.autoLockMinutes = std::stoi(value);
+        else if (key == "clipboardClearSeconds") s.clipboardClearSeconds = std::stoi(value);
+    } while (stmt.step(error));
+
+    if (!error->empty()) return false;
+    if (!s.validate(error)) return false;
+    *out = s;
+    return true;
+}
+
+bool SettingsStoreSqlite::save(const Settings &settings, std::string *error) const {
+    if (!settings.validate(error)) return false;
+    if (!initialized_) {
+        if (error) *error = "store not initialized";
+        return false;
+    }
+
+    if (!db_.beginTransaction(error)) return false;
+    bool ok = true;
+    auto upsert = [&](const std::string &key, const std::string &value) {
+        if (!ok) return;
+        auto stmt = db_.prepare(
+            "INSERT INTO settings(key, value) VALUES(?, ?) "
+            "ON CONFLICT(key) DO UPDATE SET value=excluded.value;", error);
+        if (!stmt.bind(1, key) || !stmt.bind(2, value) || !stmt.step(error)) {
+            ok = false;
+        }
+    };
+    upsert("theme", settings.theme);
+    upsert("fontSize", std::to_string(settings.fontSize));
+    upsert("wordWrap", settings.wordWrap ? "1" : "0");
+    upsert("tabSize", std::to_string(settings.tabSize));
+    upsert("autoLockMinutes", std::to_string(settings.autoLockMinutes));
+    upsert("clipboardClearSeconds", std::to_string(settings.clipboardClearSeconds));
+
+    if (ok) {
+        if (!db_.commit(error)) ok = false;
+    } else {
+        db_.rollback(nullptr);
+    }
+    return ok;
+}
+
+} // namespace securitor::core

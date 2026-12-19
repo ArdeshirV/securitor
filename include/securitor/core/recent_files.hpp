@@ -27,6 +27,7 @@ public:
     static bool deserialize(const std::string &data, RecentFiles *out, size_t maxEntries = 50);
 
 private:
+    friend class RecentFilesStoreSqlite;
     size_t maxEntries_;
     std::vector<RecentFile> entries_;
 };

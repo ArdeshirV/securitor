@@ -1,0 +1,74 @@
+#pragma once
+
+#include <sqlite3.h>
+#include <string>
+#include <optional>
+
+namespace securitor::core {
+
+class Database {
+public:
+    explicit Database(std::string path);
+    ~Database();
+
+    Database(const Database&) = delete;
+    Database& operator=(const Database&) = delete;
+    Database(Database&&) noexcept;
+    Database& operator=(Database&&) noexcept;
+
+    bool open(std::string *error = nullptr);
+    void close();
+    bool isOpen() const { return db_ != nullptr; }
+
+    bool exec(const std::string &sql, std::string *error = nullptr) const;
+
+    class Statement {
+    public:
+        Statement() = default;
+        ~Statement();
+        Statement(const Statement&) = delete;
+        Statement& operator=(const Statement&) = delete;
+        Statement(Statement&&) noexcept;
+        Statement& operator=(Statement&&) noexcept;
+
+        bool bind(int index, const std::string &value);
+        bool bind(int index, int64_t value);
+    bool bind(int index, int value);
+        bool bind(int index, double value);
+        bool bindNull(int index);
+
+        bool step(std::string *error = nullptr);
+        bool done() const { return done_; }
+
+        std::string getText(int col) const;
+        int64_t getInt64(int col) const;
+        double getDouble(int col) const;
+        bool getBool(int col) const;
+        bool isNull(int col) const;
+        int columnCount() const;
+
+        void reset();
+
+    private:
+        friend class Database;
+        explicit Statement(sqlite3_stmt *stmt) : stmt_(stmt) {}
+        sqlite3_stmt *stmt_ = nullptr;
+        bool done_ = false;
+    };
+
+    Statement prepare(const std::string &sql, std::string *error = nullptr) const;
+
+    bool beginTransaction(std::string *error = nullptr) const;
+    bool commit(std::string *error = nullptr) const;
+    bool rollback(std::string *error = nullptr) const;
+
+    int64_t lastInsertRowId() const;
+    int changes() const;
+
+private:
+    sqlite3 *db_ = nullptr;
+    std::string path_;
+    bool open_ = false;
+};
+
+} // namespace securitor::core

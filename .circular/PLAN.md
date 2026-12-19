@@ -18,7 +18,7 @@ Statuses: NOT_STARTED / READY / IN_PROGRESS / BLOCKED / COMPLETED / CANCELLED / 
 - [COMPLETED] T-008 Document editor core: state tracking, search/replace (case, whole-word, regex, next/prev), line endings, counts (core_unit PASS).
 
 ## Milestone 3 — Application Core
-- [NOT_STARTED] T-009 Persistence/database foundation (SQLite where appropriate).
+- [PARTIAL] T-009 Persistence/database foundation: SQLite abstraction (`Database`, `Statement`) with RAII, WAL mode, transactions; `SettingsStoreSqlite` and `RecentFilesStoreSqlite` implemented and unit-tested; integration into AppController pending.
 - [COMPLETED] T-009a Multi-document tab session in core (`DocumentSession`) + QML tabs (core_unit + gui_smoke PASS).
 - [COMPLETED] T-009b Markdown renderer (`MarkdownRenderer`) with HTML escaping and safe link filtering; preview toggle in editor (unit tests + gui_smoke PASS).
 - [PARTIAL] T-010 Workspace domain model (`WorkspaceModel`: opaque IDs, folder hierarchy up to depth 64, create/rename/move/copy/remove, duplicate/name/cycle/depth validation, list/sort/search/total size) — unit tests PASS. Encrypted metadata persistence/UI integration depends on BENC (B-001).

@@ -38,6 +38,9 @@ private slots:
     void lineEndingPreservedOnEdit();
     void lineStartOffsets();
     void offsetToLineColumn();
+    void databaseBasic();
+    void settingsStoreSqlite();
+    void recentFilesStoreSqlite();
     void rtfRoundTrip();
     void rtfParseBasic();
     void rtfMalformed();
@@ -482,6 +485,92 @@ void CoreTests::rtfMalformed() {
     std::string text = core::RtfConverter::toPlainText(rtf, &err);
     // If no error, should contain the text
     if (err.empty()) QVERIFY(text.find("unclosed") != std::string::npos);
+}
+
+void CoreTests::databaseBasic() {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const std::string path = (dir.path() + "/test.db").toStdString();
+    core::Database db(path);
+    std::string err;
+    QVERIFY2(db.open(&err), err.c_str());
+    QVERIFY(db.isOpen());
+    QVERIFY(db.exec("CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT);", &err));
+    auto stmt = db.prepare("INSERT INTO t(v) VALUES(?);", &err);
+    QVERIFY(stmt.bind(1, "hello"));
+    QVERIFY(stmt.step(&err));
+    QVERIFY(stmt.done());
+    QCOMPARE(db.changes(), 1);
+    QCOMPARE(db.lastInsertRowId(), int64_t(1));
+    stmt.reset();
+    QVERIFY(stmt.bind(1, "world"));
+    QVERIFY(stmt.step(&err));
+    QVERIFY(stmt.done());
+    stmt = db.prepare("SELECT v FROM t ORDER BY id;", &err);
+    QVERIFY(stmt.step(&err));
+    QCOMPARE(stmt.getText(0), std::string("hello"));
+    QVERIFY(stmt.step(&err));
+    QCOMPARE(stmt.getText(0), std::string("world"));
+    QVERIFY(!stmt.step(&err));
+}
+
+void CoreTests::settingsStoreSqlite() {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const std::string path = (dir.path() + "/settings.db").toStdString();
+    core::SettingsStoreSqlite store(path);
+    std::string err;
+    QVERIFY2(store.initialize(&err), err.c_str());
+    core::Settings s;
+    s.theme = "dark";
+    s.fontSize = 18;
+    s.wordWrap = false;
+    s.tabSize = 2;
+    s.autoLockMinutes = 5;
+    s.clipboardClearSeconds = 60;
+    QVERIFY2(store.save(s, &err), err.c_str());
+    core::Settings loaded;
+    QVERIFY2(store.load(&loaded, &err), err.c_str());
+    QCOMPARE(loaded.theme, std::string("dark"));
+    QCOMPARE(loaded.fontSize, 18);
+    QCOMPARE(loaded.wordWrap, false);
+    QCOMPARE(loaded.tabSize, 2);
+    QCOMPARE(loaded.autoLockMinutes, 5);
+    QCOMPARE(loaded.clipboardClearSeconds, 60);
+    // Re-save with different values
+    s.theme = "light";
+    s.fontSize = 14;
+    QVERIFY2(store.save(s, &err), err.c_str());
+    QVERIFY2(store.load(&loaded, &err), err.c_str());
+    QCOMPARE(loaded.theme, std::string("light"));
+    QCOMPARE(loaded.fontSize, 14);
+}
+
+void CoreTests::recentFilesStoreSqlite() {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const std::string path = (dir.path() + "/recent.db").toStdString();
+    core::RecentFilesStoreSqlite store(path);
+    std::string err;
+    QVERIFY2(store.initialize(&err), err.c_str());
+    core::RecentFiles r(10);
+    r.add("/a.txt", "TXT");
+    r.add("/b.md", "MD");
+    r.setPinned("/a.txt", true);
+    QVERIFY2(store.save(r, &err), err.c_str());
+    core::RecentFiles loaded(10);
+    QVERIFY2(store.load(&loaded, &err), err.c_str());
+    QCOMPARE(loaded.entries().size(), size_t(2));
+    QCOMPARE(loaded.entries()[0].path, std::string("/b.md")); // most recent first
+    QCOMPARE(loaded.entries()[1].path, std::string("/a.txt"));
+    QVERIFY(loaded.entries()[1].pinned);
+    // Add more
+    r.add("/c.txt", "TXT");
+    QVERIFY2(store.save(r, &err), err.c_str());
+    core::RecentFiles loaded2(10);
+    QVERIFY2(store.load(&loaded2, &err), err.c_str());
+    QCOMPARE(loaded2.entries().size(), size_t(3));
+    QCOMPARE(loaded2.entries()[0].path, std::string("/c.txt"));
 }
 
 QTEST_APPLESS_MAIN(CoreTests)

@@ -59,3 +59,10 @@
 - Cleared highlight on document change, tab switch, new document, replace all.
 - Note: Selection-based highlighting replaces user selection during find; multi-match highlighting and find-wrap UX remain pending.
 - Verification: build PASS; CTest 2/2 PASS.
+
+## 2026-12-19 — SQLite Database Foundation
+- Added Qt-free `Database`/`Statement` RAII wrapper with WAL mode, transactions, prepared statements, type-safe bind/step/get.
+- Added `SettingsStoreSqlite` and `RecentFilesStoreSqlite` with schema initialization, atomic transactions, and CRUD.
+- Added unit tests: `databaseBasic`, `settingsStoreSqlite`, `recentFilesStoreSqlite` (5 new cases, total 34).
+- Note: AppController still uses file-based stores; SQLite stores ready for integration when desired.
+- Verification: build PASS; CTest 2/2 PASS.
