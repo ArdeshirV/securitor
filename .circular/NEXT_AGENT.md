@@ -1,7 +1,7 @@
 # Next Agent Instructions
 
 ## Current Status
-- Branch: main, clean working tree (after commit)
+- Branch: main, clean working tree. Local commits `e6ffaea`, `dbb4f65`, `babd773` are **not yet pushed** (push attempt failed: DNS `github.com` unresolvable). Retry `git push origin main` when network is available.
 - Build: PASS with Qt 6.12.1 at `/home/asohishn/Documents/Apps/Qt/6.12/6.12.1/gcc_64` (with BENC_ROOT linked)
 - CTest: 3/3 PASS (`core_unit` 38 / controller_unit 7 / gui_smoke; no-BENC build: 37 + 1 skip / 7 / smoke)
 - Build command: `cmake -S . -B build -DCMAKE_PREFIX_PATH=/home/asohishn/Documents/Apps/Qt/6.12/6.12.1/gcc_64 -DBENC_ROOT=/home/asohishn/Documents/Projects/C-C++/Plain\ C++/benc && cmake --build build -j4`
