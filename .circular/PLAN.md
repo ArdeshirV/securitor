@@ -26,13 +26,13 @@ Statuses: NOT_STARTED / READY / IN_PROGRESS / BLOCKED / COMPLETED / CANCELLED / 
 - [COMPLETED] T-012 Logging/error foundation (`core::Logger`, line-sanitized, level-filtered, init in app; logger unit test PASS). Error handling via DocumentState + status messages.
 
 ## Milestone 4 — BENC Integration
-- [BLOCKED] T-013 BENC adapter + verified memory API integration (BLOCKED: B-001).
-- [BLOCKED] T-014 File operations via BENC file API (BLOCKED: B-001, `benc_fs.h` absent).
-- [BLOCKED] T-015 Explicit approval workflows for encrypt/decrypt (depends T-013/T-014).
+- [READY] T-013 BENC adapter + verified memory API integration (B-001 RESOLVED: BENC v1.10.0 public API available).
+- [READY] T-014 File operations via BENC file API (B-001 RESOLVED: `benc_container_info`, `benc_container_verify` available).
+- [READY] T-015 Explicit approval workflows for encrypt/decrypt (depends T-013/T-014).
 
 ## Milestone 5 — Encrypted Workspace
-- [BLOCKED] T-016 Workspace create/lock/folders/import/export/backup (depends T-010, T-013).
-- [BLOCKED] T-017 Workspace metadata privacy (opaque physical names/encrypted index) (depends T-013).
+- [READY] T-016 Workspace create/lock/folders/import/export/backup (depends T-010, T-013).
+- [READY] T-017 Workspace metadata privacy (opaque physical names/encrypted index) (depends T-013).
 
 ## Milestone 6 — Document Editor
 - [PARTIAL] T-018 Document editor: TXT/Markdown/RTF open/save, multi-tab, Markdown preview (escaped raw HTML, http/https links only), line-ending preservation, line-number gutter, tab size, wrap, font size/theme, cursor line/column done; RTF Unicode handling in toRtf fixed.
@@ -41,12 +41,12 @@ Statuses: NOT_STARTED / READY / IN_PROGRESS / BLOCKED / COMPLETED / CANCELLED / 
 
 ## Milestone 7 — libsecnet Integration
 - [PARTIAL] T-021 libsecnet adapter for verified available capabilities: `SecnetAdapter::status()` reports link state/version; optional build against committed libsecnet HEAD verified (temp out-of-tree build + tests PASS). Runtime networking use of TCP API not yet implemented.
-- [BLOCKED] T-022 TLS/session/transport integration (BLOCKED: B-002).
+- [READY] T-022 TLS/session/transport integration (B-002 PARTIALLY RESOLVED: libsecnet now has TLS 1.3 and peer identity).
 
 ## Milestone 8-9 — Communication Core, P2P and File Transfer
-- [BLOCKED] T-023 Contacts/identities/conversations/messages/offline queue (networking parts depend B-002).
-- [BLOCKED] T-024 P2P discovery/pairing/auth/messaging/file transfer/resume/relay (BLOCKED: B-002).
-- [BLOCKED] T-025 SMS encrypted payload fragmentation/reassembly (payload crypto depends B-001).
+- [READY] T-023 Contacts/identities/conversations/messages/offline queue (data model parts READY; networking parts depend B-002 PARTIAL - peer identity available, transfer/discovery pending).
+- [PARTIAL] T-024 P2P discovery/pairing/auth/messaging/file transfer/resume/relay (peer auth READY; discovery/transfer/relay still blocked by B-002 PARTIAL).
+- [READY] T-025 SMS encrypted payload fragmentation/reassembly (B-001 RESOLVED: BENC payload crypto available).
 
 ## Milestone 10 — Mobile Integration
 - [NOT_STARTED] T-026 Android adapter: Keystore, file access, clipboard, notifications, lifecycle, permissions.
