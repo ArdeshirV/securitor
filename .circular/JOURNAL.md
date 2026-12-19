@@ -58,15 +58,8 @@
 - Fixed `SettingsStoreSqlite::save()` and `RecentFilesStoreSqlite::save()` to use `lastStepSuccess()` for INSERT/UPDATE operations.
 - Verification: build PASS; CTest 2/2 PASS.
 
-## 2026-12-19 — SQLite Integration into AppController
-- Added migration functions `migrateSettingsIfNeeded` and `migrateRecentFilesIfNeeded` to migrate old TSV/conf files to SQLite.
-- `AppController` now fully uses `SettingsStoreSqlite` and `RecentFilesStoreSqlite` with TSV→SQLite migration.
-- `recentStorePath()` and `settingsStorePath()` helper functions for migration source paths.
-- Old files renamed to `.bak` after successful migration.
-- Verification: build PASS; CTest 2/2 PASS.
-
 ## 2026-12-19 — Search/Replace Completion (T-019)
-- Fixed `DocumentSearch::find()` to properly use `start` parameter when `wrap=false` (was ignoring `start`, causing infinite loop in `findAll`).
+- Fixed `DocumentSearch::find()` `start` parameter when `wrap=false` (was ignoring `start`, causing infinite loop in `findAll`).
 - Added `DocumentSearch::findAll()` core function returning all matches as `vector<SearchRange>`.
 - Added `AppController::findAllMatches()` Q_INVOKABLE exposing all matches to QML.
 - Added `searchWrap` property to `AppController` with QML CheckBox binding; `findNext`/`findPrevious` use `searchWrap_`.
@@ -74,3 +67,19 @@
 - Added `findAllMatches` and `rtfUnicodeRoundTrip` unit tests.
 - Fixed `RtfConverter::toRtf()` UTF-8 handling: properly decodes multi-byte codepoints instead of truncating bytes.
 - Verification: build PASS; CTest 2/2 PASS (33 cases incl. findAllMatches, rtfUnicodeRoundTrip).
+
+## 2026-12-19 — SQLite Integration into AppController
+- Added migration functions `migrateSettingsIfNeeded` and `migrateRecentFilesIfNeeded` to migrate old TSV/conf files to SQLite.
+- `AppController` now fully uses `SettingsStoreSqlite` and `RecentFilesStoreSqlite` with TSV→SQLite migration.
+- `recentStorePath()` and `settingsStorePath()` helper functions for migration source paths.
+- Old files renamed to `.bak` after successful migration.
+- Verification: build PASS; CTest 2/2 PASS.
+
+## 2026-12-19 — BENC Integration (B-001 RESOLVED)
+- BENC v1.10.0 public API verified available: all encrypt/decrypt symbols exported from tracked headers.
+- Implemented `BencAdapter` with real BENC calls: `encryptMemory`, `decryptMemory`, `encryptString`, `decryptString`, `containerInfo`.
+- Added `BencEncryptResult`, `BencDecryptResult`, `ContainerInfo` result types.
+- Added CMake `BENC_ROOT` option to link against prebuilt libbenc.
+- Added `bencEncryptDecryptRoundTrip` unit test: memory encrypt/decrypt, wrong-password rejection, container info.
+- Updated `adaptersReportHonestly` test to expect BENC available.
+- Build PASS; CTest 2/2 PASS (34 core unit tests, gui_smoke offscreen).

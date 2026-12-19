@@ -20,9 +20,9 @@ Command:
 ctest --test-dir build --output-on-failure
 ```
 Result: PASS 2/2
-- `core_unit` (QtTest, 33 cases): PASS 0.01s
-  - settings validation/round-trip/store, atomic file store, text document state/stats, line endings, plain/case/whole-word/regex/backward search, replace all plain/regex, recent files, honest adapter reporting, findAll matches, RTF unicode round-trip, database basic, settings SQLite, recent files SQLite
-- `gui_smoke` (`QT_QPA_PLATFORM=offscreen SECURITOR_CONFIG_DIR=build/test-config ./securitor --smoke`): PASS 0.56s
+- `core_unit` (QtTest, 34 cases): PASS 0.55s
+  - settings validation/round-trip/store, atomic file store, text document state/stats, line endings, plain/case/whole-word/regex/backward search, replace all plain/regex, recent files, honest adapter reporting, findAll matches, BENC encrypt/decrypt round-trip, database basic, settings SQLite, recent files SQLite
+- `gui_smoke` (`QT_QPA_PLATFORM=offscreen SECURITOR_CONFIG_DIR=build/test-config ./securitor --smoke`): PASS 0.38s
 
 ## Dependencies verification (read-only)
 - BENC: `git check-ignore` + `nm -g` confirmed public API symbols absent; blocker B-001.

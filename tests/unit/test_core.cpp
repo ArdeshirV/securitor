@@ -36,6 +36,7 @@ private slots:
     void replaceAllRegex();
     void recentFiles();
     void adaptersReportHonestly();
+    void bencEncryptDecryptRoundTrip();
     void documentSessionTabs();
     void loggerWritesSanitizedLines();
     void markdownRendering();
@@ -263,12 +264,40 @@ void CoreTests::recentFiles() {
 
 void CoreTests::adaptersReportHonestly() {
     auto benc = infrastructure::BencAdapter::capabilities();
-    QVERIFY(benc.memoryApi != infrastructure::EncryptionAvailability::Available);
+    QVERIFY(benc.memoryApi == infrastructure::EncryptionAvailability::Available);
     QVERIFY(!benc.detail.empty());
+    QVERIFY(!benc.version.empty());
     auto secnet = infrastructure::SecnetAdapter::status();
-    QVERIFY(!secnet.tlsAvailable);
+    QVERIFY(!secnet.tlsAvailable); // libsecnet TLS available in dep but Securitor adapter not yet wired
     QVERIFY(!secnet.discoveryAvailable);
     QVERIFY(!secnet.detail.empty());
+}
+
+void CoreTests::bencEncryptDecryptRoundTrip() {
+    auto caps = infrastructure::BencAdapter::capabilities();
+    QVERIFY(caps.memoryApi == infrastructure::EncryptionAvailability::Available);
+
+    // Test memory encrypt/decrypt
+    std::vector<uint8_t> plaintext = {'h', 'e', 'l', 'l', 'o', ' ', 'w', 'o', 'r', 'l', 'd'};
+    auto enc = infrastructure::BencAdapter::encryptMemory(plaintext, "test-password-123");
+    QVERIFY(enc.ok);
+    QVERIFY(!enc.ciphertext.empty());
+    QVERIFY(enc.ciphertext != plaintext); // Should be different (encrypted)
+
+    auto dec = infrastructure::BencAdapter::decryptMemory(enc.ciphertext, "test-password-123");
+    QVERIFY(dec.ok);
+    QCOMPARE(dec.plaintext, plaintext);
+
+    // Wrong password should fail
+    auto decBad = infrastructure::BencAdapter::decryptMemory(enc.ciphertext, "wrong-password");
+    QVERIFY(!decBad.ok);
+    QVERIFY(!decBad.error.empty());
+
+    // Test container info
+    auto info = infrastructure::BencAdapter::containerInfo(enc.ciphertext);
+    QVERIFY(info.ok);
+    QVERIFY(info.containerVersion > 0);
+    QVERIFY(info.payloadSize > 0);
 }
 
 void CoreTests::documentSessionTabs() {

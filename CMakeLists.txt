@@ -15,6 +15,8 @@ option(SECURITOR_BUILD_TESTS "Build Securitor tests" ON)
 option(SECURITOR_BUILD_GUI "Build Qt Quick application" ON)
 set(SECNET_ROOT "" CACHE PATH "Read-only libsecnet checkout (optional, verified committed API only)")
 set(SECNET_LIBRARY "" CACHE FILEPATH "Path to prebuilt libsecnet static library (optional)")
+set(BENC_ROOT "" CACHE PATH "Read-only benc checkout (optional, verified committed API only)")
+set(BENC_LIBRARY "" CACHE FILEPATH "Path to prebuilt libbenc static library (optional)")
 
 # --- UI-independent core (C++17, no Qt) ---
 add_library(securitor_core STATIC
@@ -59,8 +61,26 @@ if(SECNET_ROOT)
   endif()
 endif()
 
-# Ensure securitor_core links sqlite3 even without SECNET_ROOT
-if(NOT SECNET_ROOT)
+# Optional benc adapter: only uses verified committed public API (v1.10.0+).
+if(BENC_ROOT)
+  find_path(BENC_INCLUDE_DIR benc/benc.h PATHS "${BENC_ROOT}/libbenc/include")
+  if(NOT BENC_LIBRARY)
+    set(BENC_LIBRARY "${BENC_ROOT}/libbenc/dist/native/libbenc.a")
+  endif()
+  if(BENC_INCLUDE_DIR AND BENC_LIBRARY AND EXISTS "${BENC_LIBRARY}")
+    message(STATUS "Found BENC: ${BENC_INCLUDE_DIR}, ${BENC_LIBRARY}")
+    target_compile_definitions(securitor_core PUBLIC SECURITOR_HAVE_BENC=1)
+    target_include_directories(securitor_core PRIVATE "${BENC_INCLUDE_DIR}")
+    target_link_libraries(securitor_core PUBLIC "${BENC_LIBRARY}")
+  else()
+    message(WARNING "BENC_ROOT set but header/library not found; encryption adapter disabled")
+    message(WARNING "  BENC_INCLUDE_DIR: ${BENC_INCLUDE_DIR}")
+    message(WARNING "  BENC_LIBRARY: ${BENC_LIBRARY}")
+  endif()
+endif()
+
+# Ensure securitor_core links sqlite3 even without SECNET_ROOT/BENC_ROOT
+if(NOT SECNET_ROOT AND NOT BENC_ROOT)
   target_link_libraries(securitor_core PUBLIC sqlite3)
 endif()
 
