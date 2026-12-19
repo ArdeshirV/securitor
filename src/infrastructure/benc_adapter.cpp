@@ -1,26 +1,17 @@
 #include "securitor/infrastructure/benc_adapter.hpp"
 
+#if defined(SECURITOR_HAVE_BENC)
 #include <benc/benc.h>
-
-#include <cstring>
-#include <stdexcept>
 #include <vector>
+#endif
 
 namespace securitor::infrastructure {
 
+#if defined(SECURITOR_HAVE_BENC)
 namespace {
 
-// Copy bytes into a benc_buf, owning the memory via benc_buf_free.
-benc_buf makeBuf(const std::vector<uint8_t> &data) {
-    benc_buf b = BENC_BUF_INIT;
-    if (!data.empty()) {
-        b.data = const_cast<uint8_t *>(data.data());
-        b.len = data.size();
-        b.cap = data.size();
-    }
-    return b;
-}
-
+// benc_encrypt/benc_decrypt take (const uint8_t*, size_t); no benc_buf wrapper is
+// needed for the input. This helper exists only for the output buffer.
 std::vector<uint8_t> bufToVector(const benc_buf &b) {
     std::vector<uint8_t> v;
     if (b.len > 0 && b.data) {
@@ -35,16 +26,27 @@ std::string statusToString(benc_status s) {
 }
 
 } // namespace
+#endif
 
 BencCapabilities BencAdapter::capabilities() {
     BencCapabilities c;
+#if defined(SECURITOR_HAVE_BENC)
+    const char *ver = benc_version();
     c.memoryApi = EncryptionAvailability::Available;
     c.fileApi = EncryptionAvailability::Available; // benc_container_info/verify available
-    c.version = benc_version() ? benc_version() : "1.10.0";
-    c.detail = "BENC v1.10.0 public API available: encrypt/decrypt memory/string, container info/verify, selftest.";
+    c.version = ver ? ver : "unknown";
+    c.detail = std::string("BENC public API linked: encrypt/decrypt memory/string, container info/verify. Runtime version: ")
+               + c.version + ".";
+#else
+    c.memoryApi = EncryptionAvailability::Unavailable;
+    c.fileApi = EncryptionAvailability::Unavailable;
+    c.version = "not linked";
+    c.detail = "BENC not configured at build time (set BENC_ROOT). Content encryption is unavailable; no substitute crypto is used.";
+#endif
     return c;
 }
 
+#if defined(SECURITOR_HAVE_BENC)
 BencEncryptResult BencAdapter::encryptMemory(const std::vector<uint8_t> &plaintext,
                                               const std::string &password) {
     BencEncryptResult result;
@@ -55,10 +57,9 @@ BencEncryptResult BencAdapter::encryptMemory(const std::vector<uint8_t> &plainte
     opts.mode = BENC_MODE_PASSWORD;
     opts.format = BENC_FMT_BINARY;
 
-    benc_buf in = makeBuf(plaintext);
     benc_buf out = BENC_BUF_INIT;
 
-    benc_status st = benc_encrypt(in.data, in.len, &opts, &out);
+    benc_status st = benc_encrypt(plaintext.data(), plaintext.size(), &opts, &out);
     if (st != BENC_OK) {
         result.error = statusToString(st);
         benc_buf_free(&out);
@@ -79,12 +80,11 @@ BencDecryptResult BencAdapter::decryptMemory(const std::vector<uint8_t> &ciphert
     opts.password = reinterpret_cast<const uint8_t *>(password.data());
     opts.password_len = password.size();
 
-    benc_buf in = makeBuf(ciphertext);
     benc_buf out = BENC_BUF_INIT;
     benc_info info = {};
     info.struct_size = sizeof(info);
 
-    benc_status st = benc_decrypt(in.data, in.len, &opts, &out, &info);
+    benc_status st = benc_decrypt(ciphertext.data(), ciphertext.size(), &opts, &out, &info);
     if (st != BENC_OK) {
         result.error = statusToString(st);
         benc_buf_free(&out);
@@ -124,11 +124,6 @@ BencEncryptResult BencAdapter::encryptString(const std::string &plaintext,
 BencDecryptResult BencAdapter::decryptString(const std::string &ciphertext,
                                               const std::string &password) {
     BencDecryptResult result;
-    benc_decrypt_opts opts;
-    benc_decrypt_opts_init(&opts);
-    opts.password = reinterpret_cast<const uint8_t *>(password.data());
-    opts.password_len = password.size();
-
     benc_buf out = BENC_BUF_INIT;
     benc_status st = benc_decrypt_string(ciphertext.c_str(), password.c_str(), &out);
     if (st != BENC_OK) {
@@ -145,11 +140,10 @@ BencDecryptResult BencAdapter::decryptString(const std::string &ciphertext,
 
 BencAdapter::ContainerInfo BencAdapter::containerInfo(const std::vector<uint8_t> &container) {
     ContainerInfo info;
-    benc_buf in = makeBuf(container);
     benc_info bi = {};
     bi.struct_size = sizeof(bi);
 
-    benc_status st = benc_container_info(in.data, in.len, &bi);
+    benc_status st = benc_container_info(container.data(), container.size(), &bi);
     if (st != BENC_OK) {
         info.error = statusToString(st);
         return info;
@@ -169,5 +163,27 @@ BencAdapter::ContainerInfo BencAdapter::containerInfo(const std::vector<uint8_t>
     }
     return info;
 }
+
+#else
+BencEncryptResult BencAdapter::encryptMemory(const std::vector<uint8_t> &,
+                                              const std::string &) {
+    return { {}, false, "BENC not configured at build time" };
+}
+BencDecryptResult BencAdapter::decryptMemory(const std::vector<uint8_t> &,
+                                              const std::string &) {
+    return { {}, false, "BENC not configured at build time" };
+}
+BencEncryptResult BencAdapter::encryptString(const std::string &, const std::string &) {
+    return { {}, false, "BENC not configured at build time" };
+}
+BencDecryptResult BencAdapter::decryptString(const std::string &, const std::string &) {
+    return { {}, false, "BENC not configured at build time" };
+}
+BencAdapter::ContainerInfo BencAdapter::containerInfo(const std::vector<uint8_t> &) {
+    ContainerInfo info;
+    info.error = "BENC not configured at build time";
+    return info;
+}
+#endif
 
 } // namespace securitor::infrastructure

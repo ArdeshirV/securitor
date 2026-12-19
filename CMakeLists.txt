@@ -13,6 +13,7 @@ endif()
 
 option(SECURITOR_BUILD_TESTS "Build Securitor tests" ON)
 option(SECURITOR_BUILD_GUI "Build Qt Quick application" ON)
+find_package(SQLite3 REQUIRED)
 set(SECNET_ROOT "" CACHE PATH "Read-only libsecnet checkout (optional, verified committed API only)")
 set(SECNET_LIBRARY "" CACHE FILEPATH "Path to prebuilt libsecnet static library (optional)")
 set(BENC_ROOT "" CACHE PATH "Read-only benc checkout (optional, verified committed API only)")
@@ -40,6 +41,7 @@ target_include_directories(securitor_core PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src>
 )
+target_link_libraries(securitor_core PUBLIC SQLite::SQLite3)
 if(MSVC)
   target_compile_options(securitor_core PRIVATE /W4)
 else()
@@ -55,7 +57,7 @@ if(SECNET_ROOT)
   if(SECNET_INCLUDE_DIR AND SECNET_LIBRARY)
     target_compile_definitions(securitor_core PUBLIC SECURITOR_HAVE_SECNET=1)
     target_include_directories(securitor_core PRIVATE "${SECNET_INCLUDE_DIR}")
-    target_link_libraries(securitor_core PUBLIC "${SECNET_LIBRARY}" sqlite3)
+    target_link_libraries(securitor_core PUBLIC "${SECNET_LIBRARY}")
   else()
     message(WARNING "SECNET_ROOT set but header/library not found; networking adapter disabled")
   endif()
@@ -79,18 +81,22 @@ if(BENC_ROOT)
   endif()
 endif()
 
-# Ensure securitor_core links sqlite3 even without SECNET_ROOT/BENC_ROOT
-if(NOT SECNET_ROOT AND NOT BENC_ROOT)
-  target_link_libraries(securitor_core PUBLIC sqlite3)
-endif()
-
 # --- Tests (Qt Test only; core itself stays Qt-free) ---
 if(SECURITOR_BUILD_TESTS)
   find_package(Qt6 REQUIRED COMPONENTS Test)
   enable_testing()
   add_executable(securitor_core_tests tests/unit/test_core.cpp)
-  target_link_libraries(securitor_core_tests PRIVATE securitor_core Qt6::Test sqlite3)
+  target_link_libraries(securitor_core_tests PRIVATE securitor_core Qt6::Test)
   add_test(NAME core_unit COMMAND securitor_core_tests)
+
+  add_executable(securitor_controller_tests
+    tests/unit/test_controller.cpp
+    src/app/app_controller.cpp
+    src/app/app_controller.hpp
+  )
+  target_include_directories(securitor_controller_tests PRIVATE src)
+  target_link_libraries(securitor_controller_tests PRIVATE securitor_core Qt6::Test)
+  add_test(NAME controller_unit COMMAND securitor_controller_tests)
 endif()
 
 # --- Qt Quick application ---
@@ -107,7 +113,6 @@ if(SECURITOR_BUILD_GUI)
     Qt6::Quick
     Qt6::QuickControls2
     Qt6::QuickDialogs2
-    sqlite3
   )
   if(MSVC)
     set_target_properties(securitor PROPERTIES WIN32_EXECUTABLE TRUE)

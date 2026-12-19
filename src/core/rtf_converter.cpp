@@ -8,10 +8,6 @@ namespace securitor::core {
 
 namespace {
 
-void skipWs(const std::string &s, size_t &i) {
-    while (i < s.size() && (s[i] == ' ' || s[i] == '\n' || s[i] == '\r' || s[i] == '\t')) ++i;
-}
-
 bool parseControlWord(const std::string &s, size_t &i, std::string *name, int *param) {
     if (i >= s.size() || s[i] != '\\') return false;
     ++i;
@@ -27,7 +23,8 @@ bool parseControlWord(const std::string &s, size_t &i, std::string *name, int *p
         }
         return false;
     }
-    if (s[i] == '~' || s[i] == '_' || s[i] == '-' || s[i] == '{' || s[i] == '}' || s[i] == '\\') {
+    if (!std::isalpha(static_cast<unsigned char>(s[i])) && s[i] != '-') {
+        // Single-character control symbol (\~, \_, \-, \*, \{, \}, \\, \:, ...)
         *name = std::string(1, s[i]);
         *param = -1;
         ++i;
@@ -83,34 +80,96 @@ std::string RtfConverter::toPlainText(const std::string &rtf, std::string *error
         return {};
     }
 
+    // Destination groups contain metadata (fonts, colors, styles, info) that is
+    // not document text and must be skipped as a whole group.
+    static const char *const kSkipDestinations[] = {
+        "fonttbl", "colortbl", "stylesheet", "info", "pict", "object", "header",
+        "headerl", "headerr", "headerf", "footer", "footerl", "footerr", "footerf",
+        "footnote", "annotation", "field", "listtable", "listoverridetable",
+        "rsidtbl", "generator", "latentstyles", "themedata", "colorschememapping",
+        "datastore", "filetbl", "revtbl", "bkmkstart", "xmlnstbl", "stylesheet",
+        "pn", "pnseclvl", "list", "listlevel", "fldinst", "shp", "shpinst",
+        "pict", "nonshppict", "objdata", "themedata", "operator", "author",
+        "title", "subject", "keywords", "comment", "company", "creatim", "revtim",
+        "printim", "version", "edmins", "nofpages", "nofwords", "nofchars"
+    };
+    auto isSkipDestination = [](const std::string &cw) {
+        for (const char *d : kSkipDestinations) {
+            if (cw == d) return true;
+        }
+        return false;
+    };
+
     std::string out;
     out.reserve(rtf.size() / 4);
 
+    struct Group {
+        bool skip = false;
+        bool first = true; // no control word seen yet in this group
+    };
+    std::vector<Group> groups;
+    groups.push_back(Group{});
+    std::vector<int> ucSkip;   // \ucN fallback char count per group
+    ucSkip.push_back(1);
+
     size_t i = 0;
-    int braceDepth = 0;
-    std::vector<int> ucStack;
-    ucStack.push_back(1);
 
     while (i < rtf.size()) {
         char c = rtf[i];
-        if (c == '{') { ++braceDepth; ++i; continue; }
-        if (c == '}') { if (braceDepth > 0) { --braceDepth; if (!ucStack.empty()) ucStack.pop_back(); } ++i; continue; }
+        if (c == '{') {
+            Group g;
+            g.skip = groups.back().skip;
+            g.first = true;
+            groups.push_back(g);
+            ucSkip.push_back(ucSkip.back());
+            ++i;
+            continue;
+        }
+        if (c == '}') {
+            if (groups.size() > 1) {
+                groups.pop_back();
+                ucSkip.pop_back();
+            }
+            ++i;
+            continue;
+        }
         if (c == '\\') {
             std::string cw;
             int param = -1;
             if (parseControlWord(rtf, i, &cw, &param)) {
+                Group &cur = groups.back();
+                bool firstInGroup = cur.first;
+                cur.first = false;
+
+                if (firstInGroup && (cw == "*" || isSkipDestination(cw))) {
+                    cur.skip = true;
+                    continue;
+                }
+                if (cur.skip) continue;
+
                 if (cw == "par" || cw == "line") out += '\n';
                 else if (cw == "tab") out += '\t';
                 else if (cw == "~" || cw == "_") out += ' ';
                 else if (cw == "-") {}
                 else if (cw == "{" || cw == "}" || cw == "\\") out += cw[0];
                 else if (cw == "hexchar") { if (param >= 0 && param <= 255) appendEscaped(out, static_cast<char>(param)); }
-                else if (cw == "uc") { if (param >= 0 && !ucStack.empty()) ucStack.back() = param; }
-                else if (cw == "u") { if (param >= 0) { appendUnicode(out, static_cast<uint32_t>(param)); int skip = ucStack.empty() ? 1 : ucStack.back(); for (int k = 0; k < skip && i < rtf.size(); ++k) { if (rtf[i] != '\\' && rtf[i] != '{' && rtf[i] != '}') ++i; } } }
+                else if (cw == "uc") { if (param >= 0 && !ucSkip.empty()) ucSkip.back() = param; }
+                else if (cw == "u") {
+                    if (param >= 0) {
+                        appendUnicode(out, static_cast<uint32_t>(param));
+                        // Skip the \ucN fallback characters following \uN.
+                        int skip = ucSkip.empty() ? 1 : ucSkip.back();
+                        while (skip > 0 && i < rtf.size() && rtf[i] != '\\' &&
+                               rtf[i] != '{' && rtf[i] != '}') {
+                            ++i;
+                            --skip;
+                        }
+                    }
+                }
                 continue;
-            } else { ++i; out += '\\'; continue; }
+            } else { ++i; if (!groups.back().skip) out += '\\'; continue; }
         }
-        if (c != '\r' && c != '\n') out += c;
+        if (!groups.back().skip && c != '\r' && c != '\n') out += c;
         ++i;
     }
     return TextDocument::normalizeToLf(out);
@@ -120,10 +179,10 @@ std::string RtfConverter::toRtf(const std::string &plainText, std::string *error
     if (plainText.empty()) return "{\\rtf1\\ansi\\deff0 {\\fonttbl {\\f0 DejaVu Sans;}} \\f0 \\fs24 }";
     std::string out;
     out.reserve(plainText.size() * 2 + 512);
-    out += "{\\rtf1\\ansi\\deff0 ";
-    out += "{\\fonttbl {\\f0 DejaVu Sans;}} ";
-    out += "{\\colortbl;\\red0\\green0\\blue0;} ";
-    out += "\\f0 \\fs24 ";
+    out += "{\\rtf1\\ansi\\deff0";
+    out += "{\\fonttbl{\\f0 DejaVu Sans;}}";
+    out += "{\\colortbl;\\red0\\green0\\blue0;}";
+    out += "\\f0\\fs24 ";
 
     // Process UTF-8 string properly - decode codepoints
     for (size_t i = 0; i < plainText.size(); ) {

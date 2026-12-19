@@ -140,9 +140,11 @@ bool Database::Statement::bindNull(int index) {
 }
 
 bool Database::Statement::step(std::string *error) {
+    lastStepFailed_ = false;
     if (!stmt_) {
         if (error) *error = "statement not prepared";
         error_ = "statement not prepared";
+        lastStepFailed_ = true;
         return false;
     }
     int rc = sqlite3_step(stmt_);
@@ -157,6 +159,7 @@ bool Database::Statement::step(std::string *error) {
         return false;
     }
     error_ = sqlite3_errmsg(sqlite3_db_handle(stmt_));
+    lastStepFailed_ = true;
     if (error) *error = error_;
     return false;
 }
@@ -190,6 +193,8 @@ void Database::Statement::reset() {
     if (stmt_) {
         sqlite3_reset(stmt_);
         done_ = false;
+        lastStepFailed_ = false;
+        error_.clear();
     }
 }
 

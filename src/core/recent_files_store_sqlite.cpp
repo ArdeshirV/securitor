@@ -29,6 +29,10 @@ bool RecentFilesStoreSqlite::initialize(std::string *error) {
 }
 
 bool RecentFilesStoreSqlite::load(RecentFiles *out, std::string *error) const {
+    if (!out) {
+        if (error) *error = "null output";
+        return false;
+    }
     if (!initialized_) {
         if (error) *error = "store not initialized";
         return false;
@@ -36,7 +40,15 @@ bool RecentFilesStoreSqlite::load(RecentFiles *out, std::string *error) const {
     RecentFiles r;
     auto stmt = db_.prepare(
         "SELECT path, type, pinned FROM recent_files ORDER BY added_at DESC;", error);
-    if (!stmt.step(error)) return true;
+    bool first = stmt.step(error);
+    if (!first) {
+        if (stmt.hasError()) {
+            if (error && error->empty()) *error = stmt.lastError();
+            return false;
+        }
+        *out = std::move(r); // no rows
+        return true;
+    }
 
     do {
         RecentFile f;
@@ -46,7 +58,10 @@ bool RecentFilesStoreSqlite::load(RecentFiles *out, std::string *error) const {
         r.entries_.push_back(std::move(f));
     } while (stmt.step(error));
 
-    if (!error->empty()) return false;
+    if (stmt.hasError()) {
+        if (error && error->empty()) *error = stmt.lastError();
+        return false;
+    }
     *out = std::move(r);
     return true;
 }
@@ -68,12 +83,12 @@ bool RecentFilesStoreSqlite::save(const RecentFiles &recent, std::string *error)
             "INSERT INTO recent_files(path, type, pinned, added_at) VALUES(?, ?, ?, ?);", error);
         if (!stmt.bind(1, f.path) || !stmt.bind(2, f.type) ||
             !stmt.bind(3, f.pinned ? 1 : 0) ||
-            !stmt.bind(4, int64_t(recent.entries().size() - i)) ||
-            !stmt.step(error)) {
-            if (!stmt.lastStepSuccess()) {
-                ok = false;
-            }
+            !stmt.bind(4, int64_t(recent.entries().size() - i))) {
+            ok = false;
+            break;
         }
+        stmt.step(error);
+        if (!stmt.lastStepSuccess()) ok = false;
     }
 
     if (ok) {

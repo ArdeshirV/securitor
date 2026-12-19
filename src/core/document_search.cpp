@@ -1,5 +1,4 @@
 #include "securitor/core/document_search.hpp"
-#include <iostream>
 
 #include <cctype>
 #include <regex>
@@ -23,6 +22,18 @@ bool isWholeWord(const std::string &text, size_t start, size_t len) {
 std::string lower(std::string s) {
     for (char &c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     return s;
+}
+
+// Returns the next UTF-8 character boundary after pos (always > pos).
+size_t nextUtf8Boundary(const std::string &text, size_t pos) {
+    if (pos >= text.size()) return text.size() + 1;
+    unsigned char c = static_cast<unsigned char>(text[pos]);
+    size_t len = 1;
+    if ((c & 0xE0) == 0xC0) len = 2;
+    else if ((c & 0xF0) == 0xE0) len = 3;
+    else if ((c & 0xF8) == 0xF0) len = 4;
+    if (pos + len > text.size()) len = 1;
+    return pos + len;
 }
 
 } // namespace
@@ -241,13 +252,21 @@ std::vector<SearchRange> DocumentSearch::findAll(const std::string &text, const 
     SearchRange range;
     std::string err;
     size_t start = 0;
-    while (true) {
+    while (start <= text.size()) {
         bool ok = find(text, pattern, opts, start, true, false, &range, &err);
         if (!ok) break;
         matches.push_back(range);
-        if (range.start + range.length >= text.size()) break;
-        start = range.start + range.length;
-        if (start >= text.size()) break;
+        if (range.length == 0) {
+            // Zero-length match: advance one UTF-8 character to guarantee progress.
+            size_t next = nextUtf8Boundary(text, range.start);
+            if (next <= start) next = start + 1;
+            start = next;
+        } else {
+            size_t next = range.start + range.length;
+            if (next <= start) break;
+            start = next;
+        }
+        if (start > text.size()) break;
     }
     return matches;
 }

@@ -1,8 +1,8 @@
 #pragma once
 
 #include <sqlite3.h>
+#include <cstdint>
 #include <string>
-#include <optional>
 
 namespace securitor::core {
 
@@ -33,13 +33,15 @@ public:
 
         bool bind(int index, const std::string &value);
         bool bind(int index, int64_t value);
-    bool bind(int index, int value);
+        bool bind(int index, int value);
         bool bind(int index, double value);
         bool bindNull(int index);
 
         bool step(std::string *error = nullptr);
         bool done() const { return done_; }
-        bool lastStepSuccess() const { return done_ || !error_.empty(); }
+        bool lastStepSuccess() const { return stmt_ != nullptr && error_.empty() && !lastStepFailed_; }
+        bool hasError() const { return lastStepFailed_; }
+        const std::string &lastError() const { return error_; }
 
         std::string getText(int col) const;
         int64_t getInt64(int col) const;
@@ -55,6 +57,7 @@ public:
         explicit Statement(sqlite3_stmt *stmt) : stmt_(stmt) {}
         sqlite3_stmt *stmt_ = nullptr;
         bool done_ = false;
+        bool lastStepFailed_ = false;
         std::string error_;
     };
 
