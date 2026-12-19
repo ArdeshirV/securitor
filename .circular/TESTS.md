@@ -19,7 +19,7 @@ Command:
 ```sh
 ctest --test-dir build --output-on-failure
 ```
-Result: PASS 2/2 (re-run after multi-document tabs increment)
+Result: PASS 2/2 (re-run after go-to-line/line gutter increment)
 - `core_unit` (QtTest, 16 cases: settings validation/round-trip/store, atomic file store, text document state/stats, line endings, plain/case/whole-word/regex/backward search, replace all plain/regex, recent files, honest adapter reporting): PASS 0.00s.
 - `gui_smoke` (`QT_QPA_PLATFORM=offscreen SECURITOR_CONFIG_DIR=build/test-config ./securitor --smoke`): PASS 0.24s.
 

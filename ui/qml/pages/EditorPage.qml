@@ -23,6 +23,14 @@ Page {
         }
     }
 
+    Connections {
+        target: app
+        function onCursorMoveRequested(position) {
+            editor.cursorPosition = position
+            editor.forceActiveFocus()
+        }
+    }
+
     FileDialog {
         id: saveDialog
         title: "Save Document As"
@@ -104,6 +112,7 @@ Page {
             currentIndex: page.previewMode ? 1 : 0
 
             ScrollView {
+                id: editorScroll
                 clip: true
                 background: Rectangle { color: page.palette.base }
 
@@ -121,6 +130,36 @@ Page {
                     placeholderText: "Open a .txt, .md or .rtf document or start typing..."
                     color: page.palette.text
                     background: Rectangle { color: page.palette.base }
+                    leftPadding: lineNumbers.width + 12
+                }
+
+                Item {
+                    id: lineNumbers
+                    width: 34
+                    height: editorScroll.availableHeight
+                    y: 0
+                    z: 2
+                    Text {
+                        id: lineText
+                        x: 4
+                        y: 6 - editorScroll.contentItem.contentY
+                        text: {
+                            var n = Math.max(1, app.lineCount)
+                            var out = ""
+                            for (var i = 1; i <= n; ++i) out += i + (i < n ? "\n" : "")
+                            return out
+                        }
+                        font.pixelSize: app.fontSize
+                        font.family: "monospace"
+                        color: page.palette.text
+                        opacity: 0.45
+                    }
+                    Rectangle {
+                        anchors.right: parent.right
+                        width: 1
+                        height: parent.height
+                        color: app.theme === "dark" ? "#333a45" : "#d0d5dd"
+                    }
                 }
             }
 
@@ -150,6 +189,22 @@ Page {
             columns: page.compact ? 2 : 4
             columnSpacing: 6
             rowSpacing: 6
+
+            RowLayout {
+                Layout.columnSpan: page.compact ? 2 : 4
+                spacing: 6
+                Label { text: "Go to line"; font.pixelSize: app.fontSize }
+                SpinBox {
+                    id: lineSpin
+                    from: 1
+                    to: Math.max(1, app.lineCount)
+                    value: 1
+                }
+                AppButton {
+                    text: "Go"
+                    onClicked: app.goToLine(lineSpin.value)
+                }
+            }
 
             TextField {
                 Layout.fillWidth: true

@@ -35,6 +35,9 @@ public:
     void markError(std::string error);
     DocumentStats stats() const;
 
+    // Returns the byte offset of the start of a 1-based line number, or
+    // content.size() when the line is past the end.
+    static size_t lineStartOffset(const std::string &normalizedText, size_t lineNumber);
     static LineEnding detectLineEnding(const std::string &text);
     static std::string normalizeToLf(const std::string &text);
     static std::string convertFromLf(const std::string &text, LineEnding ending);

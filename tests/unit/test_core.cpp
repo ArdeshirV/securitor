@@ -34,6 +34,7 @@ private slots:
     void loggerWritesSanitizedLines();
     void markdownRendering();
     void lineEndingPreservedOnEdit();
+    void lineStartOffsets();
 };
 
 void CoreTests::settingsValidate() {
@@ -337,6 +338,16 @@ void CoreTests::lineEndingPreservedOnEdit() {
     QCOMPARE(session.active()->lineEnding(), core::LineEnding::CRLF);
     QCOMPARE(session.active()->contentForDisk(), std::string("one\r\ntwo\r\n"));
     QCOMPARE(session.active()->state(), core::DocumentState::Saved);
+}
+
+void CoreTests::lineStartOffsets() {
+    const std::string text = "line1\nline2\nline3";
+    QCOMPARE(core::TextDocument::lineStartOffset(text, 1), size_t(0));
+    QCOMPARE(core::TextDocument::lineStartOffset(text, 2), size_t(6));
+    QCOMPARE(core::TextDocument::lineStartOffset(text, 3), size_t(12));
+    QCOMPARE(core::TextDocument::lineStartOffset(text, 4), text.size());
+    QCOMPARE(core::TextDocument::lineStartOffset("", 1), size_t(0));
+    QCOMPARE(core::TextDocument::lineStartOffset("", 5), size_t(0));
 }
 
 QTEST_APPLESS_MAIN(CoreTests)

@@ -86,6 +86,17 @@ DocumentStats TextDocument::stats() const {
     return s;
 }
 
+size_t TextDocument::lineStartOffset(const std::string &normalizedText, size_t lineNumber) {
+    if (lineNumber <= 1) return 0;
+    size_t line = 1;
+    for (size_t i = 0; i < normalizedText.size(); ++i) {
+        if (normalizedText[i] == '\n') {
+            if (++line == lineNumber) return i + 1;
+        }
+    }
+    return normalizedText.size();
+}
+
 LineEnding TextDocument::detectLineEnding(const std::string &text) {
     size_t crlf = 0, lf = 0, cr = 0;
     for (size_t i = 0; i < text.size(); ++i) {

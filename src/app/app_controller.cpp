@@ -339,6 +339,19 @@ void AppController::closeTab(int index) {
     emit tabsChanged();
 }
 
+bool AppController::goToLine(int lineNumber) {
+    auto *doc = session_.active();
+    if (!doc) return false;
+    if (lineNumber < 1) {
+        setStatus(tr("Line number must be at least 1"));
+        return false;
+    }
+    const size_t offset = core::TextDocument::lineStartOffset(doc->content(), static_cast<size_t>(lineNumber));
+    emit cursorMoveRequested(static_cast<int>(offset));
+    setStatus(tr("Line %1").arg(lineNumber));
+    return true;
+}
+
 bool AppController::findNext() {
     auto *doc = session_.active();
     if (!doc) return false;

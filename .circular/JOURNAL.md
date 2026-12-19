@@ -30,3 +30,9 @@
 - Fixed editor save normalizing CRLF/CR files to LF: `TextDocument` now normalizes to LF in memory and converts back to detected line ending via `contentForDisk()`; save writes disk encoding without altering in-memory line ending; Save As preserves ending.
 - Added `lineEndingPreservedOnEdit` unit test.
 - Verification: build PASS; CTest 2/2 PASS.
+
+## 2026-12-19 — Go-to-line and line gutter
+- Added `TextDocument::lineStartOffset` (1-based line to byte offset) and `lineStartOffsets` unit test.
+- Added `goToLine` controller command emitting `cursorMoveRequested`; QML locates cursor; added "Go to line" spinbox.
+- Added line-number gutter beside editor (scroll-synced, monospace, no content access).
+- Verification: build PASS; CTest 2/2 PASS.

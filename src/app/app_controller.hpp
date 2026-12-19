@@ -97,6 +97,7 @@ public:
     QVariantList tabs() const;
     QString markdownHtml() const;
     int activeTab() const { return session_.activeIndex(); }
+    Q_INVOKABLE bool goToLine(int lineNumber);
     Q_INVOKABLE bool findNext();
     Q_INVOKABLE bool findPrevious();
     Q_INVOKABLE int replaceAll();
@@ -113,6 +114,7 @@ signals:
     void recentFilesChanged();
     void searchChanged();
     void statusMessageChanged();
+    void cursorMoveRequested(int position);
 
 private:
     void setStatus(const QString &msg);
