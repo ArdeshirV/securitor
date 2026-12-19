@@ -35,7 +35,7 @@ Statuses: NOT_STARTED / READY / IN_PROGRESS / BLOCKED / COMPLETED / CANCELLED / 
 - [BLOCKED] T-017 Workspace metadata privacy (opaque physical names/encrypted index) (depends T-013).
 
 ## Milestone 6 — Document Editor
-- [PARTIAL] T-018 Document editor: TXT/Markdown/RTF open/save, multi-tab, Markdown preview (sandboxed HTML: escaped raw HTML, http/https links only), tab size, wrap, font size/theme settings done; line numbers, RTF-specific handling, go-line, cursor position pending.
+- [PARTIAL] T-018 Document editor: TXT/Markdown/RTF open/save, multi-tab, Markdown preview (sandboxed HTML: escaped raw HTML, http/https links only), line-ending detection/preservation across edit+save, tab size, wrap, font size/theme settings done; line numbers, RTF-specific handling, go-line, cursor position pending.
 - [PARTIAL] T-019 Search/replace UI with flags done (case/whole-word/regex/prev/next/replace-all); go-to-line and match highlighting pending.
 - [NOT_STARTED] T-020 Encrypted save/recovery policy (depends T-013).
 

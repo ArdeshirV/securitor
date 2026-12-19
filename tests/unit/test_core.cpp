@@ -33,6 +33,7 @@ private slots:
     void documentSessionTabs();
     void loggerWritesSanitizedLines();
     void markdownRendering();
+    void lineEndingPreservedOnEdit();
 };
 
 void CoreTests::settingsValidate() {
@@ -313,6 +314,29 @@ void CoreTests::markdownRendering() {
     QVERIFY(link.find("<a ") == std::string::npos);
     auto safe = core::MarkdownRenderer::toHtml("[site](https://example.org)");
     QVERIFY(safe.find("<a href=\"https://example.org\">site</a>") != std::string::npos);
+}
+
+void CoreTests::lineEndingPreservedOnEdit() {
+    core::TextDocument doc("/tmp/x.txt");
+    doc.load("a\r\nb\r\n");
+    QCOMPARE(doc.lineEnding(), core::LineEnding::CRLF);
+    QCOMPARE(doc.content(), std::string("a\nb\n"));
+    QCOMPARE(doc.state(), core::DocumentState::Saved);
+    doc.setContent("a\nc\n");
+    QCOMPARE(doc.lineEnding(), core::LineEnding::CRLF);
+    QCOMPARE(doc.contentForDisk(), std::string("a\r\nc\r\n"));
+    doc.load("x\ry\r");
+    QCOMPARE(doc.lineEnding(), core::LineEnding::CR);
+    QCOMPARE(doc.contentForDisk(), std::string("x\ry\r"));
+
+    core::DocumentSession session;
+    session.openDocument("/tmp/a.txt", "one\r\ntwo\r\n");
+    QCOMPARE(session.active()->content(), std::string("one\ntwo\n"));
+    QVERIFY(session.setActivePath("/tmp/b.txt"));
+    QCOMPARE(session.active()->path(), std::string("/tmp/b.txt"));
+    QCOMPARE(session.active()->lineEnding(), core::LineEnding::CRLF);
+    QCOMPARE(session.active()->contentForDisk(), std::string("one\r\ntwo\r\n"));
+    QCOMPARE(session.active()->state(), core::DocumentState::Saved);
 }
 
 QTEST_APPLESS_MAIN(CoreTests)

@@ -289,7 +289,7 @@ bool AppController::saveDocumentAs(const QString &path) {
         return false;
     }
     const int idx = session_.activeIndex();
-    const std::string content = doc->content();
+    const std::string content = doc->contentForDisk();
     session_.markActiveSaving();
     emit documentChanged();
     emit tabsChanged();
@@ -305,9 +305,9 @@ bool AppController::saveDocumentAs(const QString &path) {
     // Preserve tab position while updating path and saved content.
     auto *target = session_.at(idx);
     if (target) {
-        *target = core::TextDocument(p);
-        target->setContent(content);
-        target->markSaved();
+        core::TextDocument saved(p);
+        saved.load(content);
+        *target = std::move(saved);
     }
     const auto ext = QFileInfo(path).suffix().toUpper().toStdString();
     recentFiles_.add(p, ext.empty() ? "TXT" : ext);

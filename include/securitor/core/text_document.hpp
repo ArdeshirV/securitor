@@ -23,13 +23,21 @@ public:
     const std::string &error() const { return error_; }
     LineEnding lineEnding() const { return lineEnding_; }
 
+    // Loads raw file text: detects and preserves its line ending, normalizes
+    // in-memory content to LF, marks the document saved.
+    void load(std::string rawContent);
+    // Replaces normalized (LF) content and marks the document modified.
     void setContent(std::string content);
+    // Returns content converted back to the document's detected line ending.
+    std::string contentForDisk() const;
     void markSaving();
     void markSaved();
     void markError(std::string error);
     DocumentStats stats() const;
 
     static LineEnding detectLineEnding(const std::string &text);
+    static std::string normalizeToLf(const std::string &text);
+    static std::string convertFromLf(const std::string &text, LineEnding ending);
     static std::string fromDisk(const std::string &path, std::string *error);
 
 private:

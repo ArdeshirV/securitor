@@ -4,8 +4,7 @@ namespace securitor::core {
 
 int DocumentSession::openDocument(std::string path, std::string content) {
     TextDocument doc(path);
-    doc.setContent(std::move(content));
-    doc.markSaved();
+    doc.load(std::move(content));
     docs_.push_back(std::move(doc));
     active_ = static_cast<int>(docs_.size()) - 1;
     return active_;
@@ -87,7 +86,10 @@ bool DocumentSession::markActiveError(std::string error) {
 bool DocumentSession::setActivePath(std::string path) {
     auto *doc = active();
     if (!doc) return false;
-    *doc = TextDocument(path);
+    // Keep detected line ending and in-memory content; only path changes.
+    TextDocument next(path);
+    next.load(TextDocument::convertFromLf(doc->content(), doc->lineEnding()));
+    *doc = std::move(next);
     return true;
 }
 

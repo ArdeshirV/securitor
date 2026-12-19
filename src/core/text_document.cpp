@@ -8,11 +8,48 @@ namespace securitor::core {
 
 TextDocument::TextDocument(std::string path) : path_(std::move(path)) {}
 
+void TextDocument::load(std::string rawContent) {
+    lineEnding_ = detectLineEnding(rawContent);
+    content_ = normalizeToLf(rawContent);
+    state_ = DocumentState::Saved;
+    error_.clear();
+}
+
 void TextDocument::setContent(std::string content) {
-    lineEnding_ = detectLineEnding(content);
     content_ = std::move(content);
     state_ = DocumentState::Modified;
     error_.clear();
+}
+
+std::string TextDocument::contentForDisk() const {
+    if (lineEnding_ == LineEnding::LF) return content_;
+    return convertFromLf(content_, lineEnding_);
+}
+
+std::string TextDocument::normalizeToLf(const std::string &text) {
+    std::string out;
+    out.reserve(text.size());
+    for (size_t i = 0; i < text.size(); ++i) {
+        if (text[i] == '\r') {
+            out += '\n';
+            if (i + 1 < text.size() && text[i + 1] == '\n') ++i;
+        } else {
+            out += text[i];
+        }
+    }
+    return out;
+}
+
+std::string TextDocument::convertFromLf(const std::string &text, LineEnding ending) {
+    if (ending == LineEnding::LF) return text;
+    const char *nl = ending == LineEnding::CRLF ? "\r\n" : "\r";
+    std::string out;
+    out.reserve(text.size() + text.size() / 16);
+    for (char c : text) {
+        if (c == '\n') out += nl;
+        else out += c;
+    }
+    return out;
 }
 
 void TextDocument::markSaving() {
