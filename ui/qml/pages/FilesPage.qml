@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtQuick.Dialogs
 import "../components"
 
 Page {
@@ -17,15 +18,120 @@ Page {
             font.pixelSize: app.fontSize + 4
         }
         Label {
-            text: "Encrypt/decrypt operations are unavailable: BENC public API integration is blocked (B-001)."
+            text: app.bencStatus === "Available"
+                ? "Encrypt/decrypt via BENC. Inputs above 64 MiB are refused; existing outputs require explicit overwrite approval."
+                : "Encryption unavailable: " + app.bencDetail
             wrapMode: Text.WordWrap
             Layout.fillWidth: true
         }
-        Label {
-            text: "Plaintext import/export and file metadata require the verified encryption path before being exposed here."
-            wrapMode: Text.WordWrap
+
+        GroupBox {
             Layout.fillWidth: true
+            title: "Encrypt / Decrypt File"
+            ColumnLayout {
+                anchors.fill: parent
+                spacing: 6
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    TextField {
+                        id: inputField
+                        Layout.fillWidth: true
+                        placeholderText: "Input file path"
+                        font.pixelSize: app.fontSize
+                    }
+                    AppButton { text: "Browse In"; onClicked: { fileKind = "in"; fileDialog.open() } }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    TextField {
+                        id: outputField
+                        Layout.fillWidth: true
+                        placeholderText: "Output file path"
+                        font.pixelSize: app.fontSize
+                    }
+                    AppButton { text: "Browse Out"; onClicked: { fileKind = "out"; fileDialog.open() } }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    TextField {
+                        id: passwordField
+                        Layout.fillWidth: true
+                        echoMode: TextInput.Password
+                        placeholderText: "Password"
+                        font.pixelSize: app.fontSize
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    AppButton {
+                        text: "Encrypt"
+                        enabled: app.bencStatus === "Available"
+                        onClicked: { pendingKind = "encrypt"; pendingLines = app.fileCryptoPreflight("encrypt", inputField.text, outputField.text, overwriteCheck.checked); approveDialog.open() }
+                    }
+                    AppButton {
+                        text: "Decrypt"
+                        enabled: app.bencStatus === "Available"
+                        onClicked: { pendingKind = "decrypt"; pendingLines = app.fileCryptoPreflight("decrypt", inputField.text, outputField.text, overwriteCheck.checked); approveDialog.open() }
+                    }
+                    CheckBox {
+                        id: overwriteCheck
+                        text: "Allow overwrite"
+                        font.pixelSize: app.fontSize
+                    }
+                }
+            }
         }
+
+        FileDialog {
+            id: fileDialog
+            title: "Select file"
+            fileMode: FileDialog.OpenFile
+        }
+        property string fileKind: "in"
+        Connections {
+            target: fileDialog
+            function onAccepted() {
+                var path = fileDialog.selectedFile.toString().replace(/^file:\/\//, "")
+                if (fileKind === "in") inputField.text = path
+                else outputField.text = path
+            }
+        }
+        Dialog {
+            id: approveDialog
+            title: "Confirm operation"
+            modal: true
+            standardButtons: Dialog.NoButton
+            ColumnLayout {
+                spacing: 4
+                Repeater {
+                    model: pendingLines
+                    Label { text: modelData; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                }
+                RowLayout {
+                    spacing: 6
+                    AppButton {
+                        text: pendingKind === "encrypt" ? "Approve & Encrypt" : "Approve & Decrypt"
+                        onClicked: {
+                            var ok = false
+                            if (pendingKind === "encrypt")
+                                ok = app.encryptFileTo(inputField.text, outputField.text, passwordField.text, overwriteCheck.checked)
+                            else
+                                ok = app.decryptFileTo(inputField.text, outputField.text, passwordField.text, overwriteCheck.checked)
+                            passwordField.text = ""
+                            approveDialog.close()
+                        }
+                    }
+                    AppButton { text: "Cancel"; onClicked: approveDialog.close() }
+                }
+            }
+        }
+        property string pendingKind: "encrypt"
+        property var pendingLines: []
 
         GroupBox {
             Layout.fillWidth: true

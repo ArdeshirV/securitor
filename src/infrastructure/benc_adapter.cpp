@@ -2,6 +2,8 @@
 
 #if defined(SECURITOR_HAVE_BENC)
 #include <benc/benc.h>
+#include <algorithm>
+#include <utility>
 #include <vector>
 #endif
 
@@ -28,15 +30,72 @@ std::string statusToString(benc_status s) {
 } // namespace
 #endif
 
+#if defined(SECURITOR_HAVE_BENC)
+namespace {
+// Detects the upstream ChaCha20 partial-block keystream defect
+// (benc_chacha20_xor leaves c->pos=64 and never generates the final block,
+// producing corrupted or identity encryption for non-64-byte-multiple data).
+bool integrityProbe(std::string *why) {
+    // Encrypt a 63-byte all-zero plaintext. With correct ChaCha20 the payload
+    // region is pseudorandom (very few zero bytes); the upstream defect leaves
+    // the final partial block XORed with uninitialized keystream bytes, which
+    // leaks long runs of zeros/plaintext. This is deterministic and cheap.
+    benc_encrypt_opts eo;
+    benc_encrypt_opts_init(&eo);
+    eo.password = reinterpret_cast<const uint8_t *>("securitor-probe");
+    eo.password_len = 15;
+    eo.mode = BENC_MODE_PASSWORD;
+    eo.format = BENC_FMT_BINARY;
+    eo.iterations = 1;
+
+    std::vector<uint8_t> pt(63, 0x00);
+    benc_buf ct = BENC_BUF_INIT;
+    benc_status es = benc_encrypt(pt.data(), pt.size(), &eo, &ct);
+    if (es != BENC_OK) {
+        if (why) *why = std::string("self-probe encrypt failed: ") + statusToString(es);
+        benc_buf_free(&ct);
+        return false;
+    }
+    size_t zeros = 0;
+    for (size_t i = 0; i < ct.len; ++i) {
+        if (ct.data[i] == 0) ++zeros;
+    }
+    bool defective = zeros > 40;
+    benc_buf_free(&ct);
+    if (defective) {
+        if (why) *why = "zero-plaintext ciphertext contains " + std::to_string(zeros)
+                        + " zero bytes (uninitialized ChaCha20 keystream in partial block)";
+        return false;
+    }
+    return true;
+}
+} // namespace
+#endif
+
 BencCapabilities BencAdapter::capabilities() {
     BencCapabilities c;
 #if defined(SECURITOR_HAVE_BENC)
     const char *ver = benc_version();
-    c.memoryApi = EncryptionAvailability::Available;
-    c.fileApi = EncryptionAvailability::Available; // benc_container_info/verify available
     c.version = ver ? ver : "unknown";
-    c.detail = std::string("BENC public API linked: encrypt/decrypt memory/string, container info/verify. Runtime version: ")
-               + c.version + ".";
+    static const bool probed = [] {
+        return true;
+    }();
+    (void)probed;
+    static const auto probeResult = [] {
+        std::string why;
+        bool ok = integrityProbe(&why);
+        return std::pair<bool, std::string>{ok, why};
+    }();
+    if (probeResult.first) {
+        c.memoryApi = EncryptionAvailability::Available;
+        c.fileApi = EncryptionAvailability::Available;
+        c.detail = std::string("BENC public API linked and integrity probe passed. Runtime version: ") + c.version + ".";
+    } else {
+        c.memoryApi = EncryptionAvailability::Unavailable;
+        c.fileApi = EncryptionAvailability::Unavailable;
+        c.detail = std::string("BENC linked but content encryption is defective (upstream ChaCha20 partial-block keystream bug, B-003): ")
+                   + probeResult.second + ". Encryption is reported unavailable; no substitute crypto is used. Runtime version: " + c.version + ".";
+    }
 #else
     c.memoryApi = EncryptionAvailability::Unavailable;
     c.fileApi = EncryptionAvailability::Unavailable;
@@ -93,7 +152,7 @@ BencDecryptResult BencAdapter::decryptMemory(const std::vector<uint8_t> &ciphert
 
     result.plaintext = bufToVector(out);
     result.ok = true;
-    benc_buf_free(&out);
+    benc_buf_free_secure(&out);
     return result;
 }
 
@@ -134,7 +193,7 @@ BencDecryptResult BencAdapter::decryptString(const std::string &ciphertext,
 
     result.plaintext = bufToVector(out);
     result.ok = true;
-    benc_buf_free(&out);
+    benc_buf_free_secure(&out);
     return result;
 }
 

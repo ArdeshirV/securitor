@@ -1,0 +1,152 @@
+#include "securitor/infrastructure/file_encryption.hpp"
+
+#include "securitor/infrastructure/benc_adapter.hpp"
+#include "securitor/infrastructure/file_store.hpp"
+#include "securitor/core/settings.hpp"
+
+#include <filesystem>
+#include <fstream>
+#include <vector>
+
+namespace securitor::infrastructure {
+
+namespace {
+
+FileCryptoResult fail(const std::string &msg) {
+    FileCryptoResult r;
+    r.error = msg;
+    return r;
+}
+
+bool readAllBytes(const std::string &path, std::vector<uint8_t> *out, uint64_t *sizeOut, std::string *error) {
+    std::error_code ec;
+    const auto sz = std::filesystem::file_size(path, ec);
+    if (ec) {
+        if (error) *error = "cannot stat input: " + ec.message();
+        return false;
+    }
+    if (sz > FileEncryption::kMaxInMemoryBytes) {
+        if (error) *error = "input exceeds maximum in-memory size limit";
+        return false;
+    }
+    if (sizeOut) *sizeOut = static_cast<uint64_t>(sz);
+    std::ifstream in(path, std::ios::binary);
+    if (!in) {
+        if (error) *error = "cannot open input file";
+        return false;
+    }
+    out->assign(static_cast<size_t>(sz), 0);
+    if (sz > 0) {
+        in.read(reinterpret_cast<char *>(out->data()), static_cast<std::streamsize>(sz));
+        if (!in) {
+            if (error) *error = "failed to read input file";
+            return false;
+        }
+    }
+    return true;
+}
+
+// Ciphertext uses atomic write; plaintext is written directly (no plaintext
+// temporary file is created on disk) to the user-approved output path.
+FileCryptoResult writeOutput(const std::string &outputPath, const std::vector<uint8_t> &data,
+                             uint64_t inputBytes, bool atomic) {
+    std::error_code ec;
+    std::filesystem::path p(outputPath);
+    if (p.has_parent_path()) {
+        std::filesystem::create_directories(p.parent_path(), ec);
+        if (ec) return fail("cannot create output directory: " + ec.message());
+    }
+    if (atomic) {
+        std::string err;
+        const std::string text(reinterpret_cast<const char *>(data.data()), data.size());
+        if (!core::writeFileAtomic(outputPath, text, &err)) return fail("write failed: " + err);
+    } else {
+        std::ofstream out(outputPath, std::ios::binary | std::ios::trunc);
+        if (!out) return fail("cannot open output file for writing");
+        if (!data.empty()) {
+            out.write(reinterpret_cast<const char *>(data.data()), static_cast<std::streamsize>(data.size()));
+        }
+        out.flush();
+        if (!out) return fail("failed to write output file");
+    }
+    FileCryptoResult r;
+    r.ok = true;
+    r.inputBytes = inputBytes;
+    r.outputBytes = data.size();
+    return r;
+}
+
+bool checkOutput(const std::string &inputPath, const std::string &outputPath,
+                 bool overwriteApproved, FileCryptoResult *err, bool *allowed) {
+    if (outputPath.empty()) {
+        *err = fail("output path is empty");
+        return false;
+    }
+    std::error_code ec;
+    if (std::filesystem::equivalent(inputPath, outputPath, ec) && !ec) {
+        *err = fail("output path must differ from input path");
+        return false;
+    }
+    if (std::filesystem::exists(outputPath, ec)) {
+        if (!overwriteApproved) {
+            *err = fail("output file already exists; explicit overwrite approval required");
+            return false;
+        }
+    }
+    *allowed = true;
+    return true;
+}
+
+} // namespace
+
+FileCryptoResult FileEncryption::encryptFile(const std::string &inputPath,
+                                             const std::string &outputPath,
+                                             const std::string &password,
+                                             bool overwriteApproved) {
+    if (password.empty()) return fail("password must not be empty");
+    auto caps = BencAdapter::capabilities();
+    if (caps.memoryApi != EncryptionAvailability::Available) {
+        return fail("BENC content encryption is unavailable: " + caps.detail);
+    }
+    FileCryptoResult cfgErr;
+    bool allowed = false;
+    if (!checkOutput(inputPath, outputPath, overwriteApproved, &cfgErr, &allowed) || !allowed) {
+        return cfgErr;
+    }
+    std::vector<uint8_t> plain;
+    uint64_t inBytes = 0;
+    std::string err;
+    if (!readAllBytes(inputPath, &plain, &inBytes, &err)) return fail(err);
+
+    auto enc = BencAdapter::encryptMemory(plain, password);
+    if (!enc.ok) return fail("encryption failed: " + enc.error);
+
+    return writeOutput(outputPath, enc.ciphertext, inBytes, true);
+}
+
+FileCryptoResult FileEncryption::decryptFile(const std::string &inputPath,
+                                             const std::string &outputPath,
+                                             const std::string &password,
+                                             bool overwriteApproved) {
+    if (password.empty()) return fail("password must not be empty");
+    auto caps = BencAdapter::capabilities();
+    if (caps.memoryApi != EncryptionAvailability::Available) {
+        return fail("BENC content encryption is unavailable: " + caps.detail);
+    }
+    FileCryptoResult cfgErr;
+    bool allowed = false;
+    if (!checkOutput(inputPath, outputPath, overwriteApproved, &cfgErr, &allowed) || !allowed) {
+        return cfgErr;
+    }
+    std::vector<uint8_t> cipher;
+    uint64_t inBytes = 0;
+    std::string err;
+    if (!readAllBytes(inputPath, &cipher, &inBytes, &err)) return fail(err);
+
+    auto dec = BencAdapter::decryptMemory(cipher, password);
+    if (!dec.ok) return fail("decryption failed: " + dec.error);
+
+    return writeOutput(outputPath, dec.plaintext, inBytes, false);
+}
+
+} // namespace securitor::infrastructure

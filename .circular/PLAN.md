@@ -34,9 +34,9 @@ Statuses: NOT_STARTED / READY / IN_PROGRESS / BLOCKED / COMPLETED / CANCELLED / 
 - [COMPLETED] T-012 Logging/error foundation (`core::Logger`, line-sanitized, level-filtered, init in app; logger unit test PASS). Error handling via DocumentState + status messages.
 
 ## Milestone 4 — BENC Integration
-- [READY] T-013 BENC adapter + verified memory API integration (B-001 RESOLVED: BENC v1.10.0 public API available).
-- [READY] T-014 File operations via BENC file API (B-001 RESOLVED: `benc_container_info`, `benc_container_verify` available).
-- [READY] T-015 Explicit approval workflows for encrypt/decrypt (depends T-013/T-014).
+- [BLOCKED] T-013 BENC adapter + verified memory API integration: adapter wired with real API + integrity probe; BLOCKED by B-003 (upstream ChaCha20 partial-block keystream defect corrupts payloads < 64 bytes).
+- [PARTIAL] T-014 File encryption/decryption (`FileEncryption`: size limit, overwrite refusal, atomic ciphertext, direct plaintext write) implemented; runtime gated by BENC integrity probe (B-003).
+- [PARTIAL] T-015 Explicit approval workflow: `fileCryptoPreflight` + QML confirmation dialog (input/output/plaintext/overwrite) implemented; execution blocked by B-003.
 
 ## Milestone 5 — Encrypted Workspace
 - [READY] T-016 Workspace create/lock/folders/import/export/backup (depends T-010, T-013).

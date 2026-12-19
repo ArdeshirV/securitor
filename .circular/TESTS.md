@@ -40,3 +40,9 @@ Result: PASS 2/2
 ### Checks
 - `git diff --check` clean.
 - Controller tests use `SECURITOR_CONFIG_DIR` temp dir (no pollution of user config).
+
+## BENC defect investigation (2026-12-19)
+- Raw BENC API test (temp export `/tmp/benc-head`, 63/14-byte payloads): round-trip corrupts for every size not a multiple of 64; confirmed deterministic probe: encrypt 63 zero bytes → 60 zero bytes in container (correct: ~17 random).
+- Patched temp copy (`/tmp/benc-patched`, adds block generation before tail loop): 20/20 round-trips pass; probe passes.
+- Securitor probe reports `Unavailable` (B-003); `bencEncryptDecryptRoundTrip` and `encryptDecryptFileWorkflow` skip with reason.
+- BENC's own test suite (`make test`) passes 109/109 because CLI uses text-format path through different code; `benc_selftest` returns unsupported.

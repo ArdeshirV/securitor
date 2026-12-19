@@ -35,6 +35,7 @@ add_library(securitor_core STATIC
   src/core/recent_files.cpp
   src/infrastructure/benc_adapter.cpp
   src/infrastructure/secnet_adapter.cpp
+  src/infrastructure/file_encryption.cpp
   src/infrastructure/file_store.cpp
 )
 target_include_directories(securitor_core PUBLIC

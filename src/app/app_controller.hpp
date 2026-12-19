@@ -121,6 +121,12 @@ public:
     Q_INVOKABLE bool togglePinRecentFile(const QString &path);
     Q_INVOKABLE void clearRecentFiles();
     Q_INVOKABLE QVariantList searchRecentFiles(const QString &query);
+    Q_INVOKABLE bool encryptFileTo(const QString &inputPath, const QString &outputPath,
+                                   const QString &password, bool overwriteApproved);
+    Q_INVOKABLE bool decryptFileTo(const QString &inputPath, const QString &outputPath,
+                                   const QString &password, bool overwriteApproved);
+    Q_INVOKABLE QVariantList fileCryptoPreflight(const QString &kind, const QString &inputPath,
+                                                 const QString &outputPath, bool overwriteApproved) const;
     RecentFiles recentFiles() const;
     QVariantList recentFilesForQml() const;
 

@@ -4,6 +4,7 @@
 #include "securitor/core/rtf_converter.hpp"
 #include "securitor/infrastructure/benc_adapter.hpp"
 #include "securitor/infrastructure/file_store.hpp"
+#include "securitor/infrastructure/file_encryption.hpp"
 
 #include <QDir>
 #include <QFile>
@@ -25,6 +26,7 @@ private slots:
     void findPreviousMovesBack();
     void closeModifiedTabRequiresDecision();
     void closeClearsSearchAndCursor();
+    void encryptDecryptFileWorkflow();
 };
 
 void ControllerTests::initTestCase() {
@@ -130,6 +132,43 @@ void ControllerTests::closeClearsSearchAndCursor() {
     QCOMPARE(c.searchMatchLength(), 0);
     QCOMPARE(c.cursorLine(), 1);
     QCOMPARE(c.cursorColumn(), 1);
+}
+
+void ControllerTests::encryptDecryptFileWorkflow() {
+    if (infrastructure::BencAdapter::capabilities().memoryApi
+        != infrastructure::EncryptionAvailability::Available) {
+        QSKIP("BENC not configured in this build (set BENC_ROOT)");
+    }
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString inPath = dir.filePath("plain.txt");
+    const QString encPath = dir.filePath("secret.bcb");
+    const QString decPath = dir.filePath("out.txt");
+    std::string err;
+    QVERIFY(infrastructure::FileStore::writeTextAtomic(inPath.toStdString(), "secret payload", &err));
+
+    AppController c;
+    // Wrong password must fail and must not leave an output file.
+    QVERIFY(c.encryptFileTo(inPath, encPath, "correct-horse", false));
+    QVERIFY(infrastructure::FileStore::exists(encPath.toStdString()));
+    QCOMPARE(infrastructure::FileStore::sizeBytes(encPath.toStdString()) > 0, true);
+    QVERIFY(!c.decryptFileTo(encPath, decPath, "wrong", false));
+    QVERIFY(!infrastructure::FileStore::exists(decPath.toStdString()));
+
+    // Existing output requires explicit overwrite approval.
+    QVERIFY(!c.decryptFileTo(encPath, inPath, "correct-horse", false));
+    std::string original;
+    QVERIFY(infrastructure::FileStore::readText(inPath.toStdString(), &original, &err));
+    QCOMPARE(original, std::string("secret payload"));
+
+    QVERIFY(c.decryptFileTo(encPath, decPath, "correct-horse", false));
+    std::string roundTrip;
+    QVERIFY(infrastructure::FileStore::readText(decPath.toStdString(), &roundTrip, &err));
+    QCOMPARE(roundTrip, std::string("secret payload"));
+
+    // Preflight lines mention approval state and paths.
+    auto lines = c.fileCryptoPreflight("encrypt", inPath, encPath, true);
+    QVERIFY(lines.size() >= 5);
 }
 
 QTEST_GUILESS_MAIN(ControllerTests)

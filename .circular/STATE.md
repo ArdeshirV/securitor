@@ -11,8 +11,9 @@
 - Verified (Linux): CMake configure + build with Qt 6.12.1 PASS in two configs: default (no BENC) and `BENC_ROOT` linked. CTest 3/3 PASS in both:
   - BENC build: `core_unit` 38 PASS, `controller_unit` 7 PASS, `gui_smoke` offscreen PASS.
   - no-BENC build: `core_unit` 37 PASS + 1 SKIP (BENC-only), `controller_unit` 7 PASS, `gui_smoke` offscreen PASS.
-- BENC adapter: guarded by `SECURITOR_HAVE_BENC`; reports Unavailable with explicit error when not linked. When linked, uses real BENC API; runtime version via `benc_version()`.
+- BENC adapter: guarded by `SECURITOR_HAVE_BENC`; reports Unavailable with explicit error when not linked. When linked, uses real BENC API; runtime version via `benc_version()`. Runs deterministic integrity probe (zero-plaintext ciphertext entropy) and reports `Unavailable` if the upstream ChaCha20 defect is detected (B-003).
+- File encryption UI (`FilesPage`): input/output/password + explicit approval dialog; disabled at runtime when BENC probe fails. `FileEncryption` enforces 64 MiB cap, refuses existing output without approval, atomic ciphertext, direct plaintext write.
 - Known note: BENC source hardcodes `benc_version()` = "1.9.5" while VERSION header says 1.10.0 (upstream discrepancy reported, not modified).
 - NOT_TESTED: GitHub Actions CI run, interactive GUI behavior beyond offscreen smoke, Windows/macOS/Android/iOS, file dialogs; libsecnet adapter only reports status (no runtime TCP use yet); libsecnet-enabled build not re-run after CMake SQLite change (dependency build state varies).
-- BLOCKED: libsecnet advanced networking (B-002 PARTIAL - TLS/peer available, discovery/transfer pending). B-001 RESOLVED.
+- BLOCKED: B-003 (BENC ChaCha20 partial-block keystream defect - upstream, verified by patched temp copy); B-002 (libsecnet HEAD build fails `-Werror=stringop-truncation`, APIs present upstream).
 - Next: workspace persistence foundation (T-010), security hardening (Milestone 11), packaging (Milestone 12).

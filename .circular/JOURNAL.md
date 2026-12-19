@@ -100,3 +100,12 @@
 ## 2026-12-19 — libsecnet re-inspection
 - Read-only `git archive HEAD` of libsecnet `6541402` into `/tmp/secnet-head2`: public header now declares TLS, peer, session, transfer, file-transfer and discovery APIs.
 - Build fails in dependency (`-Werror=stringop-truncation` in `src/core/peer.c:170,174`); 9 tests Not Run. No dependency files modified. Updated `.circular/BLOCKERS.md` B-002.
+
+## 2026-12-19 — BENC file encryption integration + upstream defect discovery (B-003)
+- Implemented `FileEncryption` (`encryptFile`, `decryptFile`) with 64 MiB in-memory cap, explicit overwrite approval, refusal when output==input, atomic ciphertext write, direct plaintext write (no plaintext temp file), password non-empty check.
+- Added controller commands `encryptFileTo`, `decryptFileTo`, `fileCryptoPreflight`; FilesPage QML form + explicit approval dialog.
+- Found upstream BENC v1.10.0 defect via round-trip testing: `benc_chacha20_xor` tail loop reads uninitialized `ks` because `benc_chacha20_init` sets `pos=64` without generating a block. Non-64-multiple payloads are corrupted; `benc_encrypt_string` fails to decrypt; `benc_selftest` returns `BENC_E_UNSUPPORTED`.
+- Root cause confirmed in `/tmp` temp copy: generating block before tail loop fixes 20/20 round-trips (dependency repo untouched).
+- Added deterministic integrity probe to `BencAdapter::capabilities()` (zero-plaintext ciphertext zero-byte count); reports `Unavailable` with reason so no corrupt encryption is offered. BENC round-trip and file encryption test skip when probe fails.
+- B-003 recorded in `.circular/BLOCKERS.md`.
+- Verification: build PASS; CTest 3/3 PASS (`core_unit` 37 + 1 skip, `controller_unit` 8 incl. skip, `gui_smoke`).

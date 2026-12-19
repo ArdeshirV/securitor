@@ -16,6 +16,11 @@
 6. **T-018**: RTF Unicode handling fixed in `RtfConverter::toRtf()` - properly decodes multi-byte UTF-8 codepoints.
 7. **T-019**: Search/replace complete - `findAll()` core function, `findAllMatches()` Q_INVOKABLE, `searchWrap` property, Wrap checkbox in UI.
 
+## Latest: BENC file encryption + B-003 discovery (2026-12-19)
+- `FileEncryption` + controller commands + FilesPage approval dialog implemented; gated by deterministic BENC integrity probe.
+- **B-003**: BENC v1.10.0 `benc_chacha20_xor` partial-block bug corrupts non-64-multiple payloads. Upstream fix required (`libbenc/src/benc_crypto.c`: generate block before tail loop; fix `benc_selftest`). Do not modify BENC.
+- Until B-003 is fixed upstream, encryption reports Unavailable and file encryption tests skip.
+
 ## Blockers (Do NOT Attempt to Work Around)
 - **B-001**: RESOLVED — BENC v1.10.0 public API available and integrated.
 - **B-002**: PARTIALLY RESOLVED — libsecnet has TLS 1.3 and peer identity, but discovery/transfer/relay still missing.

@@ -9,6 +9,7 @@ using namespace securitor;
 #include "securitor/core/settings_store_sqlite.hpp"
 #include "securitor/core/recent_files_store_sqlite.hpp"
 #include "securitor/infrastructure/file_store.hpp"
+#include "securitor/infrastructure/file_encryption.hpp"
 #include "securitor/infrastructure/secnet_adapter.hpp"
 
 #include <QDir>
@@ -694,6 +695,50 @@ void AppController::clearRecentFiles() {
         qWarning() << "Failed to save recent files:" << QString::fromStdString(err);
     }
     emit recentFilesChanged();
+}
+
+QVariantList AppController::fileCryptoPreflight(const QString &kind, const QString &inputPath,
+                                                const QString &outputPath, bool overwriteApproved) const {
+    // Returns the explicit-approval statement lines for the UI dialog.
+    QVariantList lines;
+    const QString k = kind.toLower();
+    const bool encrypt = (k == "encrypt");
+    const bool outExists = !outputPath.isEmpty() && infrastructure::FileStore::exists(outputPath.toStdString());
+    lines.append(tr("Operation: %1").arg(encrypt ? tr("Encrypt") : tr("Decrypt")));
+    lines.append(tr("Input file: %1").arg(inputPath));
+    lines.append(tr("Output file: %1").arg(outputPath));
+    lines.append(encrypt
+        ? tr("Original file will remain on disk until you delete it.")
+        : tr("Plaintext will be written to the output file on disk."));
+    lines.append(encrypt
+        ? tr("Existing output file will be overwritten: %1").arg(outExists ? tr("yes") : tr("no"))
+        : tr("Existing output file will be overwritten: %1").arg(outExists ? tr("yes") : tr("no")));
+    lines.append(overwriteApproved ? tr("Overwrite approval: granted") : tr("Overwrite approval: not granted"));
+    return lines;
+}
+
+bool AppController::encryptFileTo(const QString &inputPath, const QString &outputPath,
+                                  const QString &password, bool overwriteApproved) {
+    auto r = infrastructure::FileEncryption::encryptFile(
+        inputPath.toStdString(), outputPath.toStdString(), password.toStdString(), overwriteApproved);
+    if (!r.ok) {
+        setStatus(tr("Encrypt failed: %1").arg(QString::fromStdString(r.error)));
+        return false;
+    }
+    setStatus(tr("Encrypted %1 bytes to %2").arg(r.outputBytes).arg(outputPath));
+    return true;
+}
+
+bool AppController::decryptFileTo(const QString &inputPath, const QString &outputPath,
+                                  const QString &password, bool overwriteApproved) {
+    auto r = infrastructure::FileEncryption::decryptFile(
+        inputPath.toStdString(), outputPath.toStdString(), password.toStdString(), overwriteApproved);
+    if (!r.ok) {
+        setStatus(tr("Decrypt failed: %1").arg(QString::fromStdString(r.error)));
+        return false;
+    }
+    setStatus(tr("Decrypted %1 bytes to %2").arg(r.outputBytes).arg(outputPath));
+    return true;
 }
 
 QVariantList AppController::searchRecentFiles(const QString &query) {
