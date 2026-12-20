@@ -5,8 +5,13 @@ import QtQuick.Dialogs
 import "../components"
 
 Page {
+    id: page
     title: "Files"
     padding: 12
+
+    property string fileKind: "in"
+    property string pendingKind: "encrypt"
+    property var pendingLines: []
 
     ColumnLayout {
         anchors.fill: parent
@@ -92,7 +97,6 @@ Page {
             title: "Select file"
             fileMode: FileDialog.OpenFile
         }
-        property string fileKind: "in"
         Connections {
             target: fileDialog
             function onAccepted() {
@@ -130,8 +134,6 @@ Page {
                 }
             }
         }
-        property string pendingKind: "encrypt"
-        property var pendingLines: []
 
         GroupBox {
             Layout.fillWidth: true

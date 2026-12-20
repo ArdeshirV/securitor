@@ -86,3 +86,6 @@ Result: PASS 2/2
 - libsecnet `9bffeb3` temp export: build PASS, CTest 15/15 PASS.
 - Securitor Config C (SECNET_ROOT=/tmp/sn8): build PASS 0 warnings; CTest 4/4 PASS; `secnet_transport` 6 cases incl. relayTlsMessageRoundTrip.
 - Config A/B: 3/3 PASS, 0 warnings.
+
+## 2026-12-20 (ASan/UBSan + QML)
+- ASan/UBSan build (secnet config): core 39+1 skip, controller 11+1 skip, secnet_transport 6, gui_smoke PASS; no sanitizer reports; smoke output clean after FilesPage property-scope fix.

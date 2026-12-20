@@ -173,3 +173,8 @@
 - CommunicationsPage: relay group (start/stop, room, TLS role, connect via relay).
 - Test `relayTlsMessageRoundTrip`: relay + TLS server/client via relay room, message round-trip — PASS.
 - libsecnet HEAD `9bffeb3` verified 15/15. All configs 0 warnings; no-deps 3/3, BENC 3/3, secnet 4/4 (6 transport cases).
+
+## 2026-12-20 — ASan/UBSan verification + FilesPage QML fix
+- Built secnet-enabled config with `-fsanitize=address,undefined`: all tests PASS under ASan/UBSan (`core_unit` 39+1skip, `controller_unit` 11+1skip, `secnet_transport` 6, `gui_smoke` clean).
+- Fixed FilesPage QML `ReferenceError: pendingLines/pendingKind is not defined` (properties were nested inside ColumnLayout) by moving `fileKind/pendingKind/pendingLines` to Page root; smoke output now clean.
+- All configs: 3/3, 3/3, 4/4 PASS; 0 compiler warnings.
