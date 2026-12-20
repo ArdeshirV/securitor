@@ -143,8 +143,20 @@ Page {
                     }
                 }
                 AppButton {
+                    text: "Rename"
+                    onClicked: {
+                        renameDialog.itemId = modelData.id
+                        renameField.text = modelData.name
+                        renameDialog.open()
+                    }
+                }
+                AppButton {
                     text: "Delete"
-                    onClicked: app.workspaceDelete(modelData.id)
+                    onClicked: {
+                        deleteDialog.itemId = modelData.id
+                        deleteDialog.itemName = modelData.name
+                        deleteDialog.open()
+                    }
                 }
             }
         }
@@ -156,10 +168,70 @@ Page {
     }
 
     Dialog {
+        id: renameDialog
+        property string itemId: ""
+        title: "Rename item"
+        modal: true
+        standardButtons: Dialog.NoButton
+        ColumnLayout {
+            spacing: 8
+            TextField {
+                id: renameField
+                Layout.preferredWidth: 280
+                font.pixelSize: app.fontSize
+            }
+            Label {
+                visible: app.workspaceError.length > 0
+                text: app.workspaceError
+                color: "#c0392b"
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
+            }
+            RowLayout {
+                spacing: 6
+                AppButton {
+                    text: "Rename"
+                    onClicked: {
+                        if (app.workspaceRename(renameDialog.itemId, renameField.text)) renameDialog.close()
+                    }
+                }
+                AppButton { text: "Cancel"; onClicked: renameDialog.close() }
+            }
+        }
+    }
+
+    Dialog {
+        id: deleteDialog
+        property string itemId: ""
+        property string itemName: ""
+        title: "Delete " + deleteDialog.itemName + "?"
+        modal: true
+        standardButtons: Dialog.NoButton
+        ColumnLayout {
+            spacing: 8
+            Label {
+                text: "Delete " + deleteDialog.itemName + "? Folders delete all contents. This cannot be undone."
+                wrapMode: Text.WordWrap
+                Layout.preferredWidth: 300
+            }
+            RowLayout {
+                spacing: 6
+                AppButton {
+                    text: "Delete"
+                    onClicked: {
+                        if (app.workspaceDelete(deleteDialog.itemId)) deleteDialog.close()
+                    }
+                }
+                AppButton { text: "Cancel"; onClicked: deleteDialog.close() }
+            }
+        }
+    }
+
+    Dialog {
         id: moveDialog
         property string itemId: ""
         property string itemName: ""
-        title: "Move or copy " + itemName
+        title: "Move or copy " + moveDialog.itemName
         modal: true
         standardButtons: Dialog.NoButton
         ColumnLayout {

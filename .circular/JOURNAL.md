@@ -228,3 +228,9 @@
 - `peerConnectPinned` (validates 64-hex pin, connects with `pinned_fingerprint` enforced by libsecnet TLS), `pairingCode()` (space-separated fingerprint groups); CommunicationsPage "Connect & Pin" and pairing code display. Tests: `pairingCodeAndPinValidation`, `pinnedConnectRejectsMismatch` (wrong pin never reaches Connected).
 - BENC re-inspection: committed HEAD `a5af239` still defective; BENC working tree has uncommitted WIP fixing `benc_chacha20_xor` (temp copy from worktree passes probe) — not usable as a dependency until upstream commits/releases. Config B re-verified against `git archive HEAD` export: 3/3 PASS (BENC tests skip).
 - Config A/B/C: 0 warnings, 3/3, 3/3, 4/4; smoke clean.
+
+## 2026-12-20 — Workspace rename/delete confirmation; comm active-conversation fix
+- WorkspacePage: item "Rename" dialog and "Delete" confirmation dialog (warns folder deletes contents; only closes on success); move dialog title scope fixed (`moveDialog.itemName`).
+- CommunicationsPage: message compose now targets `commActiveConversation` (was always using contacts[0]); disabled with hint until a chat is opened; shows active conversation id. Controller exposes `commActiveConversation`.
+- All dialog bindings qualified to avoid QML scope ReferenceErrors.
+- Config A/B/C: 0 warnings; smoke clean; tests 3/3, 3/3, 4/4. BENC HEAD remains a5af239 (defective, uncommitted WIP only).

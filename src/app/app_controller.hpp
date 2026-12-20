@@ -78,6 +78,7 @@ class AppController : public QObject {
     Q_PROPERTY(QVariantList identities READ identities NOTIFY commChanged)
     Q_PROPERTY(QVariantList contacts READ contacts NOTIFY commChanged)
     Q_PROPERTY(QVariantList commMessages READ commMessages NOTIFY commChanged)
+    Q_PROPERTY(QString commActiveConversation READ commActiveConversationId NOTIFY commChanged)
     Q_PROPERTY(QVariantList discoveredPeers READ discoveredPeers NOTIFY peerChanged)
     Q_PROPERTY(QString discoveryStatus READ discoveryStatus NOTIFY peerChanged)
 
@@ -206,6 +207,7 @@ public:
     QVariantList identities() const;
     QVariantList contacts() const;
     QVariantList commMessages() const;
+    QString commActiveConversationId() const { return QString::fromStdString(commActiveConversation_); }
     QString workspaceSearchQuery() const { return workspaceSearchQuery_; }
     void setWorkspaceSearchQuery(const QString &q);
     QVariantList workspaceItems() const;

@@ -373,23 +373,29 @@ Page {
                         }
                     }
                 }
+                Label {
+                    visible: app.commActiveConversation.length > 0
+                    text: "Active conversation: " + app.commActiveConversation
+                    font.pixelSize: Math.max(10, app.fontSize - 2)
+                    opacity: 0.8
+                }
                 RowLayout {
                     spacing: 6
                     TextField {
                         id: chatBody
                         Layout.fillWidth: true
-                        placeholderText: "Message body"
+                        placeholderText: app.commActiveConversation.length > 0
+                                          ? "Message body" : "Open a chat first"
+                        enabled: app.commActiveConversation.length > 0
                         font.pixelSize: app.fontSize
                     }
                     AppButton {
                         text: "Add"
+                        enabled: app.commActiveConversation.length > 0
                         onClicked: {
-                            if (app.contacts.length > 0) {
-                                var cid = app.commOpenConversation(app.contacts[0].id)
-                                if (cid.length > 0 && chatBody.text.length > 0) {
-                                    app.commSendMessage(cid, chatBody.text)
-                                    chatBody.text = ""
-                                }
+                            if (app.commActiveConversation.length > 0 && chatBody.text.length > 0) {
+                                app.commSendMessage(app.commActiveConversation, chatBody.text)
+                                chatBody.text = ""
                             }
                         }
                     }

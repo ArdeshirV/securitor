@@ -123,3 +123,6 @@ Result: PASS 2/2
 - libsecnet `8ff1905` v0.2.4: build PASS, 15/15. Config C: 0 warnings, 4/4, `secnet_transport` 8 cases.
 - Config A/B: 3/3 PASS (Config B uses `git archive HEAD` of BENC a5af239; BENC tests skip).
 - BENC worktree WIP (uncommitted) temp copy passes the deterministic probe; not a release.
+
+## 2026-12-20 (workspace dialogs + comm compose)
+- Configs A/B/C: 0 warnings; smoke clean; tests 3/3, 3/3, 4/4.
