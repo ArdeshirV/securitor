@@ -549,6 +549,11 @@ QString AppController::commSendMessage(const QString &conversationId, const QStr
     const auto id = comm_.appendMessage(conversationId.toStdString(), "local",
                                         body.toStdString(), true, 0, &err);
     if (id.empty()) peerError_ = QString::fromStdString(err);
+    else {
+        std::string saveErr;
+        if (!saveCommMetadata(&saveErr)) qWarning() << "Message persist failed:"
+                                                     << QString::fromStdString(saveErr);
+    }
     emit commChanged();
     return QString::fromStdString(id);
 }

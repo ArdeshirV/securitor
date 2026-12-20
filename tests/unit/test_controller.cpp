@@ -41,6 +41,7 @@ private slots:
     void commMetadataPersistsAcrossRestart();
     void encryptedVaultStorage();
     void workspacePersistsInVault();
+    void messageBodiesPersistEncrypted();
 };
 
 void ControllerTests::initTestCase() {
@@ -532,6 +533,44 @@ void ControllerTests::workspacePersistsInVault() {
         AppController c;
         QVERIFY(c.workspaceItems().isEmpty());
         QCOMPARE(c.workspaceTotalSize(), qulonglong(0));
+    }
+    qputenv("SECURITOR_CONFIG_DIR", prev);
+}
+
+void ControllerTests::messageBodiesPersistEncrypted() {
+    if (infrastructure::BencAdapter::capabilities().memoryApi
+        != infrastructure::EncryptionAvailability::Available) {
+        QSKIP("BENC content encryption unavailable (not configured)");
+    }
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QByteArray prev = qgetenv("SECURITOR_CONFIG_DIR");
+    qputenv("SECURITOR_CONFIG_DIR", dir.path().toUtf8());
+    QString convId;
+    {
+        AppController c;
+        QVERIFY2(c.unlockVault("msg-pw"), qPrintable(c.vaultError()));
+        c.commCreateIdentity("Alice", "fp1");
+        const QString contact = c.commCreateContact("Bob", "", "");
+        convId = c.commOpenConversation(contact);
+        QVERIFY(!convId.isEmpty());
+        QVERIFY(!c.commSendMessage(convId, "TopSecretMessageBodyXYZ").isEmpty());
+        c.lockVault();
+    }
+    // Vault file must not contain the message body in plaintext.
+    QFile f(dir.filePath("settings.conf.db"));
+    QVERIFY(f.open(QIODevice::ReadOnly));
+    const QByteArray blob = f.readAll();
+    f.close();
+    QVERIFY(!blob.contains("TopSecretMessageBodyXYZ"));
+    // Reopen and verify the body is restored from the encrypted vault.
+    {
+        AppController c;
+        QVERIFY2(c.unlockVault("msg-pw"), qPrintable(c.vaultError()));
+        c.commOpenConversation(c.contacts()[0].toMap()["id"].toString());
+        const auto msgs = c.commMessages();
+        QCOMPARE(msgs.size(), 1);
+        QCOMPARE(msgs[0].toMap()["body"].toString(), QStringLiteral("TopSecretMessageBodyXYZ"));
     }
     qputenv("SECURITOR_CONFIG_DIR", prev);
 }

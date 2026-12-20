@@ -260,3 +260,8 @@
 - `WorkspaceModel::snapshot()/restore()` (depth-first, validates single root, parents, cycles, depth); `WorkspaceStoreSqlite` persists nodes (opaque ids, parent, name, type, size, modified, encrypted flag) in the encrypted vault; wired into `AppController` (load on unlock, save+persist after each mutation).
 - Tests: `workspaceSnapshotRestore` (round-trip + malformed rejection); `workspacePersistsInVault` (create folders/files, lock, reopen, verify; locked controller shows empty default).
 - Config A: 3/3; Config B (BENC 1.11.0): 3/3; Config C (+secnet 0.2.7): 4/4; core 42/42; controller 21/21; 0 warnings; smoke clean.
+
+## 2026-12-20 — Encrypted message-body persistence
+- `CommunicationModel::restoreMessage`; `CommunicationStoreSqlite` adds `comm_messages` table (id, conversation_id, sender_id, body, timestamp, state, attachment_id, outgoing) inside the encrypted vault; saved with metadata transactionally.
+- `commSendMessage` persists vault. Test `messageBodiesPersistEncrypted`: body not present in vault blob plaintext; restored after lock/unlock.
+- Config C: 0 warnings, controller 22/22, CTest 4/4.

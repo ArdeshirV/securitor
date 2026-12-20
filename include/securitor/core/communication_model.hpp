@@ -77,6 +77,7 @@ public:
     bool restoreIdentity(const Identity &identity, std::string *error = nullptr);
     bool restoreContact(const Contact &contact, std::string *error = nullptr);
     bool restoreConversation(const Conversation &conversation, std::string *error = nullptr);
+    bool restoreMessage(const Message &message, std::string *error = nullptr);
 
     // Offline queue: outgoing queued messages awaiting transport.
     std::vector<std::string> pendingOutgoing() const;

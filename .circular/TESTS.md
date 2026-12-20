@@ -141,3 +141,6 @@ Result: PASS 2/2
 
 ## 2026-12-20 (workspace vault persistence)
 - Config A/B/C: 0 warnings; 3/3, 3/3, 4/4; core_unit 42 passed; controller_unit 21 passed (SECNET config); smoke clean.
+
+## 2026-12-20 (message bodies)
+- Config C: 0 warnings; controller_unit 22 passed; CTest 4/4; message body absent from vault file plaintext, restored on unlock.

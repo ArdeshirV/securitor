@@ -139,6 +139,26 @@ bool CommunicationModel::restoreConversation(const Conversation &conversation,
     return true;
 }
 
+bool CommunicationModel::restoreMessage(const Message &message, std::string *error) {
+    if (message.id.empty() || message.conversationId.empty()) {
+        setErr(error, "message id and conversation id must not be empty");
+        return false;
+    }
+    auto cit = conversations_.find(message.conversationId);
+    if (cit == conversations_.end()) {
+        setErr(error, "message conversation not found");
+        return false;
+    }
+    if (messages_.count(message.id)) {
+        setErr(error, "duplicate message id");
+        return false;
+    }
+    messages_[message.id] = message;
+    cit->second.messageIds.push_back(message.id);
+    messageOrder_.push_back(message.id);
+    return true;
+}
+
 std::string CommunicationModel::openConversation(const std::string &contactId,
                                                  std::string *error) {
     if (!contacts_.count(contactId)) {

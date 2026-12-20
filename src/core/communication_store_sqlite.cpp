@@ -30,6 +30,16 @@ bool CommunicationStoreSqlite::initialize(std::string *error) {
             id TEXT PRIMARY KEY,
             contact_id TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS comm_messages (
+            id TEXT PRIMARY KEY,
+            conversation_id TEXT NOT NULL,
+            sender_id TEXT NOT NULL,
+            body TEXT NOT NULL,
+            timestamp INTEGER NOT NULL DEFAULT 0,
+            state INTEGER NOT NULL DEFAULT 0,
+            attachment_id TEXT NOT NULL DEFAULT '',
+            outgoing INTEGER NOT NULL DEFAULT 0
+        );
     )";
     if (!db_->exec(schema, error)) return false;
     initialized_ = true;
@@ -112,6 +122,34 @@ bool CommunicationStoreSqlite::load(CommunicationModel *model, std::string *erro
             }
         }
     }
+    {
+        auto stmt = db_->prepare(
+            "SELECT id, conversation_id, sender_id, body, timestamp, state, attachment_id, outgoing "
+            "FROM comm_messages ORDER BY timestamp, id;", error);
+        bool first = stmt.step(error);
+        if (!first && stmt.hasError()) {
+            if (error && error->empty()) *error = stmt.lastError();
+            return false;
+        }
+        if (first) {
+            do {
+                Message m;
+                m.id = stmt.getText(0);
+                m.conversationId = stmt.getText(1);
+                m.senderId = stmt.getText(2);
+                m.body = stmt.getText(3);
+                m.timestamp = stmt.getInt64(4);
+                m.state = static_cast<MessageState>(stmt.getInt64(5));
+                m.attachmentId = stmt.getText(6);
+                m.outgoing = stmt.getBool(7);
+                if (!m.id.empty()) model->restoreMessage(m);
+            } while (stmt.step(error));
+            if (stmt.hasError()) {
+                if (error && error->empty()) *error = stmt.lastError();
+                return false;
+            }
+        }
+    }
     return true;
 }
 
@@ -121,8 +159,8 @@ bool CommunicationStoreSqlite::save(const CommunicationModel &model, std::string
         return false;
     }
     if (!db_->beginTransaction(error)) return false;
-    bool ok = db_->exec("DELETE FROM comm_conversations; DELETE FROM comm_contacts; "
-                       "DELETE FROM comm_identities;", error);
+    bool ok = db_->exec("DELETE FROM comm_messages; DELETE FROM comm_conversations; "
+                       "DELETE FROM comm_contacts; DELETE FROM comm_identities;", error);
     auto insertIdentity = [&](const Identity &id) {
         if (!ok) return;
         auto stmt = db_->prepare(
@@ -161,6 +199,26 @@ bool CommunicationStoreSqlite::save(const CommunicationModel &model, std::string
         }
         stmt.step(error);
         if (!stmt.lastStepSuccess()) ok = false;
+    }
+    // Persist messages per conversation (bodies stored inside the encrypted vault).
+    for (const auto &conv : model.conversations()) {
+        for (const auto &m : model.messagesIn(conv.id)) {
+            if (!ok) break;
+            auto stmt = db_->prepare(
+                "INSERT INTO comm_messages(id, conversation_id, sender_id, body, timestamp, state, "
+                "attachment_id, outgoing) VALUES(?, ?, ?, ?, ?, ?, ?, ?);", error);
+            if (!stmt.bind(1, m.id) || !stmt.bind(2, m.conversationId) ||
+                !stmt.bind(3, m.senderId) || !stmt.bind(4, m.body) ||
+                !stmt.bind(5, m.timestamp) ||
+                !stmt.bind(6, static_cast<int64_t>(m.state)) ||
+                !stmt.bind(7, m.attachmentId) ||
+                !stmt.bind(8, m.outgoing ? 1 : 0)) {
+                ok = false;
+                break;
+            }
+            stmt.step(error);
+            if (!stmt.lastStepSuccess()) ok = false;
+        }
     }
     if (ok) {
         if (!db_->commit(error)) ok = false;
