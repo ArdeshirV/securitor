@@ -258,10 +258,18 @@ Page {
                         text: "47900"
                         font.pixelSize: app.fontSize
                     }
+                    ComboBox {
+                        id: relaySecretField
+                        editable: true
+                        Layout.fillWidth: true
+                        model: []
+                        editText: ""
+                        displayText: editText.length > 0 ? editText : "Relay secret (optional)"
+                    }
                     AppButton {
                         text: "Start Relay"
                         enabled: app.peerAvailable
-                        onClicked: app.peerStartRelay(parseInt(relayPortField.text))
+                        onClicked: app.peerStartRelay(parseInt(relayPortField.text), relaySecretField.editText)
                     }
                     AppButton { text: "Stop Relay"; onClicked: app.peerStopRelay() }
                 }
@@ -282,7 +290,7 @@ Page {
                     AppButton {
                         text: "Connect via Relay"
                         enabled: app.peerAvailable
-                        onClicked: app.peerConnectRelay(hostField.text, parseInt(portField.text), relayRoomField.text, caField.text, certField.text, keyField.text, relayServerRole.checked)
+                        onClicked: app.peerConnectRelay(hostField.text, parseInt(portField.text), relayRoomField.text, caField.text, certField.text, keyField.text, relayServerRole.checked, relaySecretField.editText)
                     }
                 }
             }

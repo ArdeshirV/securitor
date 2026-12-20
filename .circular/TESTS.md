@@ -113,3 +113,8 @@ Result: PASS 2/2
 
 ## 2026-12-20 (workspace move/copy)
 - Configs A/B/C: 0 warnings; tests pass; controller_unit 16 pass + 1 skip; smoke clean.
+
+## 2026-12-20 (libsecnet 0.2.3)
+- libsecnet `7a07d98` v0.2.3: build PASS, 15/15.
+- Config C: build PASS 0 warnings; CTest 4/4; `secnet_transport` 7 cases incl. authenticated relay + wrong-secret rejection.
+- Config A/B: 3/3 PASS; 0 warnings.

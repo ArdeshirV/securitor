@@ -370,7 +370,7 @@ void AppController::peerStopDiscovery() {
     emit peerChanged();
 }
 
-bool AppController::peerStartRelay(int port) {
+bool AppController::peerStartRelay(int port, const QString &secret) {
     if (!SecnetTransport::available()) {
         peerError_ = QString::fromStdString(SecnetTransport::unavailableReason());
         emit peerChanged();
@@ -382,7 +382,7 @@ bool AppController::peerStartRelay(int port) {
         emit peerChanged();
         return false;
     }
-    if (!transport_.startRelay(static_cast<uint16_t>(port), &err)) {
+    if (!transport_.startRelay(static_cast<uint16_t>(port), secret.toStdString(), &err)) {
         peerError_ = QString::fromStdString(err);
         emit peerChanged();
         return false;
@@ -400,7 +400,8 @@ void AppController::peerStopRelay() {
 
 bool AppController::peerConnectRelay(const QString &host, int port, const QString &room,
                                      const QString &caFile, const QString &certFile,
-                                     const QString &keyFile, bool tlsIsServer) {
+                                     const QString &keyFile, bool tlsIsServer,
+                                     const QString &secret) {
     if (!SecnetTransport::available()) {
         peerError_ = QString::fromStdString(SecnetTransport::unavailableReason());
         emit peerChanged();
@@ -421,7 +422,8 @@ bool AppController::peerConnectRelay(const QString &host, int port, const QStrin
         p.serverName = "localhost";
     }
     if (!transport_.connectRelay(host.toStdString(), static_cast<uint16_t>(port),
-                                 room.toStdString(), p, tlsIsServer, 5000, &err)) {
+                                 room.toStdString(), p, tlsIsServer,
+                                 secret.toStdString(), 5000, &err)) {
         peerError_ = QString::fromStdString(err);
         emit peerChanged();
         return false;

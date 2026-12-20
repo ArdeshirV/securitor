@@ -51,6 +51,7 @@ private slots:
     void tlsMessageAndFileRoundTrip();
     void lanDiscoveryLoopback();
     void relayTlsMessageRoundTrip();
+    void relayRejectsWrongSecret();
 };
 
 void SecnetTransportTests::availability() {
@@ -201,13 +202,15 @@ void SecnetTransportTests::relayTlsMessageRoundTrip() {
     SecnetTransport client;   // TLS client behind relay
     std::string err;
     QVERIFY2(relay.start(&err), err.c_str());
-    QVERIFY2(relay.startRelay(relayPort, &err), err.c_str());
+    QVERIFY2(relay.startRelay(relayPort, "shared-secret", &err), err.c_str());
     QTest::qWait(150);
     QVERIFY2(server.start(&err), err.c_str());
     QVERIFY2(client.start(&err), err.c_str());
-    QVERIFY2(server.connectRelay("127.0.0.1", relayPort, "room1", serverTls, true, 5000, &err), err.c_str());
+    QVERIFY2(server.connectRelay("127.0.0.1", relayPort, "room1", serverTls, true,
+                                 "shared-secret", 5000, &err), err.c_str());
     QTest::qWait(100);
-    QVERIFY2(client.connectRelay("127.0.0.1", relayPort, "room1", clientTls, false, 5000, &err), err.c_str());
+    QVERIFY2(client.connectRelay("127.0.0.1", relayPort, "room1", clientTls, false,
+                                 "shared-secret", 5000, &err), err.c_str());
 
     auto waitState = [](SecnetTransport &t, const std::string &want, int ms) {
         for (int i = 0; i < ms / 20; ++i) {
@@ -237,6 +240,29 @@ void SecnetTransportTests::relayTlsMessageRoundTrip() {
     relay.stop();
     server.stop();
     client.stop();
+}
+
+void SecnetTransportTests::relayRejectsWrongSecret() {
+    if (!SecnetTransport::available()) QSKIP("libsecnet not linked (set SECNET_ROOT)");
+    const uint16_t relayPort = static_cast<uint16_t>(49850 + (QCoreApplication::applicationPid() % 100));
+    SecnetTransport relay;
+    SecnetTransport client;
+    std::string err;
+    QVERIFY2(relay.start(&err), err.c_str());
+    QVERIFY2(relay.startRelay(relayPort, "correct-secret", &err), err.c_str());
+    QTest::qWait(150);
+    QVERIFY2(client.start(&err), err.c_str());
+    QVERIFY2(client.connectRelay("127.0.0.1", relayPort, "roomX",
+                                 SecnetTlsParams{}, false, "wrong-secret", 1500, &err), err.c_str());
+    // Must never reach Connected with the wrong relay secret.
+    for (int i = 0; i < 40; ++i) {
+        QTest::qWait(50);
+        if (client.state() == "Connected") break;
+    }
+    QVERIFY2(client.state() != "Connected", "relay accepted a wrong secret");
+    client.stop();
+    relay.stopRelay();
+    relay.stop();
 }
 
 QTEST_GUILESS_MAIN(SecnetTransportTests)

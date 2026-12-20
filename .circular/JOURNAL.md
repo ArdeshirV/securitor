@@ -215,3 +215,10 @@
 - `workspaceMove`, `workspaceCopy`, `workspaceFolders` (flattened folder list incl. root) exposed; WorkspacePage "Move/Copy" item action with destination dialog (Move/Copy/Cancel, error display).
 - Test `workspaceMoveCopyFlow`: copy into folder, duplicate-name move rejected, move to root, self-descendant move refused, folder delete adjusts total size.
 - Verified: configs A/B/C 0 warnings; controller 16 pass + 1 skip; smoke clean.
+
+## 2026-12-20 — libsecnet 0.2.3 APIs integrated
+- libsecnet HEAD `7a07d98` (v0.2.3): build PASS, 15/15 tests.
+- `SecnetTransport`: switched message send/recv to `secnet_connection_send_message`/`recv_message` (SECNET_MESSAGE_FLAG); relay now supports optional shared secret (`secnet_relay_config_t.auth_secret`, `secnet_connection_connect_relay_auth`); file transfer events carry upstream SHA-256 (`secnet_file_info_t.sha256`).
+- Controller/UI: relay secret field passed to start/connect relay.
+- Tests: `relayTlsMessageRoundTrip` with secret; new `relayRejectsWrongSecret`; 7 transport cases PASS.
+- Configs A/B/C: 0 warnings, 3/3, 3/3, 4/4 PASS; smoke clean.

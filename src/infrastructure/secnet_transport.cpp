@@ -55,6 +55,7 @@ struct SecnetTransport::Impl {
         uint16_t servicePort = 0;
         bool enableBroadcast = true;
         bool tlsIsServer = false;
+        std::string authSecret;
     };
 
     std::mutex mutex;
@@ -124,6 +125,7 @@ struct SecnetTransport::Impl {
         rc.bind_host = "0.0.0.0";
         rc.port = c.port;
         rc.max_pairs = 16;
+        rc.auth_secret = c.authSecret.empty() ? nullptr : c.authSecret.c_str();
         secnet_relay_t *r = nullptr;
         secnet_status_t st = secnet_relay_start(ctx, &rc, &r);
         if (st != SECNET_OK) {
@@ -144,8 +146,10 @@ struct SecnetTransport::Impl {
         std::memset(&ep, 0, sizeof ep);
         std::snprintf(ep.host, sizeof ep.host, "%s", c.host.c_str());
         ep.port = c.port;
-        secnet_status_t st = secnet_connection_connect_relay(ctx, &ep, c.text.c_str(),
-                                                             c.timeoutMs, &conn);
+        secnet_status_t st = c.authSecret.empty()
+            ? secnet_connection_connect_relay(ctx, &ep, c.text.c_str(), c.timeoutMs, &conn)
+            : secnet_connection_connect_relay_auth(ctx, &ep, c.text.c_str(),
+                                                    c.authSecret.c_str(), c.timeoutMs, &conn);
         if (st != SECNET_OK) {
             if (error) *error = std::string("connect relay: ") + secnet_status_string(st);
             return;
@@ -338,10 +342,8 @@ struct SecnetTransport::Impl {
             if (error) *error = "not connected";
             return;
         }
-        size_t sent = 0;
-        secnet_status_t st = secnet_connection_send_frame(
-            conn, 0, c.text.data(), static_cast<uint32_t>(c.text.size()),
-            c.timeoutMs, &sent);
+        secnet_status_t st = secnet_connection_send_message(
+            conn, c.text.data(), c.text.size(), c.timeoutMs);
         if (st != SECNET_OK) {
             if (error) *error = std::string("send: ") + secnet_status_string(st);
             return;
@@ -355,10 +357,9 @@ struct SecnetTransport::Impl {
             return;
         }
         std::vector<uint8_t> buf(1024 * 1024);
-        secnet_frame_header_t hdr;
-        uint32_t payloadLen = 0;
-        secnet_status_t st = secnet_connection_recv_frame(
-            conn, buf.data(), static_cast<uint32_t>(buf.size()), c.timeoutMs, &hdr, &payloadLen);
+        size_t payloadLen = 0;
+        secnet_status_t st = secnet_connection_recv_message(
+            conn, buf.data(), buf.size(), c.timeoutMs, &payloadLen);
         if (st != SECNET_OK) {
             if (error) *error = std::string("recv: ") + secnet_status_string(st);
             return;
@@ -392,7 +393,8 @@ struct SecnetTransport::Impl {
             if (error) *error = std::string("file send: ") + secnet_status_string(st);
             return;
         }
-        emitEvent(SecnetEvent::Type::FileReceived, std::string("sent:") + info.name);
+        emitEvent(SecnetEvent::Type::FileReceived, std::string("sent:") + info.name,
+                  info.sha256);
     }
 
     void runRecvFile(const Command &c, std::string *error) {
@@ -420,7 +422,7 @@ struct SecnetTransport::Impl {
             if (error) *error = std::string("file recv: ") + secnet_status_string(st);
             return;
         }
-        emitEvent(SecnetEvent::Type::FileReceived, info.name);
+        emitEvent(SecnetEvent::Type::FileReceived, info.name, info.sha256);
     }
 
     void processCommands() {
@@ -723,17 +725,19 @@ std::vector<SecnetDiscoveredPeer> SecnetTransport::discoveredPeers() const {
     return out;
 }
 
-bool SecnetTransport::startRelay(uint16_t port, std::string *error) {
+bool SecnetTransport::startRelay(uint16_t port, const std::string &authSecret,
+                                 std::string *error) {
 #if defined(SECURITOR_HAVE_SECNET)
     if (!running()) { if (error) *error = "transport not started"; return false; }
     Impl::Command c;
     c.kind = Impl::Cmd::StartRelay;
     c.port = port;
+    c.authSecret = authSecret;
     { std::lock_guard<std::mutex> lock(impl_->mutex); impl_->commands.push_back(std::move(c)); }
     impl_->cv.notify_all();
     return true;
 #else
-    (void)port;
+    (void)port; (void)authSecret;
     if (error) *error = unavailableReason();
     return false;
 #endif
@@ -751,10 +755,11 @@ void SecnetTransport::stopRelay() {
 
 bool SecnetTransport::connectRelay(const std::string &relayHost, uint16_t relayPort,
                                    const std::string &room, const SecnetTlsParams &tls,
-                                   bool tlsIsServer, uint32_t timeoutMs,
-                                   std::string *error) {
+                                   bool tlsIsServer, const std::string &authSecret,
+                                   uint32_t timeoutMs, std::string *error) {
 #if !defined(SECURITOR_HAVE_SECNET)
-    (void)relayHost; (void)relayPort; (void)room; (void)tls; (void)tlsIsServer; (void)timeoutMs;
+    (void)relayHost; (void)relayPort; (void)room; (void)tls; (void)tlsIsServer;
+    (void)authSecret; (void)timeoutMs;
     if (error) *error = unavailableReason();
     return false;
 #else
@@ -766,6 +771,7 @@ bool SecnetTransport::connectRelay(const std::string &relayHost, uint16_t relayP
     c.text = room;
     c.tlsParams = tls;
     c.tlsIsServer = tlsIsServer;
+    c.authSecret = authSecret;
     c.timeoutMs = timeoutMs;
     { std::lock_guard<std::mutex> lock(impl_->mutex); impl_->commands.push_back(std::move(c)); }
     impl_->cv.notify_all();
