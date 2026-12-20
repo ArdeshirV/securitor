@@ -155,3 +155,8 @@ Result: PASS 2/2
 
 ## 2026-12-20 (workspace file-content encryption)
 - `workspaceFileContentEncrypted`: PASS. Config A/B/C: 0 warnings; 3/3, 3/3, 4/4; controller_unit 25.
+
+## 2026-12-20 (auto-lock, clipboard, libsecnet 0.2.24)
+- libsecnet `66ffbf2` v0.2.24: build PASS, 19/19.
+- Config A/B/C: 0 warnings; 3/3, 3/3, 4/4; core_unit 43; controller_unit 26; smoke clean.
+- Tests: `autoLockTimeoutLocksVault`, `clipboardGuardOwnership`.

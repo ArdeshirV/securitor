@@ -285,3 +285,10 @@
 - WorkspacePage: Import File (FileDialog), per-file "Open"; EditorPage: "Save Workspace File". Workspace UI marked encrypted.
 - Test `workspaceFileContentEncrypted`: import -> content/name absent from vault plaintext -> lock/unlock -> open -> Unicode round-trip -> edit/save -> reopen -> delete subtree.
 - Config A/B/C: 0 warnings; 3/3, 3/3, 4/4; controller 25/25 (C); smoke clean.
+
+## 2026-12-20 — libsecnet 0.2.24 verified; auto-lock (C++ core); clipboard guard; B-004 ML-KEM blocker
+- libsecnet HEAD `66ffbf2` (v0.2.24 P0): build PASS, 19/19 tests; Securitor rebuilt: 0 warnings, 4/4.
+- BENC re-inspected v1.11.1 (`fb956f9`): still legacy Kyber round-3, no FIPS 203 ML-KEM API/naming → B-004 recorded; no ML-KEM claims in Securitor.
+- Auto-lock: C++ `QTimer` in AppController (configurable `autoLockMinutes`, single-shot, reset on user activity via `notifyUserActivity`, applyBuffer/text cursor hooks, QML TapHandler; immediate lock on `QGuiApplication::applicationStateChanged` non-active; `setAutoLockOverrideMs` for tests). Test `autoLockTimeoutLocksVault` (timeout locks; activity resets; lock stops timer).
+- Clipboard security: `ClipboardGuard` (records exact content Securitor copied; `takeIfOwned` only clears when clipboard still equals copied content; external replacement is never erased; forget clears buffer). Controller `copySecureText` (uses `clipboardClearSeconds`, auto-clear timer), `clearClipboardNow`, cleared on vault lock; returns honest status when no GUI app. Test `clipboardGuardOwnership`.
+- Config A/B/C: 0 warnings; 3/3, 3/3, 4/4; core 43; controller 26; smoke clean.

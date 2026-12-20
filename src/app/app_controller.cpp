@@ -20,6 +20,8 @@ using securitor::infrastructure::SecnetTlsParams;
 #include <algorithm>
 #include <QFileInfo>
 #include <QStandardPaths>
+#include <QClipboard>
+#include <QGuiApplication>
 
 namespace {
 
@@ -128,6 +130,19 @@ AppController::AppController(QObject *parent)
     if (const auto *root = workspace_.root()) {
         workspaceFolderId_ = root->id;
     }
+    clipboardTimer_ = new QTimer(this);
+    clipboardTimer_->setSingleShot(true);
+    connect(clipboardTimer_, &QTimer::timeout, this, [this] { clearClipboardNow(); });
+
+    autoLockTimer_ = new QTimer(this);
+    autoLockTimer_->setSingleShot(true);
+    connect(autoLockTimer_, &QTimer::timeout, this, [this] {
+        if (vault_.isOpen()) {
+            lockVault();
+            setStatus(tr("Vault locked due to inactivity"));
+        }
+    });
+
     peerTimer_ = new QTimer(this);
     peerTimer_->setInterval(100);
     connect(peerTimer_, &QTimer::timeout, this, [this] {
@@ -664,6 +679,7 @@ void AppController::setClipboardClearSeconds(int v) {
 }
 
 void AppController::setDocumentText(const QString &v) {
+    notifyUserActivity();
     auto *doc = session_.active();
     if (!doc) {
         session_.newDocument();
@@ -858,6 +874,7 @@ bool AppController::unlockVault(const QString &password) {
         if (const auto *root = workspace_.root()) workspaceFolderId_ = root->id;
     }
     vaultError_.clear();
+    scheduleAutoLock();
     emit vaultChanged();
     emit settingsChanged();
     emit recentFilesChanged();
@@ -865,7 +882,67 @@ bool AppController::unlockVault(const QString &password) {
     return true;
 }
 
+void AppController::scheduleAutoLock() {
+    if (!autoLockTimer_) return;
+    autoLockTimer_->stop();
+    if (!vault_.isOpen()) return;
+    int minutes = settings_.autoLockMinutes;
+    if (minutes < 1) minutes = 1;
+    lastActivity_ = QDateTime::currentDateTimeUtc();
+    const int ms = autoLockOverrideMs_ > 0 ? autoLockOverrideMs_ : minutes * 60 * 1000;
+    autoLockTimer_->start(ms);
+}
+
+void AppController::setAutoLockOverrideMs(int ms) {
+    autoLockOverrideMs_ = ms;
+    if (vault_.isOpen()) scheduleAutoLock();
+}
+
+void AppController::copySecureText(const QString &text) {
+    if (text.isEmpty()) return;
+    auto *guiApp = qobject_cast<QGuiApplication *>(QCoreApplication::instance());
+    if (!guiApp) {
+        setStatus(tr("Clipboard unavailable (no GUI application)"));
+        return;
+    }
+    if (auto *cb = guiApp->clipboard()) {
+        cb->setText(text);
+        clipboardGuard_.remember(text.toStdString());
+        const int secs = settings_.clipboardClearSeconds;
+        if (clipboardTimer_) {
+            clipboardTimer_->stop();
+            if (secs > 0) clipboardTimer_->start(secs * 1000);
+        }
+        setStatus(tr("Copied to clipboard; auto-clear in %1s").arg(secs > 0 ? secs : 0));
+    }
+}
+
+void AppController::clearClipboardNow() {
+    if (clipboardTimer_) clipboardTimer_->stop();
+    auto *guiApp = qobject_cast<QGuiApplication *>(QCoreApplication::instance());
+    if (!guiApp) {
+        clipboardGuard_.forget();
+        return;
+    }
+    if (auto *cb = guiApp->clipboard()) {
+        const std::string current = cb->text().toStdString();
+        if (clipboardGuard_.takeIfOwned(current)) {
+            cb->clear();
+            setStatus(tr("Clipboard cleared"));
+        } else {
+            setStatus(tr("Clipboard cleared skipped (content changed elsewhere)"));
+        }
+    } else {
+        clipboardGuard_.forget();
+    }
+}
+
+void AppController::notifyUserActivity() {
+    if (vault_.isOpen()) scheduleAutoLock();
+}
+
 void AppController::lockVault() {
+    if (autoLockTimer_) autoLockTimer_->stop();
     // Persist before closing (best effort; the user may have unpersisted state).
     if (vault_.isOpen()) {
         std::string err;
@@ -883,6 +960,7 @@ void AppController::lockVault() {
     comm_ = core::CommunicationModel();
     settings_ = core::Settings{};
     session_ = core::DocumentSession();
+    clearClipboardNow();
     vault_.close();
     // Keyring-held password is kept only in keyring, not in memory after lock.
     if (!keyringPassword_.isEmpty()) {
@@ -1336,6 +1414,7 @@ bool AppController::goToLine(int lineNumber) {
 }
 
 void AppController::updateCursor(int offset) {
+    notifyUserActivity();
     auto *doc = session_.active();
     if (!doc) return;
     size_t line = 1, col = 1;

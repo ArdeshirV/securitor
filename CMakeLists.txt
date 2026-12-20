@@ -33,6 +33,7 @@ add_library(securitor_core STATIC
   src/core/database.cpp
   src/core/settings_store_sqlite.cpp
   src/core/recent_files_store_sqlite.cpp
+  src/core/clipboard_guard.cpp
   src/core/communication_store_sqlite.cpp
   src/core/document_store_sqlite.cpp
   src/core/secure_database.cpp
@@ -127,7 +128,7 @@ endif()
 
 # --- Tests (Qt Test only; core itself stays Qt-free) ---
 if(SECURITOR_BUILD_TESTS)
-  find_package(Qt6 REQUIRED COMPONENTS Test DBus)
+  find_package(Qt6 REQUIRED COMPONENTS Test DBus Gui)
   enable_testing()
   add_executable(securitor_core_tests tests/unit/test_core.cpp)
   target_link_libraries(securitor_core_tests PRIVATE securitor_core Qt6::Test)
@@ -141,7 +142,7 @@ if(SECURITOR_BUILD_TESTS)
     src/app/keyring.hpp
   )
   target_include_directories(securitor_controller_tests PRIVATE src)
-  target_link_libraries(securitor_controller_tests PRIVATE securitor_core Qt6::Test Qt6::DBus)
+  target_link_libraries(securitor_controller_tests PRIVATE securitor_core Qt6::Test Qt6::DBus Qt6::Gui)
   add_test(NAME controller_unit COMMAND securitor_controller_tests)
 
   if(SECNET_ENABLED)

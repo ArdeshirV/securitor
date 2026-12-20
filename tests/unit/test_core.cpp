@@ -7,6 +7,7 @@
 #include "securitor/core/recent_files.hpp"
 #include "securitor/core/settings.hpp"
 #include "securitor/core/text_document.hpp"
+#include "securitor/core/clipboard_guard.hpp"
 #include "securitor/core/text_codec.hpp"
 #include "securitor/core/workspace_model.hpp"
 #include "securitor/core/communication_model.hpp"
@@ -55,6 +56,7 @@ private slots:
     void smsPayloadFragmentation();
     void textCodecRoundTrip();
     void workspaceSnapshotRestore();
+    void clipboardGuardOwnership();
     void rtfUnicodeRoundTrip();
     void databaseBasic();
     void settingsStoreSqlite();
@@ -964,6 +966,24 @@ void CoreTests::workspaceSnapshotRestore() {
     core::WorkspaceModel c;
     QVERIFY(!c.restore(bad, &err));
     QVERIFY(!c.restore({}, &err));
+}
+
+void CoreTests::clipboardGuardOwnership() {
+    core::ClipboardGuard g;
+    QVERIFY(!g.owned());
+    QVERIFY(!g.takeIfOwned("x"));
+    g.remember("secret");
+    QVERIFY(g.owned());
+    QVERIFY(g.shouldClear("secret"));
+    QVERIFY(!g.shouldClear("other"));
+    // External replacement: do not clear; guard forgets.
+    QVERIFY(!g.takeIfOwned("replaced-by-user"));
+    QVERIFY(!g.owned());
+    g.remember("secret2");
+    QVERIFY(g.takeIfOwned("secret2"));
+    QVERIFY(!g.owned());
+    g.remember("");
+    QVERIFY(!g.owned());
 }
 
 QTEST_APPLESS_MAIN(CoreTests)

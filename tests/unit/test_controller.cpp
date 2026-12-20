@@ -45,6 +45,7 @@ private slots:
     void documentVaultPersistence();
     void keyringVaultUnlock();
     void workspaceFileContentEncrypted();
+    void autoLockTimeoutLocksVault();
 };
 
 void ControllerTests::initTestCase() {
@@ -706,6 +707,32 @@ void ControllerTests::workspaceFileContentEncrypted() {
         c.workspaceUp();
         QVERIFY(c.workspaceDelete(c.workspaceItems()[0].toMap()["id"].toString()));
     }
+    qputenv("SECURITOR_CONFIG_DIR", prev);
+}
+
+void ControllerTests::autoLockTimeoutLocksVault() {
+    if (infrastructure::BencAdapter::capabilities().memoryApi
+        != infrastructure::EncryptionAvailability::Available) {
+        QSKIP("BENC content encryption unavailable (not configured)");
+    }
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QByteArray prev = qgetenv("SECURITOR_CONFIG_DIR");
+    qputenv("SECURITOR_CONFIG_DIR", dir.path().toUtf8());
+    AppController c;
+    QVERIFY2(c.unlockVault("al-pw"), qPrintable(c.vaultError()));
+    QVERIFY(!c.vaultLocked());
+    c.setAutoLockOverrideMs(120);
+    QTest::qWait(200);
+    QVERIFY(c.vaultLocked());
+    // Unlock again, activity resets the timer.
+    QVERIFY2(c.unlockVault("al-pw"), qPrintable(c.vaultError()));
+    QTest::qWait(60);
+    c.notifyUserActivity();
+    QTest::qWait(80);
+    QVERIFY(!c.vaultLocked());
+    QTest::qWait(120);
+    QVERIFY(c.vaultLocked());
     qputenv("SECURITOR_CONFIG_DIR", prev);
 }
 

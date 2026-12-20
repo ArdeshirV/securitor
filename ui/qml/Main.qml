@@ -192,6 +192,17 @@ ApplicationWindow {
         }
     }
 
+    TapHandler {
+        onTapped: app.notifyUserActivity()
+    }
+
+    Connections {
+        target: Qt.application
+        function onStateChanged() {
+            if (Qt.application.state !== Qt.ApplicationActive) app.lockVault()
+        }
+    }
+
     Component.onCompleted: {
         if (app.vaultLocked) vaultDialog.open()
     }

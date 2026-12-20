@@ -28,6 +28,10 @@ int main(int argc, char **argv) {
     QQuickStyle::setStyle(QStringLiteral("Basic"));
 
     AppController controller;
+    QObject::connect(&app, &QGuiApplication::applicationStateChanged, &controller,
+                     [&controller](Qt::ApplicationState st) {
+                         if (st != Qt::ApplicationActive) controller.lockVault();
+                     });
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty(QStringLiteral("app"), &controller);
     engine.load(QUrl(QStringLiteral("qrc:/qml/Main.qml")));

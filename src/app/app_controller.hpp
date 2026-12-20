@@ -11,11 +11,13 @@
 #include "securitor/core/communication_store_sqlite.hpp"
 #include "securitor/core/workspace_store_sqlite.hpp"
 #include "securitor/core/document_store_sqlite.hpp"
+#include "securitor/core/clipboard_guard.hpp"
 #include "securitor/core/secure_database.hpp"
 #include "securitor/infrastructure/secnet_transport.hpp"
 
 #include <QObject>
 #include <QTimer>
+#include <QDateTime>
 #include "keyring.hpp"
 #include <QString>
 #include <QVariantList>
@@ -33,6 +35,7 @@ using securitor::core::CommunicationModel;
 using securitor::core::CommunicationStoreSqlite;
 using securitor::core::WorkspaceStoreSqlite;
 using securitor::core::DocumentStoreSqlite;
+using securitor::core::ClipboardGuard;
 using securitor::core::SecureDatabase;
 using securitor::infrastructure::SecnetTransport;
 
@@ -143,6 +146,10 @@ public:
     Q_INVOKABLE void forgetVaultPassword();
     bool keyringAvailable() const { return Keyring::available(); }
     Q_INVOKABLE void lockVault();
+    Q_INVOKABLE void notifyUserActivity();
+    Q_INVOKABLE void copySecureText(const QString &text);
+    Q_INVOKABLE void clearClipboardNow();
+    Q_INVOKABLE void setAutoLockOverrideMs(int ms);
     bool vaultLocked() const { return !vault_.isOpen(); }
     QString vaultError() const { return vaultError_; }
     Q_INVOKABLE QString saveDocumentToVault(const QString &name);
@@ -271,6 +278,7 @@ private:
     bool saveRecentFiles(std::string *error = nullptr);
     bool saveCommMetadata(std::string *error = nullptr);
     bool saveWorkspace(std::string *error = nullptr);
+    void scheduleAutoLock();
 
     Settings settings_;
     SecureDatabase vault_;
@@ -305,6 +313,11 @@ private:
     std::string commActiveConversation_;
     bool commPolling_ = false;
     QTimer *peerTimer_ = nullptr;
+    QTimer *autoLockTimer_ = nullptr;
+    QDateTime lastActivity_;
+    int autoLockOverrideMs_ = 0;
+    ClipboardGuard clipboardGuard_;
+    QTimer *clipboardTimer_ = nullptr;
     QString discoveryStatus_;
     QString peerTrust_;
     QString lastConnectHost_;

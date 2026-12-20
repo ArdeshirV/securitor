@@ -62,7 +62,7 @@ Statuses: NOT_STARTED / READY / IN_PROGRESS / BLOCKED / COMPLETED / CANCELLED / 
 
 ## Milestone 11 — Security and Reliability
 - [NOT_STARTED] T-028 Threat review, memory safety, data retention, logging review, concurrency, security tests.
-- [PARTIAL] T-029 Vault lock/unlock + Linux keyring integration done; auto-lock timer, clipboard controls pending.
+- [PARTIAL] T-029 Vault lock/unlock, Linux keyring, C++ auto-lock (inactivity + lifecycle), safe clipboard clear guard done; platform-specific clipboard/notification adapters pending.
 
 ## Milestone 12 — Cross-Platform Release Preparation
 - [PARTIAL] T-030 Packaging: Linux desktop entry/icon + CPack TGZ/DEB verified locally; Windows/Android/macOS/iOS packaging and release docs pending.

@@ -24,3 +24,11 @@
 - Compatibility note: BENC v1.10.0 private memory-format containers are not recoverable by v1.11.0 (upstream report). Securitor never shipped encrypted data (fail-closed), so no legacy migration required — documented in `DATA_PROTECTION.md`.
 - Remaining upstream limits (honest): memory API has no PQ/hybrid, no custom allocators, no random-access/page encryption.
 
+
+
+## B-004 — BENC FIPS 203 ML-KEM not released (upstream)
+- Dependency: BENC (`ArdeshirV/benc`), HEAD `fb956f9` (v1.11.1), inspected 2026-12-20.
+- Finding: `vendor/kyber/` is legacy Kyber round-3 (README: "not the final FIPS 203 KDF, so keys are not interchangeable"). No ML-KEM-512/768/1024 API; header still uses `BENC_KEM_*` with Kyber round-3 sizes (1184/2400/1088); `kem_alg` numeric field only. No ML-KEM naming in API/CLI.
+- Consequence: Securitor cannot migrate to FIPS 203 ML-KEM; current integration uses password-based BENC containers only, does not use or advertise Kyber as ML-KEM. BencAdapter is the isolation point.
+- Required upstream: FIPS 203 ML-KEM-512/768/1024 public API named ML-KEM, container formats, tests (KATs), package.
+- Independent work continues: auto-lock, clipboard guard, libsecnet upgrades, UI completion.

@@ -1,0 +1,41 @@
+{
+  "repository": "ArdeshirV/securitor",
+  "branch": "main",
+  "verified_head": "pending-commit",
+  "remote_synced": true,
+  "dependencies": {
+    "BENC": {
+      "version": "1.11.1",
+      "commit": "fb956f9",
+      "status": "password container API active; FIPS203 ML-KEM NOT released (B-004)"
+    },
+    "libsecnet": {
+      "version": "0.2.24",
+      "commit": "66ffbf2",
+      "status": "verified 19/19; integrated 4/4 loopback"
+    }
+  },
+  "configs": {
+    "A_no_deps": "build PASS 0 warnings; CTest 3/3",
+    "B_benc": "build PASS 0 warnings; CTest 3/3",
+    "C_benc_secnet": "build PASS 0 warnings; CTest 4/4"
+  },
+  "implemented": [
+    "encrypted vault (in-memory SQLite + BENC snapshot)",
+    "keyring (Linux Secret Service)",
+    "documents in vault",
+    "messages in vault",
+    "workspace hierarchy+file contents sealed in vault",
+    "auto-lock C++",
+    "clipboard safe clear guard",
+    "libsecnet transport: TLS/session/message/file/discovery/auth relay/pinning"
+  ],
+  "blockers": [
+    "B-004 BENC FIPS 203 ML-KEM unavailable upstream",
+    "real 2-device LAN validation",
+    "QR pairing",
+    "platform adapters Windows/Android/macOS/iOS",
+    "BENC streaming/file API for >16MiB workspace files"
+  ],
+  "next": "Integrate BENC ML-KEM when upstream releases; wire message transport->vault states; platform adapters; QR pairing"
+}
