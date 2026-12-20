@@ -255,3 +255,8 @@
 - Stores share the in-memory `Database` (`SettingsStoreSqlite`/`RecentFilesStoreSqlite`/`CommunicationStoreSqlite` gained `Database*` ctor). `AppController` holds `SecureDatabase vault_`; `unlockVault(password)` / `lockVault()`; all mutations persist the vault. Default state is locked (no plaintext read/write). Main.qml adds Unlock dialog (Unlock / Continue locked) and lock attempts persist first.
 - Test `encryptedVaultStorage`: file is not SQLite, contains no recognizable secrets, wrong password fails safely, correct password restores settings+identity; restart persistence test updated to unlock.
 - Config A (no deps): 3/3; Config B (BENC 1.11.0): 3/3 (core 41, controller 19 pass + 1 skip secnet); Config C (BENC 1.11.0 + secnet 0.2.7): 4/4; 0 warnings; smoke clean.
+
+## 2026-12-20 — Workspace persistence in encrypted vault
+- `WorkspaceModel::snapshot()/restore()` (depth-first, validates single root, parents, cycles, depth); `WorkspaceStoreSqlite` persists nodes (opaque ids, parent, name, type, size, modified, encrypted flag) in the encrypted vault; wired into `AppController` (load on unlock, save+persist after each mutation).
+- Tests: `workspaceSnapshotRestore` (round-trip + malformed rejection); `workspacePersistsInVault` (create folders/files, lock, reopen, verify; locked controller shows empty default).
+- Config A: 3/3; Config B (BENC 1.11.0): 3/3; Config C (+secnet 0.2.7): 4/4; core 42/42; controller 21/21; 0 warnings; smoke clean.

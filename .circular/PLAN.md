@@ -39,7 +39,7 @@ Statuses: NOT_STARTED / READY / IN_PROGRESS / BLOCKED / COMPLETED / CANCELLED / 
 - [PARTIAL] T-015 Explicit approval workflow: `fileCryptoPreflight` + QML confirmation dialog (input/output/plaintext/overwrite) implemented; execution blocked by B-003.
 
 ## Milestone 5 — Encrypted Workspace
-- [PARTIAL] T-016 Encrypted workspace: encrypted SQLite vault (BENC snapshot) implemented; workspace tree persistence into vault pending.
+- [PARTIAL] T-016 Encrypted workspace: encrypted SQLite vault + workspace hierarchy persisted (create/rename/move/copy/delete survive lock/unlock and restart); content file encryption for workspace items pending.
 - [BLOCKED] T-017 Workspace metadata privacy (B-003). Opaque IDs implemented in model; encrypted metadata store pending.
 
 ## Milestone 6 — Document Editor

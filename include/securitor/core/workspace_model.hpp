@@ -53,6 +53,10 @@ public:
 
     static bool validName(const std::string &name, std::string *error = nullptr);
 
+    // Persistence hooks (caller stores these in an encrypted vault).
+    std::vector<WorkspaceNode> snapshot() const;
+    bool restore(const std::vector<WorkspaceNode> &nodes, std::string *error = nullptr);
+
 private:
     static std::string opaqueId();
     bool nameTakenInParent(const std::string &parentId, const std::string &name,

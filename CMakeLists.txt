@@ -36,6 +36,7 @@ add_library(securitor_core STATIC
   src/core/communication_store_sqlite.cpp
   src/core/secure_database.cpp
   src/core/workspace_model.cpp
+  src/core/workspace_store_sqlite.cpp
   src/core/communication_model.cpp
   src/core/sms_payload.cpp
   src/core/rtf_converter.cpp

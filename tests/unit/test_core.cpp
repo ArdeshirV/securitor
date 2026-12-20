@@ -54,6 +54,7 @@ private slots:
     void communicationModelBasics();
     void smsPayloadFragmentation();
     void textCodecRoundTrip();
+    void workspaceSnapshotRestore();
     void rtfUnicodeRoundTrip();
     void databaseBasic();
     void settingsStoreSqlite();
@@ -944,6 +945,25 @@ void CoreTests::textCodecRoundTrip() {
     QVERIFY(core::TextCodec::fromName("utf-16le", &parsed));
     QCOMPARE(parsed, core::TextEncoding::Utf16Le);
     QVERIFY(!core::TextCodec::fromName("bogus", &parsed));
+}
+
+void CoreTests::workspaceSnapshotRestore() {
+    core::WorkspaceModel a;
+    std::string err;
+    const std::string f = a.createFolder(a.root()->id, "Folder", &err);
+    const std::string sub = a.createFolder(f, "Sub", &err);
+    QVERIFY(!a.createFile(sub, "x.txt", 42, 7, true, &err).empty());
+    auto snap = a.snapshot();
+    core::WorkspaceModel b;
+    QVERIFY2(b.restore(snap, &err), err.c_str());
+    QCOMPARE(b.totalSize(), uint64_t(42));
+    QCOMPARE(b.list(b.root()->id).size(), size_t(1));
+    // Malformed snapshots rejected.
+    auto bad = snap;
+    bad[0].parentId = "missing-parent";
+    core::WorkspaceModel c;
+    QVERIFY(!c.restore(bad, &err));
+    QVERIFY(!c.restore({}, &err));
 }
 
 QTEST_APPLESS_MAIN(CoreTests)

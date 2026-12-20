@@ -811,6 +811,12 @@ bool AppController::saveRecentFiles(std::string *error) {
     return vault_.persist(error);
 }
 
+bool AppController::saveWorkspace(std::string *error) {
+    if (!workspaceStore_) return false;
+    if (!workspaceStore_->save(workspace_, error)) return false;
+    return vault_.persist(error);
+}
+
 bool AppController::saveCommMetadata(std::string *error) {
     if (!commStore_) return false;
     if (!commStore_->save(comm_, error)) return false;
@@ -828,6 +834,7 @@ bool AppController::unlockVault(const QString &password) {
     settingsStore_ = std::make_unique<SettingsStoreSqlite>(vault_.db());
     recentFilesStore_ = std::make_unique<RecentFilesStoreSqlite>(vault_.db());
     commStore_ = std::make_unique<CommunicationStoreSqlite>(vault_.db());
+    workspaceStore_ = std::make_unique<WorkspaceStoreSqlite>(vault_.db());
     if (!settingsStore_->initialize(&err)) {
         vaultError_ = QString::fromStdString(err);
         lockVault();
@@ -839,6 +846,10 @@ bool AppController::unlockVault(const QString &password) {
     recentFilesStore_->load(&recentFilesCache_, &err);
     commStore_->initialize(&err);
     commStore_->load(&comm_, &err);
+    workspaceStore_->initialize(&err);
+    if (workspaceStore_->load(&workspace_, &err)) {
+        if (const auto *root = workspace_.root()) workspaceFolderId_ = root->id;
+    }
     vaultError_.clear();
     emit vaultChanged();
     emit settingsChanged();
@@ -857,6 +868,7 @@ void AppController::lockVault() {
     settingsStore_.reset();
     recentFilesStore_.reset();
     commStore_.reset();
+    workspaceStore_.reset();
     recentFilesCache_.clear();
     comm_ = core::CommunicationModel();
     settings_ = core::Settings{};
@@ -1433,6 +1445,7 @@ bool AppController::workspaceUp() {
     if (!n || n->parentId.empty()) return false;
     workspaceFolderId_ = n->parentId;
     workspaceError_.clear();
+    { std::string saveErr; if (!saveWorkspace(&saveErr)) qWarning() << "Workspace persist failed:" << QString::fromStdString(saveErr); }
     emit workspaceChanged();
     return true;
 }
@@ -1446,6 +1459,7 @@ bool AppController::workspaceCreateFolder(const QString &name) {
         return false;
     }
     workspaceError_.clear();
+    { std::string saveErr; if (!saveWorkspace(&saveErr)) qWarning() << "Workspace persist failed:" << QString::fromStdString(saveErr); }
     emit workspaceChanged();
     return true;
 }
@@ -1466,6 +1480,7 @@ bool AppController::workspaceCreateFile(const QString &name, double sizeBytes) {
         return false;
     }
     workspaceError_.clear();
+    { std::string saveErr; if (!saveWorkspace(&saveErr)) qWarning() << "Workspace persist failed:" << QString::fromStdString(saveErr); }
     emit workspaceChanged();
     return true;
 }
@@ -1478,6 +1493,7 @@ bool AppController::workspaceRename(const QString &id, const QString &newName) {
         return false;
     }
     workspaceError_.clear();
+    { std::string saveErr; if (!saveWorkspace(&saveErr)) qWarning() << "Workspace persist failed:" << QString::fromStdString(saveErr); }
     emit workspaceChanged();
     return true;
 }
@@ -1490,6 +1506,7 @@ bool AppController::workspaceMove(const QString &id, const QString &targetFolder
         return false;
     }
     workspaceError_.clear();
+    { std::string saveErr; if (!saveWorkspace(&saveErr)) qWarning() << "Workspace persist failed:" << QString::fromStdString(saveErr); }
     emit workspaceChanged();
     return true;
 }
@@ -1503,6 +1520,7 @@ QString AppController::workspaceCopy(const QString &id, const QString &targetFol
         return {};
     }
     workspaceError_.clear();
+    { std::string saveErr; if (!saveWorkspace(&saveErr)) qWarning() << "Workspace persist failed:" << QString::fromStdString(saveErr); }
     emit workspaceChanged();
     return QString::fromStdString(copyId);
 }
@@ -1544,6 +1562,7 @@ bool AppController::workspaceDelete(const QString &id) {
         return false;
     }
     workspaceError_.clear();
+    { std::string saveErr; if (!saveWorkspace(&saveErr)) qWarning() << "Workspace persist failed:" << QString::fromStdString(saveErr); }
     emit workspaceChanged();
     return true;
 }

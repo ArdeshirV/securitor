@@ -334,6 +334,76 @@ std::vector<WorkspaceNode> WorkspaceModel::search(const std::string &query) cons
     return out;
 }
 
+std::vector<WorkspaceNode> WorkspaceModel::snapshot() const {
+    std::vector<WorkspaceNode> out;
+    out.reserve(nodes_.size());
+    // Depth-first pre-order so parents appear before children.
+    std::vector<std::string> stack{rootId_};
+    while (!stack.empty()) {
+        const std::string cur = stack.back();
+        stack.pop_back();
+        auto it = nodes_.find(cur);
+        if (it == nodes_.end()) continue;
+        out.push_back(it->second);
+        auto cit = children_.find(cur);
+        if (cit != children_.end()) {
+            for (auto rit = cit->second.rbegin(); rit != cit->second.rend(); ++rit)
+                stack.push_back(*rit);
+        }
+    }
+    return out;
+}
+
+bool WorkspaceModel::restore(const std::vector<WorkspaceNode> &input, std::string *error) {
+    if (input.empty()) {
+        setErr(error, "workspace snapshot is empty");
+        return false;
+    }
+    // Exactly one root (empty parentId, folder type).
+    std::map<std::string, WorkspaceNode> nodes;
+    std::vector<std::string> order;
+    std::string rootId;
+    for (const auto &n : input) {
+        if (n.id.empty()) { setErr(error, "node id missing"); return false; }
+        if (nodes.count(n.id)) { setErr(error, "duplicate node id"); return false; }
+        if (n.parentId.empty()) {
+            if (n.type != NodeType::Folder) { setErr(error, "root must be a folder"); return false; }
+            if (!rootId.empty()) { setErr(error, "multiple roots"); return false; }
+            rootId = n.id;
+        }
+        if (!n.name.empty() && n.type != NodeType::Folder && !validName(n.name, error)) return false;
+        if (!n.name.empty() && !validName(n.name, error)) return false;
+        nodes[n.id] = n;
+        order.push_back(n.id);
+    }
+    if (rootId.empty()) { setErr(error, "root missing"); return false; }
+    // Validate parents, build children, check cycles and depth.
+    std::map<std::string, std::vector<std::string>> children;
+    children[rootId] = {};
+    for (const auto &id : order) {
+        const auto &n = nodes[id];
+        if (id == rootId) continue;
+        if (!nodes.count(n.parentId)) { setErr(error, "orphan node: parent missing"); return false; }
+        if (n.parentId == id) { setErr(error, "node is its own parent"); return false; }
+        children[n.parentId].push_back(id);
+    }
+    // Cycle/depth check via parent walk.
+    for (const auto &id : order) {
+        size_t d = 0;
+        std::string cur = id;
+        while (cur != rootId) {
+            auto it = nodes.find(cur);
+            if (it == nodes.end()) { setErr(error, "broken hierarchy"); return false; }
+            cur = it->second.parentId;
+            if (++d > kMaxDepth) { setErr(error, "workspace depth exceeds limit"); return false; }
+        }
+    }
+    nodes_ = std::move(nodes);
+    children_ = std::move(children);
+    rootId_ = rootId;
+    return true;
+}
+
 uint64_t WorkspaceModel::totalSize() const {
     uint64_t total = 0;
     for (const auto &kv : nodes_) {

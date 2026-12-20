@@ -9,6 +9,7 @@
 #include "securitor/core/workspace_model.hpp"
 #include "securitor/core/communication_model.hpp"
 #include "securitor/core/communication_store_sqlite.hpp"
+#include "securitor/core/workspace_store_sqlite.hpp"
 #include "securitor/core/secure_database.hpp"
 #include "securitor/infrastructure/secnet_transport.hpp"
 
@@ -28,6 +29,7 @@ using securitor::core::WorkspaceModel;
 using securitor::core::TextEncoding;
 using securitor::core::CommunicationModel;
 using securitor::core::CommunicationStoreSqlite;
+using securitor::core::WorkspaceStoreSqlite;
 using securitor::core::SecureDatabase;
 using securitor::infrastructure::SecnetTransport;
 
@@ -249,6 +251,7 @@ private:
     bool saveDocumentAsForcedImpl(const QString &path, bool force);
     bool saveRecentFiles(std::string *error = nullptr);
     bool saveCommMetadata(std::string *error = nullptr);
+    bool saveWorkspace(std::string *error = nullptr);
 
     Settings settings_;
     SecureDatabase vault_;
@@ -274,6 +277,7 @@ private:
     QString peerError_;
     CommunicationModel comm_;
     std::unique_ptr<CommunicationStoreSqlite> commStore_;
+    std::unique_ptr<WorkspaceStoreSqlite> workspaceStore_;
     QString vaultError_;
     std::string commActiveConversation_;
     bool commPolling_ = false;

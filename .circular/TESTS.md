@@ -138,3 +138,6 @@ Result: PASS 2/2
 ## 2026-12-20 (encrypted SQLite vault)
 - Config A: 3/3; Config B (BENC_PREFIX=/tmp/benc-111-inst): 3/3, core 41/41, controller 19 pass + 1 skip; Config C (+SECNET 0.2.7): 4/4; 0 warnings; smoke clean.
 - `encryptedVaultStorage`: on-disk blob is not SQLite, no `SQLite format 3` header, no plaintext secrets; wrong password rejected; correct password restores theme/identity.
+
+## 2026-12-20 (workspace vault persistence)
+- Config A/B/C: 0 warnings; 3/3, 3/3, 4/4; core_unit 42 passed; controller_unit 21 passed (SECNET config); smoke clean.

@@ -40,6 +40,7 @@ private slots:
     void pairingCodeAndPinValidation();
     void commMetadataPersistsAcrossRestart();
     void encryptedVaultStorage();
+    void workspacePersistsInVault();
 };
 
 void ControllerTests::initTestCase() {
@@ -492,6 +493,45 @@ void ControllerTests::encryptedVaultStorage() {
         QCOMPARE(c.theme(), QStringLiteral("dark"));
         QCOMPARE(c.identities().size(), 1);
         QCOMPARE(c.identities()[0].toMap()["name"].toString(), QStringLiteral("SecretIdentityNameXYZ"));
+    }
+    qputenv("SECURITOR_CONFIG_DIR", prev);
+}
+
+void ControllerTests::workspacePersistsInVault() {
+    if (infrastructure::BencAdapter::capabilities().memoryApi
+        != infrastructure::EncryptionAvailability::Available) {
+        QSKIP("BENC content encryption unavailable (not configured)");
+    }
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QByteArray prev = qgetenv("SECURITOR_CONFIG_DIR");
+    qputenv("SECURITOR_CONFIG_DIR", dir.path().toUtf8());
+    QString folderName;
+    {
+        AppController c;
+        QVERIFY2(c.unlockVault("ws-pw"), qPrintable(c.vaultError()));
+        QVERIFY(c.workspaceCreateFolder("Projects"));
+        const QString fid = c.workspaceItems()[0].toMap()["id"].toString();
+        c.workspaceOpenFolder(fid);
+        QVERIFY(c.workspaceCreateFile("plan.txt", 123));
+        QVERIFY(c.workspaceCreateFolder("Invoices"));
+        c.lockVault();
+    }
+    {
+        AppController c;
+        QVERIFY2(c.unlockVault("ws-pw"), qPrintable(c.vaultError()));
+        const auto items = c.workspaceItems();
+        QCOMPARE(items.size(), 1);
+        QCOMPARE(items[0].toMap()["name"].toString(), QStringLiteral("Projects"));
+        QCOMPARE(c.workspaceTotalSize(), qulonglong(123));
+        c.workspaceOpenFolder(items[0].toMap()["id"].toString());
+        QCOMPARE(c.workspaceItems().size(), 2);
+    }
+    // Locked controller starts with empty workspace (default root only).
+    {
+        AppController c;
+        QVERIFY(c.workspaceItems().isEmpty());
+        QCOMPARE(c.workspaceTotalSize(), qulonglong(0));
     }
     qputenv("SECURITOR_CONFIG_DIR", prev);
 }
