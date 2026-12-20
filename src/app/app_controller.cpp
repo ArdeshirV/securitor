@@ -7,6 +7,7 @@ using securitor::infrastructure::SecnetTlsParams;
 #include "securitor/core/document_search.hpp"
 #include "securitor/core/markdown_renderer.hpp"
 #include "securitor/core/rtf_converter.hpp"
+#include "securitor/core/text_codec.hpp"
 #include "securitor/infrastructure/benc_adapter.hpp"
 #include "securitor/core/settings_store_sqlite.hpp"
 #include "securitor/core/recent_files_store_sqlite.hpp"
@@ -599,6 +600,28 @@ QString AppController::documentState() const {
     return QStringLiteral("Unknown");
 }
 
+QString AppController::documentEncoding() const {
+    auto *doc = session_.active();
+    if (!doc) return QStringLiteral("utf-8");
+    return QString::fromLatin1(core::TextCodec::name(doc->encoding()));
+}
+
+void AppController::setDocumentEncoding(const QString &encoding) {
+    auto *doc = session_.active();
+    if (!doc) return;
+    TextEncoding e = TextEncoding::Utf8;
+    if (!core::TextCodec::fromName(encoding.toLower().toStdString(), &e)) {
+        setStatus(tr("Unknown encoding: %1").arg(encoding));
+        return;
+    }
+    if (!core::TextCodec::lossless(doc->content(), e)) {
+        setStatus(tr("Content cannot be represented in %1; encoding not changed").arg(encoding));
+        return;
+    }
+    session_.setActiveEncoding(e);
+    emit documentChanged();
+}
+
 QString AppController::documentError() const {
     auto *doc = session_.active();
     return doc ? QString::fromStdString(doc->error()) : QString();
@@ -722,8 +745,16 @@ bool AppController::openDocument(const QString &path) {
         setStatus(tr("Open failed: %1").arg(QString::fromStdString(err)));
         return false;
     }
+    // Detect encoding first: UTF-16 BOM-marked text legitimately contains NUL bytes.
+    core::TextEncoding detectedEncoding = core::TextCodec::detect(data);
+    const bool hasUnicodeBom =
+        (data.size() >= 2 &&
+         ((static_cast<unsigned char>(data[0]) == 0xFF && static_cast<unsigned char>(data[1]) == 0xFE) ||
+          (static_cast<unsigned char>(data[0]) == 0xFE && static_cast<unsigned char>(data[1]) == 0xFF))) ||
+        (data.size() >= 3 && static_cast<unsigned char>(data[0]) == 0xEF &&
+         static_cast<unsigned char>(data[1]) == 0xBB && static_cast<unsigned char>(data[2]) == 0xBF);
     // Binary files must not be presented as text documents.
-    {
+    if (!hasUnicodeBom) {
         size_t probe = std::min<size_t>(data.size(), 4096);
         size_t nul = 0, ctrl = 0;
         for (size_t i = 0; i < probe; ++i) {
@@ -736,18 +767,21 @@ bool AppController::openDocument(const QString &path) {
             return false;
         }
     }
+    // Decode bytes according to detected encoding (UTF-8/UTF-16 BOM/Latin-1).
+    std::string decoded = core::TextCodec::decode(data, &detectedEncoding);
     // Convert RTF to plain text for editing
-    std::string content = data;
+    std::string content = decoded;
     const std::string extStr = ext.toStdString();
     if (extStr == "rtf") {
         std::string rtfErr;
-        content = core::RtfConverter::toPlainText(data, &rtfErr);
+        content = core::RtfConverter::toPlainText(decoded, &rtfErr);
         if (!rtfErr.empty()) {
             setStatus(tr("RTF parse error: %1").arg(QString::fromStdString(rtfErr)));
             return false;
         }
     }
     session_.openDocument(p, content);
+    session_.setActiveEncoding(extStr == "rtf" ? core::TextEncoding::Utf8 : detectedEncoding);
     searchMatchStart_ = -1;
     searchMatchLength_ = 0;
     emit searchMatchChanged();
@@ -790,6 +824,7 @@ bool AppController::saveDocumentAs(const QString &path) {
     const std::string extStr = QFileInfo(path).suffix().toLower().toStdString();
     const std::string inMemory = doc->content();          // LF-normalized internal text
     const core::LineEnding ending = doc->lineEnding();
+    const TextEncoding enc = doc->encoding();
     std::string onDisk = doc->contentForDisk();
     // RTF conversion applies only to the output file, never to editor state.
     if (extStr == "rtf") {
@@ -801,6 +836,20 @@ bool AppController::saveDocumentAs(const QString &path) {
             emit documentChanged();
             emit tabsChanged();
             return false;
+        }
+    }
+    else {
+        // Encode text for the selected/loaded encoding; refuse lossy Latin-1 only when
+        // the user explicitly chose Latin-1 for non-Latin data (never silent '?' loss).
+        if (enc != TextEncoding::Utf8) {
+            if (!core::TextCodec::lossless(onDisk, enc)) {
+                session_.markActiveError("content cannot be represented in selected encoding");
+                setStatus(tr("Save failed: content cannot be represented in the selected encoding"));
+                emit documentChanged();
+                emit tabsChanged();
+                return false;
+            }
+            onDisk = core::TextCodec::encode(onDisk, enc);
         }
     }
     session_.markActiveSaving();
@@ -825,7 +874,10 @@ bool AppController::saveDocumentAs(const QString &path) {
             // restore original ending for non-RTF output
             core::TextDocument preserved(p);
             preserved.load(core::TextDocument::convertFromLf(inMemory, ending));
+            preserved.setEncoding(enc);
             *target = std::move(preserved);
+        } else {
+            target->setEncoding(TextEncoding::Utf8);
         }
         target->markSaved();
     }

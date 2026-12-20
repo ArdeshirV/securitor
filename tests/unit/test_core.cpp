@@ -7,6 +7,7 @@
 #include "securitor/core/recent_files.hpp"
 #include "securitor/core/settings.hpp"
 #include "securitor/core/text_document.hpp"
+#include "securitor/core/text_codec.hpp"
 #include "securitor/core/workspace_model.hpp"
 #include "securitor/core/communication_model.hpp"
 #include "securitor/core/sms_payload.hpp"
@@ -52,6 +53,7 @@ private slots:
     void sqliteSqlErrorPropagates();
     void communicationModelBasics();
     void smsPayloadFragmentation();
+    void textCodecRoundTrip();
     void rtfUnicodeRoundTrip();
     void databaseBasic();
     void settingsStoreSqlite();
@@ -902,6 +904,46 @@ void CoreTests::smsPayloadFragmentation() {
     // Validation.
     QVERIFY(!core::SmsPayload::fragment("", 160, &frags, &err));
     QVERIFY(!core::SmsPayload::fragment(payload, 10, &frags, &err));
+}
+
+void CoreTests::textCodecRoundTrip() {
+    const std::string utf8 = "Hello café \xF0\x9F\x98\x80"; // with emoji
+    // UTF-8 detection and identity.
+    core::TextEncoding e;
+    QCOMPARE(core::TextCodec::detect(utf8), core::TextEncoding::Utf8);
+    QCOMPARE(core::TextCodec::decode(utf8, &e), utf8);
+    QCOMPARE(e, core::TextEncoding::Utf8);
+
+    // UTF-16 LE round trip.
+    std::string le = core::TextCodec::encode(utf8, core::TextEncoding::Utf16Le);
+    QCOMPARE(core::TextCodec::detect(le), core::TextEncoding::Utf16Le);
+    QCOMPARE(core::TextCodec::decode(le, &e), utf8);
+    QCOMPARE(e, core::TextEncoding::Utf16Le);
+
+    // UTF-16 BE round trip.
+    std::string be = core::TextCodec::encode(utf8, core::TextEncoding::Utf16Be);
+    QCOMPARE(core::TextCodec::detect(be), core::TextEncoding::Utf16Be);
+    QCOMPARE(core::TextCodec::decode(be, &e), utf8);
+
+    // Latin-1: only representable text; refuse lossy conversion.
+    const std::string latin = "caf\xC3\xA9"; // café in UTF-8
+    QVERIFY(core::TextCodec::lossless(latin, core::TextEncoding::Latin1));
+    std::string l1 = core::TextCodec::encode(latin, core::TextEncoding::Latin1);
+    QCOMPARE(core::TextCodec::detect(l1), core::TextEncoding::Latin1);
+    QCOMPARE(core::TextCodec::decode(l1, &e), latin);
+    QCOMPARE(e, core::TextEncoding::Latin1);
+    QVERIFY(!core::TextCodec::lossless(utf8, core::TextEncoding::Latin1));
+
+    // UTF-8 BOM is stripped on decode.
+    std::string bom = "\xEF\xBB\xBF" "abc";
+    QCOMPARE(core::TextCodec::detect(bom), core::TextEncoding::Utf8);
+    QCOMPARE(core::TextCodec::decode(bom), std::string("abc"));
+
+    // Names round trip.
+    core::TextEncoding parsed;
+    QVERIFY(core::TextCodec::fromName("utf-16le", &parsed));
+    QCOMPARE(parsed, core::TextEncoding::Utf16Le);
+    QVERIFY(!core::TextCodec::fromName("bogus", &parsed));
 }
 
 QTEST_APPLESS_MAIN(CoreTests)

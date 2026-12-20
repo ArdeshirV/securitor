@@ -5,6 +5,7 @@
 #include "securitor/infrastructure/benc_adapter.hpp"
 #include "securitor/infrastructure/file_store.hpp"
 #include "securitor/infrastructure/file_encryption.hpp"
+#include "securitor/core/text_codec.hpp"
 
 #include <QDir>
 #include <QFile>
@@ -31,6 +32,7 @@ private slots:
     void communicationControllerFlow();
     void binaryFileRejectedByEditor();
     void symlinkOutputRefused();
+    void encodingDetectedAndPreserved();
 };
 
 void ControllerTests::initTestCase() {
@@ -265,6 +267,40 @@ void ControllerTests::symlinkOutputRefused() {
     std::string content, err;
     QVERIFY(infrastructure::FileStore::readText(target.toStdString(), &content, &err));
     QCOMPARE(content, std::string("original"));
+}
+
+void ControllerTests::encodingDetectedAndPreserved() {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString lePath = dir.filePath("le.txt");
+    {
+        const std::string utf8 = "Hello café \xE6\x97\xA5\xE6\x9C\xAC"; // café 日本
+        const std::string le = core::TextCodec::encode(utf8, core::TextEncoding::Utf16Le);
+        std::string err;
+        QVERIFY(infrastructure::FileStore::writeTextAtomic(lePath.toStdString(), le, &err));
+    }
+    AppController c;
+    QVERIFY(c.openDocument(lePath));
+    QCOMPARE(c.documentText(), QString::fromUtf8("Hello café 日本"));
+    QCOMPARE(c.documentEncoding(), QStringLiteral("utf-16le"));
+    // Save preserves UTF-16LE encoding.
+    QVERIFY(c.saveDocument());
+    std::string raw, err;
+    QVERIFY(infrastructure::FileStore::readText(lePath.toStdString(), &raw, &err));
+    QCOMPARE(core::TextCodec::detect(raw), core::TextEncoding::Utf16Le);
+    QCOMPARE(core::TextCodec::decode(raw), std::string("Hello café \xE6\x97\xA5\xE6\x9C\xAC"));
+    // Switching to latin1 rejected for non-latin content, allowed for ASCII.
+    c.setDocumentEncoding("latin1");
+    QCOMPARE(c.documentEncoding(), QStringLiteral("utf-16le"));
+    c.newDocument();
+    QCOMPARE(c.documentEncoding(), QStringLiteral("utf-8"));
+    c.setDocumentText("plain ascii");
+    c.setDocumentEncoding("latin1");
+    QCOMPARE(c.documentEncoding(), QStringLiteral("latin1"));
+    const QString asciiPath = dir.filePath("ascii.txt");
+    QVERIFY(c.saveDocumentAs(asciiPath));
+    QVERIFY(infrastructure::FileStore::readText(asciiPath.toStdString(), &raw, &err));
+    QCOMPARE(raw, std::string("plain ascii"));
 }
 
 QTEST_GUILESS_MAIN(ControllerTests)

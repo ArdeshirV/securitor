@@ -2,6 +2,7 @@
 
 #if defined(SECURITOR_HAVE_BENC)
 #include <benc/benc.h>
+#include <benc/benc_crypto.h>
 #include <algorithm>
 #include <utility>
 #include <vector>
@@ -36,35 +37,39 @@ namespace {
 // (benc_chacha20_xor leaves c->pos=64 and never generates the final block,
 // producing corrupted or identity encryption for non-64-byte-multiple data).
 bool integrityProbe(std::string *why) {
-    // Encrypt a 63-byte all-zero plaintext. With correct ChaCha20 the payload
-    // region is pseudorandom (very few zero bytes); the upstream defect leaves
-    // the final partial block XORed with uninitialized keystream bytes, which
-    // leaks long runs of zeros/plaintext. This is deterministic and cheap.
-    benc_encrypt_opts eo;
-    benc_encrypt_opts_init(&eo);
-    eo.password = reinterpret_cast<const uint8_t *>("securitor-probe");
-    eo.password_len = 15;
-    eo.mode = BENC_MODE_PASSWORD;
-    eo.format = BENC_FMT_BINARY;
-    eo.iterations = 1;
+    // Deterministic differential test of the ChaCha20 partial-block path:
+    // XOR the same key/nonce over 64 zero bytes and over 63 zero bytes. The
+    // first 63 bytes of both results must match. The upstream defect
+    // (B-003: benc_chacha20_xor reads uninitialized keystream for the final
+    // partial block) makes every byte differ. This takes microseconds and does
+    // not depend on heap layout.
+    uint8_t key[32];
+    uint8_t nonce[8];
+    for (int i = 0; i < 32; ++i) key[i] = static_cast<uint8_t>(i + 1);
+    for (int i = 0; i < 8; ++i) nonce[i] = static_cast<uint8_t>(i + 1);
 
-    std::vector<uint8_t> pt(63, 0x00);
-    benc_buf ct = BENC_BUF_INIT;
-    benc_status es = benc_encrypt(pt.data(), pt.size(), &eo, &ct);
-    if (es != BENC_OK) {
-        if (why) *why = std::string("self-probe encrypt failed: ") + statusToString(es);
-        benc_buf_free(&ct);
-        return false;
+    benc_chacha20_ctx a{};
+    benc_chacha20_ctx b{};
+    uint8_t full[64] = {};
+    uint8_t part[63] = {};
+    benc_chacha20_init(&a, key, nonce);
+    benc_chacha20_xor(&a, full, sizeof full);
+    benc_chacha20_init(&b, key, nonce);
+    benc_chacha20_xor(&b, part, sizeof part);
+
+    for (size_t i = 0; i < sizeof part; ++i) {
+        if (full[i] != part[i]) {
+            if (why) *why = "partial-block keystream mismatch (upstream ChaCha20 defect, B-003)";
+            return false;
+        }
     }
-    size_t zeros = 0;
-    for (size_t i = 0; i < ct.len; ++i) {
-        if (ct.data[i] == 0) ++zeros;
+    // Keystream must be non-zero (guards against a stub/zero implementation).
+    bool anyNonZero = false;
+    for (size_t i = 0; i < sizeof full; ++i) {
+        if (full[i] != 0) { anyNonZero = true; break; }
     }
-    bool defective = zeros > 40;
-    benc_buf_free(&ct);
-    if (defective) {
-        if (why) *why = "zero-plaintext ciphertext contains " + std::to_string(zeros)
-                        + " zero bytes (uninitialized ChaCha20 keystream in partial block)";
+    if (!anyNonZero) {
+        if (why) *why = "keystream is all zero";
         return false;
     }
     return true;

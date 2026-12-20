@@ -37,6 +37,7 @@ public:
     bool markActiveSaved();
     bool markActiveError(std::string error);
     bool setActivePath(std::string path);
+    bool setActiveEncoding(TextEncoding e);
 
     std::vector<DocumentInfo> infos() const;
 

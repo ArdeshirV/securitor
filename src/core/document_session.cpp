@@ -93,6 +93,13 @@ bool DocumentSession::setActivePath(std::string path) {
     return true;
 }
 
+bool DocumentSession::setActiveEncoding(TextEncoding e) {
+    auto *doc = active();
+    if (!doc) return false;
+    doc->setEncoding(e);
+    return true;
+}
+
 std::vector<DocumentInfo> DocumentSession::infos() const {
     std::vector<DocumentInfo> out;
     out.reserve(docs_.size());

@@ -23,6 +23,7 @@ using securitor::core::DocumentSession;
 using securitor::core::RecentFiles;
 using securitor::core::RecentFilesStoreSqlite;
 using securitor::core::WorkspaceModel;
+using securitor::core::TextEncoding;
 using securitor::core::CommunicationModel;
 using securitor::infrastructure::SecnetTransport;
 
@@ -38,6 +39,7 @@ class AppController : public QObject {
     Q_PROPERTY(QString documentPath READ documentPath NOTIFY documentChanged)
     Q_PROPERTY(QString documentState READ documentState NOTIFY documentChanged)
     Q_PROPERTY(QString documentError READ documentError NOTIFY documentChanged)
+    Q_PROPERTY(QString documentEncoding READ documentEncoding WRITE setDocumentEncoding NOTIFY documentChanged)
     Q_PROPERTY(int cursorLine READ cursorLine NOTIFY cursorChanged)
     Q_PROPERTY(int searchMatchStart READ searchMatchStart NOTIFY searchMatchChanged)
     Q_PROPERTY(int searchMatchLength READ searchMatchLength NOTIFY searchMatchChanged)
@@ -99,6 +101,8 @@ public:
     QString documentPath() const;
     QString documentState() const;
     QString documentError() const;
+    QString documentEncoding() const;
+    void setDocumentEncoding(const QString &encoding);
     int wordCount() const;
     int charCount() const;
     int lineCount() const;

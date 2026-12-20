@@ -181,3 +181,8 @@
 
 ## 2026-12-20 — CMake: official secnet::secnet package target
 - CMake now prefers `find_package(secnet CONFIG)` (`SECNET_PREFIX`), linking `secnet::secnet` (transitive OpenSSL); falls back to `SECNET_ROOT`/`SECNET_LIBRARY`+OpenSSL. Verified: package build 4/4 PASS (0 warnings), fallback build PASS, default build 3/3 PASS (0 warnings). README updated.
+
+## 2026-12-20 — Editor encoding support (I-08) + deterministic BENC probe (flaky test fixed)
+- Added `TextCodec` (UTF-8/UTF-16LE/UTF-16BE BOM detection, Latin-1 fallback when not valid UTF-8, encode/decode, lossless check). `TextDocument` tracks encoding; controller detects on open, encodes on save (refuses lossy Latin-1), exposes `documentEncoding` + ComboBox in EditorPage. Tests `textCodecRoundTrip`, `encodingDetectedAndPreserved`.
+- Found flakiness: the BENC integrity probe used an entropy heuristic that could pass under CTest (controller test caught corrupted `"secret pQyload"`), allowing corrupt encryption through. Replaced with deterministic differential partial-block probe (`benc_chacha20_xor` 64 vs 63 zero bytes must match; buggy → 63/63 differ, patched → 0/0) using public `benc_crypto.h` API. Verified: real BENC skips consistently (3 runs), patched temp copy passes all (controller 13/13, core 41/41).
+- Build/verification: default 3/3, BENC 3/3, SECNET 4/4, all 0 warnings; smoke clean.

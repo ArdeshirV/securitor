@@ -27,6 +27,7 @@ add_library(securitor_core STATIC
   src/core/document_session.cpp
   src/core/logger.cpp
   src/core/markdown_renderer.cpp
+  src/core/text_codec.cpp
   src/core/text_document.cpp
   src/core/database.cpp
   src/core/settings_store_sqlite.cpp

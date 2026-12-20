@@ -2,6 +2,8 @@
 
 #include <string>
 
+#include "securitor/core/text_codec.hpp"
+
 namespace securitor::core {
 
 enum class DocumentState { Saved, Modified, Saving, Error };
@@ -22,6 +24,8 @@ public:
     DocumentState state() const { return state_; }
     const std::string &error() const { return error_; }
     LineEnding lineEnding() const { return lineEnding_; }
+    TextEncoding encoding() const { return encoding_; }
+    void setEncoding(TextEncoding e) { encoding_ = e; }
 
     // Loads raw file text: detects and preserves its line ending, normalizes
     // in-memory content to LF, marks the document saved.
@@ -52,6 +56,7 @@ private:
     DocumentState state_ = DocumentState::Saved;
     std::string error_;
     LineEnding lineEnding_ = LineEnding::LF;
+    TextEncoding encoding_ = TextEncoding::Utf8;
 };
 
 } // namespace securitor::core

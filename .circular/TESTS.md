@@ -89,3 +89,8 @@ Result: PASS 2/2
 
 ## 2026-12-20 (ASan/UBSan + QML)
 - ASan/UBSan build (secnet config): core 39+1 skip, controller 11+1 skip, secnet_transport 6, gui_smoke PASS; no sanitizer reports; smoke output clean after FilesPage property-scope fix.
+
+## 2026-12-20 (encoding + deterministic probe)
+- Config A/B/C: 0 warnings; CTest 3/3, 3/3, 4/4.
+- Real BENC: probe fails deterministically → BENC tests skip consistently across 3 runs.
+- Patched temp BENC copy (/tmp/benc-patched, test-only): probe passes; core 41/41, controller 13/13 incl. file encrypt/decrypt round-trip and wrong-password/overwrite tests.

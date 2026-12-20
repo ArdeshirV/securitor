@@ -76,6 +76,11 @@ Page {
             AppButton { text: "Save As"; onClicked: saveDialog.open() }
             AppButton { text: "Undo"; onClicked: editor.undo() }
             AppButton { text: "Redo"; onClicked: editor.redo() }
+            ComboBox {
+                model: ["utf-8", "utf-16le", "utf-16be", "latin1"]
+                currentIndex: Math.max(0, model.indexOf(app.documentEncoding))
+                onActivated: app.documentEncoding = model[index]
+            }
             Item { Layout.fillWidth: true }
         }
 
