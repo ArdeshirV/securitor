@@ -154,12 +154,14 @@ AppController::AppController(QObject *parent)
                 m["type"] = "in";
                 m["text"] = QString::fromStdString(ev.message);
                 peerMessages_.append(m);
+                while (peerMessages_.size() > 200) peerMessages_.removeFirst();
                 emit peerChanged();
             } else if (ev.type == SecnetEvent::Type::FileReceived) {
                 QVariantMap m;
                 m["type"] = "file";
                 m["text"] = QString::fromStdString(ev.message);
                 peerMessages_.append(m);
+                while (peerMessages_.size() > 200) peerMessages_.removeFirst();
                 emit peerChanged();
             } else if (ev.type == SecnetEvent::Type::Error) {
                 peerError_ = QString::fromStdString(ev.message);
@@ -244,6 +246,7 @@ bool AppController::peerSend(const QString &text) {
     m["type"] = "out";
     m["text"] = text;
     peerMessages_.append(m);
+    while (peerMessages_.size() > 200) peerMessages_.removeFirst();
     emit peerChanged();
     return true;
 }

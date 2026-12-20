@@ -74,6 +74,8 @@ Page {
             AppButton { text: "Open"; onClicked: openDialog.open() }
             AppButton { text: "Save"; onClicked: app.saveDocument() }
             AppButton { text: "Save As"; onClicked: saveDialog.open() }
+            AppButton { text: "Undo"; onClicked: editor.undo() }
+            AppButton { text: "Redo"; onClicked: editor.redo() }
             Item { Layout.fillWidth: true }
         }
 
@@ -150,6 +152,14 @@ Page {
 
                 TextArea {
                     id: editor
+                    KeyNavigation.tab: editor
+                    Keys.onPressed: function(event) {
+                        if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_S) {
+                            app.saveDocument(); event.accepted = true
+                        } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_F) {
+                            findField.forceActiveFocus(); event.accepted = true
+                        }
+                    }
                     text: app.documentText
                     onTextChanged: {
                         if (text !== app.documentText) app.documentText = text
@@ -249,6 +259,7 @@ Page {
             }
 
             TextField {
+                id: findField
                 Layout.fillWidth: true
                 Layout.columnSpan: page.compact ? 2 : 1
                 placeholderText: "Find"

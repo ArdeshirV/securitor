@@ -81,7 +81,10 @@ struct SecnetTransport::Impl {
         tls.reset();
         if (listener) { secnet_listener_close(listener); listener = nullptr; }
         established = false;
-        peerFingerprint.clear();
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            peerFingerprint.clear();
+        }
     }
 
     bool makeTls(const SecnetTlsParams &p, bool server, std::string *error) {
@@ -122,6 +125,7 @@ struct SecnetTransport::Impl {
         secnet_peer_info_t info;
         std::memset(&info, 0, sizeof info);
         if (secnet_peer_get_info(peer, &info) == SECNET_OK) {
+            std::lock_guard<std::mutex> lock(mutex);
             peerFingerprint = info.cert_fingerprint;
         }
     }

@@ -138,3 +138,8 @@
 - CommunicationsPage QML: peer connection form (host/port/CA/cert/key), status/fingerprint/error, message send/receive, file send/receive, event log, identity/contact/message list.
 - `SecnetAdapter` updated: TLS + file transfer available; discovery not wired.
 - Verification: no-BENC build 0 warnings, CTest 3/3; BENC build 3/3; secnet build 4/4 incl. `secnet_transport`.
+
+## 2026-12-20 — Transport review fixes + editor shortcuts
+- Fixed data race on `SecnetTransport::peerFingerprint` (mutex-protected read/write); capped peer event log at 200 entries.
+- EditorPage: Ctrl+S save, Ctrl+F focus find, Undo/Redo buttons (uses TextArea built-in undo stack).
+- Verified all three configs build with 0 warnings; CTest 3/3 / 3/3 / 4/4 PASS.
