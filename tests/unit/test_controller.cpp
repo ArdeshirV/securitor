@@ -37,6 +37,7 @@ private slots:
     void tabSwitchResetsTransientState();
     void externalChangeRefusedWithoutForce();
     void workspaceMoveCopyFlow();
+    void pairingCodeAndPinValidation();
 };
 
 void ControllerTests::initTestCase() {
@@ -390,6 +391,20 @@ void ControllerTests::workspaceMoveCopyFlow() {
     // Delete A (contains f.txt) - total drops.
     QVERIFY(c.workspaceDelete(aId));
     QCOMPARE(c.workspaceTotalSize(), qulonglong(10)); // only root-level copy remains
+}
+
+void ControllerTests::pairingCodeAndPinValidation() {
+    AppController c;
+    // No peer before connecting -> empty pairing code.
+    QVERIFY(c.pairingCode().isEmpty());
+    // Invalid pins are rejected before any network work.
+    QVERIFY(!c.peerConnectPinned("127.0.0.1", 1, "", "localhost", "short"));
+    QVERIFY(c.peerError().contains("64 hex"));
+    QVERIFY(!c.peerConnectPinned("127.0.0.1", 1, "", "localhost",
+                                 QString(64, 'z')));
+    QVERIFY(c.peerError().contains("invalid characters"));
+    // Well-formed pin is accepted for queueing when secnet unavailable? skip when unavailable.
+    if (!c.peerAvailable()) QSKIP("libsecnet not linked");
 }
 
 QTEST_GUILESS_MAIN(ControllerTests)

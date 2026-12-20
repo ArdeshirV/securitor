@@ -245,6 +245,62 @@ bool AppController::peerConnect(const QString &host, int port, const QString &ca
     return true;
 }
 
+bool AppController::peerConnectPinned(const QString &host, int port, const QString &caFile,
+                                      const QString &serverName, const QString &pinnedFingerprint) {
+    QString pin = pinnedFingerprint.trimmed().toLower();
+    pin.remove(':');
+    pin.remove(' ');
+    if (pin.size() != 64) {
+        peerError_ = tr("Pinned fingerprint must be 64 hex characters");
+        emit peerChanged();
+        return false;
+    }
+    for (QChar ch : pin) {
+        if (!((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f'))) {
+            peerError_ = tr("Pinned fingerprint contains invalid characters");
+            emit peerChanged();
+            return false;
+        }
+    }
+    // Connect with certificate pinning enforced by libsecnet TLS.
+    SecnetTlsParams p;
+    p.caFile = caFile.toStdString();
+    p.serverName = serverName.toStdString();
+    p.pinnedFingerprint = pin.toStdString();
+    std::string err;
+    if (!transport_.running() && !transport_.start(&err)) {
+        peerError_ = QString::fromStdString(err);
+        emit peerChanged();
+        return false;
+    }
+    lastConnectHost_ = host;
+    lastConnectPort_ = static_cast<uint16_t>(port);
+    lastConnectTls_ = p;
+    hadLastConnect_ = true;
+    if (!transport_.connect(host.toStdString(), static_cast<uint16_t>(port), p, 5000, &err)) {
+        peerError_ = QString::fromStdString(err);
+        emit peerChanged();
+        return false;
+    }
+    peerError_.clear();
+    if (peerTimer_) peerTimer_->start();
+    emit peerChanged();
+    return true;
+}
+
+QString AppController::pairingCode() const {
+    QString fp = peerFingerprint_.trimmed().toLower();
+    fp.remove(':');
+    fp.remove(' ');
+    if (fp.size() != 64) return {};
+    QString out;
+    for (int i = 0; i < 64; i += 4) {
+        if (!out.isEmpty()) out += ' ';
+        out += fp.mid(i, 4);
+    }
+    return out;
+}
+
 bool AppController::peerSend(const QString &text) {
     std::string err;
     if (!transport_.sendMessage(text.toStdString(), &err)) {

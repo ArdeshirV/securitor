@@ -11,14 +11,14 @@
 
 ## B-002 — RESOLVED: libsecnet HEAD builds and is integrated
 - Affected dependency: libsecnet (`ArdeshirV/secnet`), HEAD `7a07d98` (v0.2.3), verified 2026-12-20 in read-only temp exports `/tmp/sn6` (and `/tmp/sn5` at `f284a9f`).
-- Upstream verification (v0.2.3): clean configure+build PASS; CTest 15/15 PASS. Securitor built against v0.2.3: 0 warnings, CTest 4/4 PASS incl. `secnet_transport` 7 cases (TLS loopback message/file with SHA-256, discovery, authenticated relay, wrong-secret rejection).
+- Upstream verification (v0.2.4 `8ff1905`): clean configure+build PASS; CTest 15/15 PASS. Securitor built against v0.2.4: 0 warnings, CTest 4/4 PASS incl. `secnet_transport` 8 cases (TLS loopback message/file with SHA-256, discovery, authenticated relay, wrong-secret rejection, pinned fingerprint mismatch rejection).
 - Public API used by Securitor (real calls, no stubs): `secnet_create/start/stop/destroy`, `secnet_listen`, `secnet_listener_accept`, `secnet_connect`, `secnet_peer_create/set_connection/set_tls_context/get_info`, `secnet_session_create/establish/destroy`, `secnet_tls_config_init/tls_context_create/tls_context_destroy`, `secnet_connection_send_frame/recv_frame`, `secnet_file_config_init/file_create/file_run/get_info/destroy`, `secnet_context_poll`, `secnet_connection_close`, `secnet_status_string`, `secnet_version`.
 - Securitor integration: `SecnetTransport` (worker thread owns one `secnet_context_t`, blocking I/O off the UI thread, event queue drained on the UI thread via `QTimer`). TLS 1.3 loopback verified: connect/listen, session establish, fingerprint capture (client verifies server), framed message exchange, framed file transfer byte-for-byte, clean disconnect/stop. LAN discovery wired and loopback-verified (broadcast SNPD).
 - Verified limits: loopback only (not real LAN/WAN); discovery and relay APIs exist upstream but are not wired into Securitor (no UI); callbacks execute in worker thread, bridged via queue; single-thread-per-context contract respected.
 - CMake: `SECNET_ROOT`/`SECNET_LIBRARY` opt-in; links `OpenSSL::SSL OpenSSL::Crypto` (required by secnet TLS build); default no-secnet build remains valid.
 
 ## B-003 — BENC ChaCha20 partial-block keystream defect (blocking T-013/T-015 file encryption)
-- Affected dependency: BENC (`ArdeshirV/benc`), committed HEAD `a5af239` (v1.10.0), inspected 2026-12-19.
+- Affected dependency: BENC (`ArdeshirV/benc`), committed HEAD `a5af239` (v1.10.0), re-inspected 2026-12-20. Working tree contains **uncommitted WIP** touching `benc_crypto.c` (fixes `benc_chacha20_xor` partial block) and other files; not a release, not usable as dependency. Committed HEAD remains defective and is what Securitor tests against (`git archive HEAD` → probe fails deterministically).
 - Defect: `benc_chacha20_init()` sets `c->pos = 64` without generating a keystream block. `benc_chacha20_xor()` only calls `chacha20_block()` in the `n >= 64` loop; its tail loop `while (n) { *d++ ^= c->ks[c->pos++]; ... }` reads uninitialized `ks` bytes for the final partial block.
 - Observed effects (raw BENC API, independent of Securitor):
   - Payloads < 64 bytes are encrypted with uninitialized keystream → corrupted ciphertext that still decrypts (XOR with same garbage) → round-trip "succeeds" on the same heap state but decrypted bytes are corrupted when heap state differs.

@@ -12,4 +12,4 @@
 | I-06 | P3 | Clipboard encrypt/clear not implemented (B-003). | BLOCKED |
 | I-07 | P2 | libsecnet CMake package target `secnet::secnet` now preferred (verified 0.1.1), legacy fallback retained. | CLOSED |
 | I-08 | P2 | Editor encoding selection implemented (UTF-8/UTF-16LE/BE/Latin-1 detect + save + lossless guard). | CLOSED |
-| I-09 | P2 | Fingerprint confirmation (verify -> trust verified/mismatch) + reconnect implemented; QR pairing not implemented. | PARTIAL |
+| I-09 | P2 | Fingerprint confirmation + reconnect + certificate-pinned connect + pairing code implemented; QR pairing not implemented. | PARTIAL |

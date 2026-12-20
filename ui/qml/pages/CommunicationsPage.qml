@@ -46,6 +46,13 @@ Page {
                     Layout.fillWidth: true
                 }
                 Label {
+                    visible: app.pairingCode().length > 0
+                    text: "Pairing code: " + app.pairingCode()
+                    wrapMode: Text.WrapAnywhere
+                    Layout.fillWidth: true
+                    font.family: "monospace"
+                }
+                Label {
                     visible: app.peerTrust.length > 0
                     text: "Trust: " + app.peerTrust
                     font.bold: app.peerTrust === "mismatch"
@@ -64,6 +71,11 @@ Page {
                         text: "Verify Fingerprint"
                         enabled: app.peerFingerprint.length > 0
                         onClicked: app.verifyPeerFingerprint(expectedFpField.text)
+                    }
+                    AppButton {
+                        text: "Connect & Pin"
+                        enabled: app.peerAvailable
+                        onClicked: app.peerConnectPinned(hostField.text, parseInt(portField.text), caField.text, "localhost", expectedFpField.text)
                     }
                 }
                 Label {

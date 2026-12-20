@@ -52,6 +52,7 @@ private slots:
     void lanDiscoveryLoopback();
     void relayTlsMessageRoundTrip();
     void relayRejectsWrongSecret();
+    void pinnedConnectRejectsMismatch();
 };
 
 void SecnetTransportTests::availability() {
@@ -263,6 +264,39 @@ void SecnetTransportTests::relayRejectsWrongSecret() {
     client.stop();
     relay.stopRelay();
     relay.stop();
+}
+
+void SecnetTransportTests::pinnedConnectRejectsMismatch() {
+    if (!SecnetTransport::available()) QSKIP("libsecnet not linked (set SECNET_ROOT)");
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    std::string ca, cert, key;
+    QVERIFY2(generateCerts(dir.path(), &ca, &cert, &key), "openssl cert generation failed");
+
+    SecnetTlsParams serverTls;
+    serverTls.certFile = cert;
+    serverTls.keyFile = key;
+    SecnetTlsParams clientTls;
+    clientTls.caFile = ca;
+    clientTls.serverName = "localhost";
+    clientTls.pinnedFingerprint = std::string(64, '0'); // deliberately wrong pin
+
+    const uint16_t port = static_cast<uint16_t>(49900 + (QCoreApplication::applicationPid() % 90));
+    SecnetTransport server;
+    SecnetTransport client;
+    std::string err;
+    QVERIFY2(server.start(&err), err.c_str());
+    QVERIFY2(client.start(&err), err.c_str());
+    QVERIFY2(server.listen(port, serverTls, &err), err.c_str());
+    QTest::qWait(100);
+    QVERIFY2(client.connect("127.0.0.1", port, clientTls, 3000, &err), err.c_str());
+    for (int i = 0; i < 60; ++i) {
+        QTest::qWait(50);
+        if (client.state() == "Connected" || client.state() == "Error") break;
+    }
+    QVERIFY2(client.state() != "Connected", "pinned connect accepted a mismatched certificate");
+    client.stop();
+    server.stop();
 }
 
 QTEST_GUILESS_MAIN(SecnetTransportTests)

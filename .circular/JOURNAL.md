@@ -222,3 +222,9 @@
 - Controller/UI: relay secret field passed to start/connect relay.
 - Tests: `relayTlsMessageRoundTrip` with secret; new `relayRejectsWrongSecret`; 7 transport cases PASS.
 - Configs A/B/C: 0 warnings, 3/3, 3/3, 4/4 PASS; smoke clean.
+
+## 2026-12-20 — libsecnet 0.2.4 verified; certificate-pinned connect + pairing code (I-09)
+- libsecnet HEAD `8ff1905` (v0.2.4): build PASS, 15/15 tests; Securitor rebuilt: 0 warnings, CTest 4/4.
+- `peerConnectPinned` (validates 64-hex pin, connects with `pinned_fingerprint` enforced by libsecnet TLS), `pairingCode()` (space-separated fingerprint groups); CommunicationsPage "Connect & Pin" and pairing code display. Tests: `pairingCodeAndPinValidation`, `pinnedConnectRejectsMismatch` (wrong pin never reaches Connected).
+- BENC re-inspection: committed HEAD `a5af239` still defective; BENC working tree has uncommitted WIP fixing `benc_chacha20_xor` (temp copy from worktree passes probe) — not usable as a dependency until upstream commits/releases. Config B re-verified against `git archive HEAD` export: 3/3 PASS (BENC tests skip).
+- Config A/B/C: 0 warnings, 3/3, 3/3, 4/4; smoke clean.

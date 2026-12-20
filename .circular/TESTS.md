@@ -118,3 +118,8 @@ Result: PASS 2/2
 - libsecnet `7a07d98` v0.2.3: build PASS, 15/15.
 - Config C: build PASS 0 warnings; CTest 4/4; `secnet_transport` 7 cases incl. authenticated relay + wrong-secret rejection.
 - Config A/B: 3/3 PASS; 0 warnings.
+
+## 2026-12-20 (libsecnet 0.2.4 + pinning)
+- libsecnet `8ff1905` v0.2.4: build PASS, 15/15. Config C: 0 warnings, 4/4, `secnet_transport` 8 cases.
+- Config A/B: 3/3 PASS (Config B uses `git archive HEAD` of BENC a5af239; BENC tests skip).
+- BENC worktree WIP (uncommitted) temp copy passes the deterministic probe; not a release.

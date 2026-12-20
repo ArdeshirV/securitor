@@ -169,6 +169,9 @@ public:
     Q_INVOKABLE bool peerStartListen(int port, const QString &certFile, const QString &keyFile);
     Q_INVOKABLE bool peerConnect(const QString &host, int port, const QString &caFile,
                                  const QString &serverName);
+    Q_INVOKABLE bool peerConnectPinned(const QString &host, int port, const QString &caFile,
+                                       const QString &serverName, const QString &pinnedFingerprint);
+    Q_INVOKABLE QString pairingCode() const;
     Q_INVOKABLE bool peerSend(const QString &text);
     Q_INVOKABLE bool peerReceiveMessage();
     Q_INVOKABLE bool peerSendFile(const QString &path);
