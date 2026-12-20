@@ -146,6 +146,10 @@ bool SecureDatabase::unseal(const std::string &sealed, std::string *out,
 }
 
 bool SecureDatabase::persist(std::string *error) {
+    if (failPersistForTest_) {
+        if (error) *error = "simulated persist failure";
+        return false;
+    }
     if (!db_.isOpen()) {
         if (error) *error = "vault not open";
         return false;

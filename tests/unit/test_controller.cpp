@@ -46,6 +46,7 @@ private slots:
     void keyringVaultUnlock();
     void workspaceFileContentEncrypted();
     void autoLockTimeoutLocksVault();
+    void workspaceFailureInjectionConsistency();
 };
 
 void ControllerTests::initTestCase() {
@@ -733,6 +734,61 @@ void ControllerTests::autoLockTimeoutLocksVault() {
     QVERIFY(!c.vaultLocked());
     QTest::qWait(120);
     QVERIFY(c.vaultLocked());
+    qputenv("SECURITOR_CONFIG_DIR", prev);
+}
+
+void ControllerTests::workspaceFailureInjectionConsistency() {
+    if (infrastructure::BencAdapter::capabilities().memoryApi
+        != infrastructure::EncryptionAvailability::Available) {
+        QSKIP("BENC content encryption unavailable (not configured)");
+    }
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QByteArray prev = qgetenv("SECURITOR_CONFIG_DIR");
+    qputenv("SECURITOR_CONFIG_DIR", dir.path().toUtf8());
+    const QString src = dir.filePath("a.txt");
+    { QFile f(src); QVERIFY(f.open(QIODevice::WriteOnly)); f.write("failure-test-content"); }
+
+    AppController c;
+    QVERIFY2(c.unlockVault("fail-pw"), qPrintable(c.vaultError()));
+    // Baseline: one folder with a valid file.
+    QVERIFY(c.workspaceCreateFolder("Docs"));
+    const QString folder = c.workspaceItems()[0].toMap()["id"].toString();
+    c.workspaceOpenFolder(folder);
+    QVERIFY(c.workspaceImportFile("good.txt", src));
+    const QString goodId = c.workspaceItems()[0].toMap()["id"].toString();
+    QCOMPARE(c.workspaceItems().size(), 1);
+
+    // 1) Persist failure on import must roll back: no orphaned node/content.
+    c.setPersistFailureForTest(true);
+    QVERIFY(!c.workspaceImportFile("bad.txt", src));
+    QCOMPARE(c.workspaceItems().size(), 1);
+    c.setPersistFailureForTest(false);
+
+    // 2) Persist failure on save must keep previous content and size.
+    QVERIFY(c.workspaceOpenFile(goodId));
+    const int prevSize = c.workspaceItems()[0].toMap()["size"].toInt();
+    c.setDocumentText("changed-but-not-persisted");
+    c.setPersistFailureForTest(true);
+    QVERIFY(!c.workspaceSaveFile());
+    c.setPersistFailureForTest(false);
+    QCOMPARE(c.workspaceItems()[0].toMap()["size"].toInt(), prevSize);
+
+    // 3) After re-unlock, the last durably persisted content is intact.
+    c.lockVault();
+    QVERIFY2(c.unlockVault("fail-pw"), qPrintable(c.vaultError()));
+    c.workspaceOpenFolder(folder);
+    QCOMPARE(c.workspaceItems().size(), 1);
+    QVERIFY(c.workspaceOpenFile(goodId));
+    QCOMPARE(c.documentText(), QStringLiteral("failure-test-content"));
+
+    // 4) Recursive deletion removes node + content; reopen sees empty folder.
+    c.workspaceUp();
+    QVERIFY(c.workspaceDelete(folder));
+    QCOMPARE(c.workspaceTotalSize(), qulonglong(0));
+    c.lockVault();
+    QVERIFY2(c.unlockVault("fail-pw"), qPrintable(c.vaultError()));
+    QVERIFY(c.workspaceItems().isEmpty());
     qputenv("SECURITOR_CONFIG_DIR", prev);
 }
 

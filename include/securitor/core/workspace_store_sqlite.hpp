@@ -4,6 +4,7 @@
 #include "securitor/core/workspace_model.hpp"
 
 #include <string>
+#include <vector>
 
 namespace securitor::core {
 
@@ -24,6 +25,13 @@ public:
     bool loadContent(const std::string &nodeId, std::string *sealed,
                      std::string *error = nullptr) const;
     bool removeContent(const std::string &nodeId, std::string *error = nullptr);
+
+    // Atomic operations: workspace metadata + content row in one transaction.
+    bool saveWithContent(const WorkspaceModel &model, const std::string &nodeId,
+                         const std::string &sealed, std::string *error = nullptr);
+    bool removeWithContent(const WorkspaceModel &model,
+                           const std::vector<std::string> &contentIds,
+                           std::string *error = nullptr);
 
 private:
     Database *db_ = nullptr;

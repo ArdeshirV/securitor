@@ -167,4 +167,84 @@ bool WorkspaceStoreSqlite::removeContent(const std::string &nodeId, std::string 
     return ok;
 }
 
+bool WorkspaceStoreSqlite::saveWithContent(const WorkspaceModel &model,
+                                           const std::string &nodeId,
+                                           const std::string &sealed, std::string *error) {
+    if (!initialized_ || !db_) {
+        if (error) *error = "store not initialized";
+        return false;
+    }
+    if (!db_->beginTransaction(error)) return false;
+    bool ok = true;
+    auto fail = [&]() {
+        ok = false;
+    };
+    if (!db_->exec("DELETE FROM workspace_nodes;", error)) fail();
+    for (const auto &n : model.snapshot()) {
+        if (!ok) break;
+        auto stmt = db_->prepare(
+            "INSERT INTO workspace_nodes(id, parent_id, name, is_folder, size, modified, encrypted) "
+            "VALUES(?, ?, ?, ?, ?, ?, ?);", error);
+        if (!stmt.bind(1, n.id) || !stmt.bind(2, n.parentId) || !stmt.bind(3, n.name) ||
+            !stmt.bind(4, n.type == NodeType::Folder ? 1 : 0) ||
+            !stmt.bind(5, static_cast<int64_t>(n.size)) || !stmt.bind(6, n.modified) ||
+            !stmt.bind(7, n.encrypted ? 1 : 0)) { fail(); break; }
+        stmt.step(error);
+        if (!stmt.lastStepSuccess()) fail();
+    }
+    if (ok) {
+        auto stmt = db_->prepare(
+            "INSERT INTO workspace_content(node_id, container) VALUES(?, ?) "
+            "ON CONFLICT(node_id) DO UPDATE SET container=excluded.container;", error);
+        if (!stmt.bind(1, nodeId) || !stmt.bindBlob(2, sealed)) fail();
+        else {
+            stmt.step(error);
+            if (!stmt.lastStepSuccess()) fail();
+        }
+    }
+    if (ok) {
+        if (!db_->commit(error)) ok = false;
+    } else {
+        db_->rollback(nullptr);
+    }
+    return ok;
+}
+
+bool WorkspaceStoreSqlite::removeWithContent(const WorkspaceModel &model,
+                                             const std::vector<std::string> &contentIds,
+                                             std::string *error) {
+    if (!initialized_ || !db_) {
+        if (error) *error = "store not initialized";
+        return false;
+    }
+    if (!db_->beginTransaction(error)) return false;
+    bool ok = true;
+    if (!db_->exec("DELETE FROM workspace_nodes;", error)) ok = false;
+    for (const auto &n : model.snapshot()) {
+        if (!ok) break;
+        auto stmt = db_->prepare(
+            "INSERT INTO workspace_nodes(id, parent_id, name, is_folder, size, modified, encrypted) "
+            "VALUES(?, ?, ?, ?, ?, ?, ?);", error);
+        if (!stmt.bind(1, n.id) || !stmt.bind(2, n.parentId) || !stmt.bind(3, n.name) ||
+            !stmt.bind(4, n.type == NodeType::Folder ? 1 : 0) ||
+            !stmt.bind(5, static_cast<int64_t>(n.size)) || !stmt.bind(6, n.modified) ||
+            !stmt.bind(7, n.encrypted ? 1 : 0)) { ok = false; break; }
+        stmt.step(error);
+        if (!stmt.lastStepSuccess()) ok = false;
+    }
+    for (const auto &cid : contentIds) {
+        if (!ok) break;
+        auto stmt = db_->prepare("DELETE FROM workspace_content WHERE node_id=?;", error);
+        if (!stmt.bind(1, cid)) { ok = false; break; }
+        stmt.step(error);
+        if (!stmt.lastStepSuccess()) ok = false;
+    }
+    if (ok) {
+        if (!db_->commit(error)) ok = false;
+    } else {
+        db_->rollback(nullptr);
+    }
+    return ok;
+}
+
 } // namespace securitor::core

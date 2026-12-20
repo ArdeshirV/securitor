@@ -150,6 +150,8 @@ public:
     Q_INVOKABLE void copySecureText(const QString &text);
     Q_INVOKABLE void clearClipboardNow();
     Q_INVOKABLE void setAutoLockOverrideMs(int ms);
+    // Test-only failure injection for vault persistence.
+    Q_INVOKABLE void setPersistFailureForTest(bool fail);
     bool vaultLocked() const { return !vault_.isOpen(); }
     QString vaultError() const { return vaultError_; }
     Q_INVOKABLE QString saveDocumentToVault(const QString &name);

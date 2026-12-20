@@ -33,6 +33,8 @@ public:
 
     // Encrypts the current in-memory image and writes it atomically.
     bool persist(std::string *error = nullptr);
+    // Test-only failure injection (simulates a failed atomic write).
+    void setPersistFailureForTest(bool fail) { failPersistForTest_ = fail; }
 
     // Seal/unseal content with the vault key (BENC container). Used for
     // per-object encrypted content stored inside the vault.
@@ -48,6 +50,7 @@ private:
     std::string password_;
     Database db_;
     bool empty_ = false;
+    bool failPersistForTest_ = false;
 };
 
 } // namespace securitor::core

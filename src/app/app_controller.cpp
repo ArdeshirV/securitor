@@ -893,6 +893,10 @@ void AppController::scheduleAutoLock() {
     autoLockTimer_->start(ms);
 }
 
+void AppController::setPersistFailureForTest(bool fail) {
+    vault_.setPersistFailureForTest(fail);
+}
+
 void AppController::setAutoLockOverrideMs(int ms) {
     autoLockOverrideMs_ = ms;
     if (vault_.isOpen()) scheduleAutoLock();
@@ -1767,12 +1771,17 @@ bool AppController::workspaceImportFile(const QString &name, const QString &sour
         emit workspaceChanged();
         return false;
     }
+    // Metadata + sealed content are written in one SQLite transaction, then the
+    // encrypted vault snapshot is persisted atomically (temp file + rename).
     std::string sealed;
-    if (!vault_.seal(content, &sealed, &err) || !workspaceStore_->saveContent(id, sealed, &err) ||
-        !saveWorkspace(&err)) {
-        // Roll back: remove sealed content row and model node (no orphan).
-        workspaceStore_->removeContent(id, nullptr);
+    bool saved = vault_.seal(content, &sealed, &err) &&
+                 workspaceStore_->saveWithContent(workspace_, id, sealed, &err) &&
+                 vault_.persist(&err);
+    if (!saved) {
+        // Roll back: remove model node and any committed in-memory DB rows so the
+        // store remains consistent with the last durably persisted snapshot.
         workspace_.remove(id);
+        workspaceStore_->removeWithContent(workspace_, {id}, nullptr);
         workspaceError_ = tr("Encrypted content store failed: %1").arg(QString::fromStdString(err));
         emit workspaceChanged();
         return false;
@@ -1836,17 +1845,24 @@ bool AppController::workspaceSaveFile() {
     auto *doc = session_.active();
     if (!doc) return false;
     std::string sealed, err;
-    if (!vault_.seal(doc->content(), &sealed, &err) ||
-        !workspaceStore_->saveContent(workspaceFileId_.toStdString(), sealed, &err)) {
+    if (!vault_.seal(doc->content(), &sealed, &err)) {
         workspaceError_ = tr("Save failed: %1").arg(QString::fromStdString(err));
         emit workspaceChanged();
         return false;
     }
     const auto *node = workspace_.node(workspaceFileId_.toStdString());
     const uint64_t prevSize = node ? node->size : 0;
+    std::string prevSealed;
+    const bool hadPrev = workspaceStore_->loadContent(workspaceFileId_.toStdString(), &prevSealed, nullptr);
     workspace_.setFileSize(workspaceFileId_.toStdString(), doc->content().size());
-    if (!saveWorkspace(&err)) {
+    if (!workspaceStore_->saveWithContent(workspace_, workspaceFileId_.toStdString(), sealed, &err) ||
+        !vault_.persist(&err)) {
+        // Restore the previous sealed content and size in the in-memory DB so the
+        // store matches the last durable snapshot (failed save keeps old content).
         workspace_.setFileSize(workspaceFileId_.toStdString(), prevSize);
+        if (hadPrev) {
+            workspaceStore_->saveWithContent(workspace_, workspaceFileId_.toStdString(), prevSealed, nullptr);
+        }
         workspaceError_ = tr("Vault persist failed: %1").arg(QString::fromStdString(err));
         emit workspaceChanged();
         return false;
@@ -1936,11 +1952,14 @@ bool AppController::workspaceDelete(const QString &id) {
         emit workspaceChanged();
         return false;
     }
-    if (workspaceStore_) {
-        for (const auto &cid : contentIds) workspaceStore_->removeContent(cid, nullptr);
-    }
     workspaceError_.clear();
-    { std::string saveErr; if (!saveWorkspace(&saveErr)) qWarning() << "Workspace persist failed:" << QString::fromStdString(saveErr); }
+    if (workspaceStore_) {
+        std::string saveErr;
+        if (!workspaceStore_->removeWithContent(workspace_, contentIds, &saveErr) ||
+            !vault_.persist(&saveErr)) {
+            qWarning() << "Workspace persist failed:" << QString::fromStdString(saveErr);
+        }
+    }
     emit workspaceChanged();
     return true;
 }
