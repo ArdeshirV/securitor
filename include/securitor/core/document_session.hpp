@@ -38,6 +38,8 @@ public:
     bool markActiveError(std::string error);
     bool setActivePath(std::string path);
     bool setActiveEncoding(TextEncoding e);
+    bool setActiveLineEnding(LineEnding e);
+    bool openVaultDocument(std::string id, std::string name, std::string content, TextEncoding enc, LineEnding le);
 
     std::vector<DocumentInfo> infos() const;
 

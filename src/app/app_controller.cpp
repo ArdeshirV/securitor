@@ -840,6 +840,7 @@ bool AppController::unlockVault(const QString &password) {
     recentFilesStore_ = std::make_unique<RecentFilesStoreSqlite>(vault_.db());
     commStore_ = std::make_unique<CommunicationStoreSqlite>(vault_.db());
     workspaceStore_ = std::make_unique<WorkspaceStoreSqlite>(vault_.db());
+    documentStore_ = std::make_unique<DocumentStoreSqlite>(vault_.db());
     if (!settingsStore_->initialize(&err)) {
         vaultError_ = QString::fromStdString(err);
         lockVault();
@@ -852,6 +853,7 @@ bool AppController::unlockVault(const QString &password) {
     commStore_->initialize(&err);
     commStore_->load(&comm_, &err);
     workspaceStore_->initialize(&err);
+    documentStore_->initialize(&err);
     if (workspaceStore_->load(&workspace_, &err)) {
         if (const auto *root = workspace_.root()) workspaceFolderId_ = root->id;
     }
@@ -874,6 +876,8 @@ void AppController::lockVault() {
     recentFilesStore_.reset();
     commStore_.reset();
     workspaceStore_.reset();
+    documentStore_.reset();
+    vaultDocumentId_.clear();
     recentFilesCache_.clear();
     comm_ = core::CommunicationModel();
     settings_ = core::Settings{};
@@ -886,6 +890,102 @@ void AppController::lockVault() {
     emit commChanged();
     emit documentChanged();
     emit tabsChanged();
+}
+
+QVariantList AppController::vaultDocuments() const {
+    QVariantList out;
+    if (!documentStore_) return out;
+    for (const auto &r : documentStore_->list()) {
+        QVariantMap m;
+        m["id"] = QString::fromStdString(r.id);
+        m["name"] = QString::fromStdString(r.name);
+        m["format"] = QString::fromStdString(r.format);
+        out.append(m);
+    }
+    return out;
+}
+
+QString AppController::saveDocumentToVault(const QString &name) {
+    auto *doc = session_.active();
+    if (!doc) {
+        setStatus(tr("No active document"));
+        return {};
+    }
+    if (!documentStore_) {
+        setStatus(tr("Vault is locked; unlock to save documents"));
+        return {};
+    }
+    DocumentStoreSqlite::DocumentRecord rec;
+    rec.id = vaultDocumentId_.toStdString();
+    rec.name = name.trimmed().toStdString();
+    if (rec.name.empty()) rec.name = "Untitled";
+    const auto dot = rec.name.rfind('.');
+    if (dot != std::string::npos) rec.format = rec.name.substr(dot + 1);
+    rec.encoding = core::TextCodec::name(doc->encoding());
+    switch (doc->lineEnding()) {
+    case core::LineEnding::CRLF: rec.lineEnding = "crlf"; break;
+    case core::LineEnding::CR: rec.lineEnding = "cr"; break;
+    default: rec.lineEnding = "lf"; break;
+    }
+    rec.content = doc->content();
+    std::string err;
+    const std::string id = documentStore_->save(rec, &err);
+    if (id.empty()) {
+        setStatus(tr("Vault save failed: %1").arg(QString::fromStdString(err)));
+        return {};
+    }
+    if (!vault_.persist(&err)) {
+        setStatus(tr("Vault persist failed: %1").arg(QString::fromStdString(err)));
+        return {};
+    }
+    vaultDocumentId_ = QString::fromStdString(id);
+    doc->markSaved();
+    setStatus(tr("Saved to vault: %1").arg(name));
+    emit documentChanged();
+    emit tabsChanged();
+    emit vaultChanged();
+    return vaultDocumentId_;
+}
+
+bool AppController::openVaultDocument(const QString &id) {
+    if (!documentStore_) {
+        setStatus(tr("Vault is locked; unlock to open documents"));
+        return false;
+    }
+    DocumentStoreSqlite::DocumentRecord rec;
+    std::string err;
+    if (!documentStore_->load(id.toStdString(), &rec, &err)) {
+        setStatus(tr("Vault open failed: %1").arg(QString::fromStdString(err)));
+        return false;
+    }
+    core::TextEncoding enc = core::TextEncoding::Utf8;
+    if (!core::TextCodec::fromName(rec.encoding, &enc)) enc = core::TextEncoding::Utf8;
+    core::LineEnding le = core::LineEnding::LF;
+    if (rec.lineEnding == "crlf") le = core::LineEnding::CRLF;
+    else if (rec.lineEnding == "cr") le = core::LineEnding::CR;
+    session_.openVaultDocument(rec.id, rec.name, rec.content, enc, le);
+    vaultDocumentId_ = QString::fromStdString(rec.id);
+    resetTransientState();
+    setStatus(tr("Opened from vault: %1").arg(QString::fromStdString(rec.name)));
+    emit documentChanged();
+    emit tabsChanged();
+    emit vaultChanged();
+    return true;
+}
+
+bool AppController::removeVaultDocument(const QString &id) {
+    if (!documentStore_) {
+        setStatus(tr("Vault is locked"));
+        return false;
+    }
+    std::string err;
+    if (!documentStore_->remove(id.toStdString(), &err) || !vault_.persist(&err)) {
+        setStatus(tr("Vault delete failed: %1").arg(QString::fromStdString(err)));
+        return false;
+    }
+    if (vaultDocumentId_ == id) vaultDocumentId_.clear();
+    emit vaultChanged();
+    return true;
 }
 
 bool AppController::saveSettings() {
@@ -964,6 +1064,7 @@ bool AppController::openDocument(const QString &path) {
             return false;
         }
     }
+    vaultDocumentId_.clear();
     session_.openDocument(p, content);
     session_.setActiveEncoding(extStr == "rtf" ? core::TextEncoding::Utf8 : detectedEncoding);
     if (auto *opened = session_.active()) opened->setDiskStamp(core::TextDocument::statStamp(p));
@@ -1098,6 +1199,7 @@ bool AppController::saveDocumentAsForcedImpl(const QString &path, bool force) {
 }
 
 void AppController::newDocument() {
+    vaultDocumentId_.clear();
     session_.newDocument();
     resetTransientState();
     setStatus(tr("New document"));

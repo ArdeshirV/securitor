@@ -42,6 +42,7 @@ private slots:
     void encryptedVaultStorage();
     void workspacePersistsInVault();
     void messageBodiesPersistEncrypted();
+    void documentVaultPersistence();
 };
 
 void ControllerTests::initTestCase() {
@@ -571,6 +572,47 @@ void ControllerTests::messageBodiesPersistEncrypted() {
         const auto msgs = c.commMessages();
         QCOMPARE(msgs.size(), 1);
         QCOMPARE(msgs[0].toMap()["body"].toString(), QStringLiteral("TopSecretMessageBodyXYZ"));
+    }
+    qputenv("SECURITOR_CONFIG_DIR", prev);
+}
+
+void ControllerTests::documentVaultPersistence() {
+    if (infrastructure::BencAdapter::capabilities().memoryApi
+        != infrastructure::EncryptionAvailability::Available) {
+        QSKIP("BENC content encryption unavailable (not configured)");
+    }
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QByteArray prev = qgetenv("SECURITOR_CONFIG_DIR");
+    qputenv("SECURITOR_CONFIG_DIR", dir.path().toUtf8());
+    QString docId;
+    {
+        AppController c;
+        QVERIFY2(c.unlockVault("doc-pw"), qPrintable(c.vaultError()));
+        c.newDocument();
+        c.setDocumentText("SecretDocumentContentXYZ café 日本");
+        docId = c.saveDocumentToVault("notes.md");
+        QVERIFY(!docId.isEmpty());
+        QCOMPARE(c.vaultDocuments().size(), 1);
+        c.lockVault();
+    }
+    // Vault file must not contain the document text in plaintext.
+    QFile f(dir.filePath("settings.conf.db"));
+    QVERIFY(f.open(QIODevice::ReadOnly));
+    const QByteArray blob = f.readAll();
+    f.close();
+    QVERIFY(!blob.contains("SecretDocumentContentXYZ"));
+    // Reopen, decrypt, verify content and metadata.
+    {
+        AppController c;
+        QVERIFY2(c.unlockVault("doc-pw"), qPrintable(c.vaultError()));
+        QCOMPARE(c.vaultDocuments().size(), 1);
+        QCOMPARE(c.vaultDocuments()[0].toMap()["name"].toString(), QStringLiteral("notes.md"));
+        QVERIFY(c.openVaultDocument(docId));
+        QCOMPARE(c.documentText(), QString::fromUtf8("SecretDocumentContentXYZ café 日本"));
+        QVERIFY(c.removeVaultDocument(docId));
+        QVERIFY(c.vaultDocuments().isEmpty());
+        c.lockVault();
     }
     qputenv("SECURITOR_CONFIG_DIR", prev);
 }

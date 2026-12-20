@@ -144,3 +144,7 @@ Result: PASS 2/2
 
 ## 2026-12-20 (message bodies)
 - Config C: 0 warnings; controller_unit 22 passed; CTest 4/4; message body absent from vault file plaintext, restored on unlock.
+
+## 2026-12-20 (document persistence + libsecnet 0.2.22)
+- libsecnet `d7789aa` v0.2.22: build PASS, 16/16.
+- Config C (BENC 1.11.0 + SECNET 0.2.22): build 0 warnings, CTest 4/4; controller 23 passed; smoke clean.

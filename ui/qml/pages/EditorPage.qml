@@ -55,6 +55,72 @@ Page {
         }
     }
 
+    Dialog {
+        id: vaultSaveDialog
+        title: "Save to encrypted vault"
+        modal: true
+        standardButtons: Dialog.NoButton
+        ColumnLayout {
+            spacing: 8
+            Label { text: "Document name (with extension):" }
+            TextField {
+                id: vaultNameField
+                Layout.preferredWidth: 320
+                font.pixelSize: app.fontSize
+            }
+            Label {
+                visible: app.statusMessage.length > 0
+                text: app.statusMessage
+                wrapMode: Text.WordWrap
+                Layout.preferredWidth: 320
+            }
+            RowLayout {
+                spacing: 6
+                AppButton {
+                    text: "Save"
+                    onClicked: { if (app.saveDocumentToVault(vaultNameField.text).length > 0) vaultSaveDialog.close() }
+                }
+                AppButton { text: "Cancel"; onClicked: vaultSaveDialog.close() }
+            }
+        }
+    }
+
+    Dialog {
+        id: vaultListDialog
+        title: "Encrypted vault documents"
+        modal: true
+        standardButtons: Dialog.NoButton
+        ColumnLayout {
+            spacing: 6
+            Repeater {
+                model: app.vaultDocuments
+                RowLayout {
+                    spacing: 6
+                    Label {
+                        Layout.fillWidth: true
+                        text: modelData.name + "  [" + modelData.format + "]"
+                        font.pixelSize: app.fontSize
+                    }
+                    AppButton {
+                        text: "Open"
+                        onClicked: {
+                            if (app.openVaultDocument(modelData.id)) vaultListDialog.close()
+                        }
+                    }
+                    AppButton {
+                        text: "Delete"
+                        onClicked: app.removeVaultDocument(modelData.id)
+                    }
+                }
+            }
+            Label {
+                visible: app.vaultDocuments.length === 0
+                text: "No documents in vault yet."
+            }
+            AppButton { text: "Close"; onClicked: vaultListDialog.close() }
+        }
+    }
+
     FileDialog {
         id: saveDialog
         title: "Save Document As"
@@ -74,6 +140,16 @@ Page {
             AppButton { text: "Open"; onClicked: openDialog.open() }
             AppButton { text: "Save"; onClicked: app.saveDocument() }
             AppButton { text: "Save As"; onClicked: saveDialog.open() }
+            AppButton {
+                text: "Save to Vault"
+                enabled: !app.vaultLocked
+                onClicked: { vaultNameField.text = app.documentPath.length > 0 ? app.documentPath.split("/").pop() : "Untitled.txt"; vaultSaveDialog.open() }
+            }
+            AppButton {
+                text: "Vault Docs"
+                enabled: !app.vaultLocked
+                onClicked: vaultListDialog.open()
+            }
             AppButton { text: "Undo"; onClicked: editor.undo() }
             AppButton { text: "Redo"; onClicked: editor.redo() }
             ComboBox {

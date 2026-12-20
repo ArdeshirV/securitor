@@ -265,3 +265,9 @@
 - `CommunicationModel::restoreMessage`; `CommunicationStoreSqlite` adds `comm_messages` table (id, conversation_id, sender_id, body, timestamp, state, attachment_id, outgoing) inside the encrypted vault; saved with metadata transactionally.
 - `commSendMessage` persists vault. Test `messageBodiesPersistEncrypted`: body not present in vault blob plaintext; restored after lock/unlock.
 - Config C: 0 warnings, controller 22/22, CTest 4/4.
+
+## 2026-12-20 — Encrypted document persistence in vault; libsecnet 0.2.22 verified
+- `DocumentStoreSqlite` (vault_documents: id, name, format, encoding, line_ending, content) inside the encrypted vault; `AppController::saveDocumentToVault/openVaultDocument/removeVaultDocument/vaultDocuments`; `DocumentSession::openVaultDocument`; EditorPage "Save to Vault"/"Vault Docs" dialogs.
+- Test `documentVaultPersistence`: Unicode content saved, absent from vault file plaintext, restored after lock/unlock; delete works.
+- libsecnet HEAD `d7789aa` (v0.2.22): build PASS, 16/16 tests; Securitor rebuilt: 0 warnings, 4/4.
+- Config C: controller 23/23, smoke clean.

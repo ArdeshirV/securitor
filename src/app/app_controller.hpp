@@ -10,6 +10,7 @@
 #include "securitor/core/communication_model.hpp"
 #include "securitor/core/communication_store_sqlite.hpp"
 #include "securitor/core/workspace_store_sqlite.hpp"
+#include "securitor/core/document_store_sqlite.hpp"
 #include "securitor/core/secure_database.hpp"
 #include "securitor/infrastructure/secnet_transport.hpp"
 
@@ -30,6 +31,7 @@ using securitor::core::TextEncoding;
 using securitor::core::CommunicationModel;
 using securitor::core::CommunicationStoreSqlite;
 using securitor::core::WorkspaceStoreSqlite;
+using securitor::core::DocumentStoreSqlite;
 using securitor::core::SecureDatabase;
 using securitor::infrastructure::SecnetTransport;
 
@@ -71,6 +73,7 @@ class AppController : public QObject {
     Q_PROPERTY(QString appVersion READ appVersion CONSTANT)
     Q_PROPERTY(bool vaultLocked READ vaultLocked NOTIFY vaultChanged)
     Q_PROPERTY(QString vaultError READ vaultError NOTIFY vaultChanged)
+    Q_PROPERTY(QVariantList vaultDocuments READ vaultDocuments NOTIFY vaultChanged)
     Q_PROPERTY(QVariantList workspaceItems READ workspaceItems NOTIFY workspaceChanged)
     Q_PROPERTY(QVariantList workspaceBreadcrumb READ workspaceBreadcrumb NOTIFY workspaceChanged)
     Q_PROPERTY(QString workspaceError READ workspaceError NOTIFY workspaceChanged)
@@ -135,6 +138,10 @@ public:
     Q_INVOKABLE void lockVault();
     bool vaultLocked() const { return !vault_.isOpen(); }
     QString vaultError() const { return vaultError_; }
+    Q_INVOKABLE QString saveDocumentToVault(const QString &name);
+    Q_INVOKABLE bool openVaultDocument(const QString &id);
+    Q_INVOKABLE bool removeVaultDocument(const QString &id);
+    QVariantList vaultDocuments() const;
     Q_INVOKABLE bool saveSettings();
     Q_INVOKABLE bool openDocument(const QString &path);
     Q_INVOKABLE bool saveDocument();
@@ -278,6 +285,8 @@ private:
     CommunicationModel comm_;
     std::unique_ptr<CommunicationStoreSqlite> commStore_;
     std::unique_ptr<WorkspaceStoreSqlite> workspaceStore_;
+    std::unique_ptr<DocumentStoreSqlite> documentStore_;
+    QString vaultDocumentId_;
     QString vaultError_;
     std::string commActiveConversation_;
     bool commPolling_ = false;

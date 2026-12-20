@@ -93,6 +93,25 @@ bool DocumentSession::setActivePath(std::string path) {
     return true;
 }
 
+bool DocumentSession::setActiveLineEnding(LineEnding e) {
+    auto *doc = active();
+    if (!doc) return false;
+    doc->setLineEnding(e);
+    return true;
+}
+
+bool DocumentSession::openVaultDocument(std::string id, std::string name, std::string content,
+                                        TextEncoding enc, LineEnding le) {
+    TextDocument doc("vault://" + id + "/" + name);
+    doc.setContent(std::move(content));
+    doc.setEncoding(enc);
+    doc.setLineEnding(le);
+    doc.markSaved();
+    docs_.push_back(std::move(doc));
+    active_ = static_cast<int>(docs_.size()) - 1;
+    return true;
+}
+
 bool DocumentSession::setActiveEncoding(TextEncoding e) {
     auto *doc = active();
     if (!doc) return false;

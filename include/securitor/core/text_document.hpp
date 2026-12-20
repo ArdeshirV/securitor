@@ -27,6 +27,7 @@ public:
     LineEnding lineEnding() const { return lineEnding_; }
     TextEncoding encoding() const { return encoding_; }
     void setEncoding(TextEncoding e) { encoding_ = e; }
+    void setLineEnding(LineEnding e) { lineEnding_ = e; }
 
     // Loads raw file text: detects and preserves its line ending, normalizes
     // in-memory content to LF, marks the document saved.
