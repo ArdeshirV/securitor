@@ -1,7 +1,7 @@
 {
   "repository": "ArdeshirV/securitor",
   "branch": "main",
-  "verified_head": "b9131af",
+  "verified_head": "97276c6",
   "remote_synced": true,
   "dependencies": {
     "BENC": {
@@ -26,6 +26,7 @@
     "documents in vault",
     "messages in vault",
     "workspace hierarchy+file contents sealed in vault",
+    "workspace metadata+content atomic transactions with failure-injection rollback tests",
     "auto-lock C++",
     "clipboard safe clear guard",
     "libsecnet transport: TLS/session/message/file/discovery/auth relay/pinning"
