@@ -44,6 +44,14 @@ cmake -S . -B build \
 
 Optional BENC adapter API (`src/infrastructure/benc_adapter.*`): `capabilities()`, `encryptMemory`, `decryptMemory`, `encryptString`, `decryptString`, `containerInfo`.
 
+## Linux packaging
+```sh
+cmake -S . -B build -DCMAKE_PREFIX_PATH=/home/asohishn/Documents/Apps/Qt/6.12/6.12.1/gcc_64
+cmake --build build -j
+cd build && cpack        # generates securitor-<ver>-Linux.tar.gz and .deb (on Debian-like systems)
+```
+Packages include `bin/securitor`, desktop entry (`share/applications/securitor.desktop`) and icon. The .deb lists Qt 6 runtime dependencies; a Qt runtime matching the build prefix must be installed on the target.
+
 ## Tests
 `ctest --test-dir build --output-on-failure` runs:
 - `core_unit` — Qt-free core tests (settings, SQLite stores, search, RTF, workspace, BENC adapter when linked).

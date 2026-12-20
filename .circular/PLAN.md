@@ -65,4 +65,4 @@ Statuses: NOT_STARTED / READY / IN_PROGRESS / BLOCKED / COMPLETED / CANCELLED / 
 - [NOT_STARTED] T-029 Locking/auto-lock/session security, clipboard handling.
 
 ## Milestone 12 — Cross-Platform Release Preparation
-- [NOT_STARTED] T-030 Linux/Windows/Android/macOS/iOS packaging, CI, release docs, license review.
+- [PARTIAL] T-030 Packaging: Linux desktop entry/icon + CPack TGZ/DEB verified locally; Windows/Android/macOS/iOS packaging and release docs pending.

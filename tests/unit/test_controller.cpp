@@ -34,6 +34,7 @@ private slots:
     void symlinkOutputRefused();
     void encodingDetectedAndPreserved();
     void fingerprintVerificationState();
+    void tabSwitchResetsTransientState();
 };
 
 void ControllerTests::initTestCase() {
@@ -314,6 +315,25 @@ void ControllerTests::fingerprintVerificationState() {
     // No previous connection -> reconnect refused honestly.
     QVERIFY(!c.reconnectToLastPeer());
     QVERIFY(c.peerError().contains("No previous connection"));
+}
+
+void ControllerTests::tabSwitchResetsTransientState() {
+    AppController c;
+    c.newDocument();
+    c.setDocumentText("abc def abc");
+    c.searchQuery_ = "abc";
+    QVERIFY(c.findNext());
+    QCOMPARE(c.searchMatchStart(), 0);
+    c.updateCursor(5);
+    QCOMPARE(c.cursorColumn(), 6);
+    c.newDocument();
+    QCOMPARE(c.searchMatchStart(), -1);
+    QCOMPARE(c.cursorColumn(), 1);
+    // Switching tabs also clears stale cursor/search state.
+    c.selectTab(0);
+    QCOMPARE(c.searchMatchStart(), -1);
+    QCOMPARE(c.cursorColumn(), 1);
+    QCOMPARE(c.cursorLine(), 1);
 }
 
 QTEST_GUILESS_MAIN(ControllerTests)

@@ -7,7 +7,7 @@
 | I-02 | P2 | Workspace in-memory only; no encrypted persistence (B-003). | BLOCKED |
 | I-03 | P2 | libsecnet discovery/relay APIs not wired to UI. | OPEN |
 | I-04 | P2 | Loopback only verified for TLS transport; no LAN/WAN. | NOT VERIFIED |
-| I-05 | P3 | No platform adapters (Android Keystore, Keychain, Windows packaging). | NOT STARTED |
+| I-05 | P3 | Platform adapters pending; Linux desktop entry/icon + CPack TGZ/DEB done (verified). | PARTIAL |
 | I-06 | P3 | Clipboard encrypt/clear not implemented (B-003). | BLOCKED |
 | I-07 | P2 | libsecnet CMake package target `secnet::secnet` now preferred (verified 0.1.1), legacy fallback retained. | CLOSED |
 | I-08 | P2 | Editor encoding selection implemented (UTF-8/UTF-16LE/BE/Latin-1 detect + save + lossless guard). | CLOSED |

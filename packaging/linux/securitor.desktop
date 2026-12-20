@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Securitor
+Comment=Universal Secure Document & Communication Environment
+Exec=securitor
+Icon=securitor
+Terminal=false
+Categories=Utility;Security;Office;
+Keywords=secure;document;workspace;encryption;
+StartupWMClass=Securitor

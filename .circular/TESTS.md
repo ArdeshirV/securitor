@@ -98,3 +98,7 @@ Result: PASS 2/2
 ## 2026-12-20 (libsecnet 0.2.0 + pairing)
 - libsecnet `9a58f7f` v0.2.0: build PASS, CTest 15/15 PASS.
 - Securitor Config A/B/C: 0 warnings; CTest 3/3, 3/3, 4/4; smoke clean; `controller_unit` 13 pass + 1 skip.
+
+## 2026-12-20 (packaging)
+- `cpack` (no-deps config, tests off): TGZ + DEB generated; extracted `bin/securitor --smoke` exit 0 from installed layout.
+- `controller_unit` 14 pass + 1 skip after tab-state reset fix.

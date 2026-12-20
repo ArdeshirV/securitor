@@ -934,9 +934,7 @@ bool AppController::saveDocumentAs(const QString &path) {
 
 void AppController::newDocument() {
     session_.newDocument();
-    searchMatchStart_ = -1;
-    searchMatchLength_ = 0;
-    emit searchMatchChanged();
+    resetTransientState();
     setStatus(tr("New document"));
     emit documentChanged();
     emit tabsChanged();
@@ -944,9 +942,7 @@ void AppController::newDocument() {
 
 void AppController::selectTab(int index) {
     if (!session_.setActive(index)) return;
-    searchMatchStart_ = -1;
-    searchMatchLength_ = 0;
-    emit searchMatchChanged();
+    resetTransientState();
     emit documentChanged();
     emit tabsChanged();
 }

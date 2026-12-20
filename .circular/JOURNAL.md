@@ -194,3 +194,9 @@
 - CommunicationsPage: trust label, expected-fingerprint field + Verify button, Reconnect button.
 - I-09 closed (minimal pairing/fingerprint confirmation + reconnect).
 - Verified: default 3/3, BENC 3/3, SECNET 4/4, smoke clean, 0 warnings.
+
+## 2026-12-20 — Tab state reset fix + Linux packaging (T-030 Linux step)
+- `newDocument`/`selectTab` now call `resetTransientState()` (clears cursor/search and emits signals), fixing stale cursor/search after new document or tab switch; test `tabSwitchResetsTransientState`.
+- Added `packaging/linux/securitor.desktop`, `packaging/linux/securitor.svg`, install rules for desktop/icon, CPack config (TGZ + DEB on Debian-like).
+- Verified: `cpack` generated `securitor-0.1.0-Linux.tar.gz` and `securitor-0.1.0-Linux.deb`; extracted package binary runs `--smoke` clean; .deb Depends generated (Qt6/sqlite3/libc).
+- libsecnet HEAD remains 0.2.0 (`9a58f7f`); BENC unchanged (`a5af239`, B-003 open).
