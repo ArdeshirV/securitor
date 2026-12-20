@@ -87,6 +87,11 @@ bool checkOutput(const std::string &inputPath, const std::string &outputPath,
         *err = fail("output path must differ from input path");
         return false;
     }
+    // Never write through a symlink (avoids overwriting an unrelated target).
+    if (std::filesystem::is_symlink(std::filesystem::symlink_status(outputPath, ec))) {
+        *err = fail("output path is a symbolic link; refusing to write through it");
+        return false;
+    }
     if (std::filesystem::exists(outputPath, ec)) {
         if (!overwriteApproved) {
             *err = fail("output file already exists; explicit overwrite approval required");
@@ -104,14 +109,15 @@ FileCryptoResult FileEncryption::encryptFile(const std::string &inputPath,
                                              const std::string &password,
                                              bool overwriteApproved) {
     if (password.empty()) return fail("password must not be empty");
-    auto caps = BencAdapter::capabilities();
-    if (caps.memoryApi != EncryptionAvailability::Available) {
-        return fail("BENC content encryption is unavailable: " + caps.detail);
-    }
+    // Validate paths first (trust boundary), independent of backend availability.
     FileCryptoResult cfgErr;
     bool allowed = false;
     if (!checkOutput(inputPath, outputPath, overwriteApproved, &cfgErr, &allowed) || !allowed) {
         return cfgErr;
+    }
+    auto caps = BencAdapter::capabilities();
+    if (caps.memoryApi != EncryptionAvailability::Available) {
+        return fail("BENC content encryption is unavailable: " + caps.detail);
     }
     std::vector<uint8_t> plain;
     uint64_t inBytes = 0;
@@ -129,14 +135,15 @@ FileCryptoResult FileEncryption::decryptFile(const std::string &inputPath,
                                              const std::string &password,
                                              bool overwriteApproved) {
     if (password.empty()) return fail("password must not be empty");
-    auto caps = BencAdapter::capabilities();
-    if (caps.memoryApi != EncryptionAvailability::Available) {
-        return fail("BENC content encryption is unavailable: " + caps.detail);
-    }
+    // Validate paths first (trust boundary), independent of backend availability.
     FileCryptoResult cfgErr;
     bool allowed = false;
     if (!checkOutput(inputPath, outputPath, overwriteApproved, &cfgErr, &allowed) || !allowed) {
         return cfgErr;
+    }
+    auto caps = BencAdapter::capabilities();
+    if (caps.memoryApi != EncryptionAvailability::Available) {
+        return fail("BENC content encryption is unavailable: " + caps.detail);
     }
     std::vector<uint8_t> cipher;
     uint64_t inBytes = 0;

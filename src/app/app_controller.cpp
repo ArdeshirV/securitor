@@ -645,6 +645,15 @@ bool AppController::openDocument(const QString &path) {
         setStatus(tr("Unsupported document type: %1").arg(ext.isEmpty() ? tr("unknown") : ext));
         return false;
     }
+    // Bound editable document memory: refuse files above the in-memory limit.
+    {
+        constexpr unsigned long long kMaxDocBytes = 16ull * 1024 * 1024;
+        const auto sz = infrastructure::FileStore::sizeBytes(p);
+        if (sz > kMaxDocBytes) {
+            setStatus(tr("Document too large to edit in memory (%1 bytes)").arg(sz));
+            return false;
+        }
+    }
     std::string data;
     std::string err;
     if (!infrastructure::FileStore::readText(p, &data, &err)) {

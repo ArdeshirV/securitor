@@ -77,3 +77,7 @@ Result: PASS 2/2
 ## 2026-12-20 (discovery)
 - SECNET_ROOT=/tmp/sn7 build: 0 warnings; CTest 4/4 PASS (`secnet_transport` 5 cases incl. lanDiscoveryLoopback).
 - no-BENC 3/3 PASS; BENC 3/3 PASS.
+
+## 2026-12-20 (security hardening)
+- Config A/B/C: build 0 warnings; CTest 3/3, 3/3, 4/4 PASS; `controller_unit` 11 pass + 1 skip.
+- libsecnet HEAD `9bffeb3`: build PASS, CTest 15/15 PASS.

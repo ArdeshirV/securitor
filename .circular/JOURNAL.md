@@ -160,3 +160,9 @@
 - `SecnetAdapter`: discoveryAvailable now true when linked; detail updated.
 - Test `lanDiscoveryLoopback` (two transports on loopback UDP broadcast discover each other) — PASS.
 - Verified: no-deps 3/3, BENC 3/3, secnet 4/4 (5 cases incl. discovery), 0 warnings.
+
+## 2026-12-20 — Security hardening: symlink refusal, document size cap
+- `FileEncryption::checkOutput`: refuses output paths that are symbolic links (prevents writing through link to unrelated target); path validation now runs before backend availability check so security checks behave consistently on fail-closed builds. Test `symlinkOutputRefused`.
+- `AppController::openDocument`: refuses documents larger than 16 MiB (in-memory editing bound) with honest status message.
+- libsecnet HEAD re-verified (`9bffeb3`): build PASS, 15/15 tests. Securitor Config C rebuild: 0 warnings, 4/4 tests.
+- Verified: no-BENC 3/3, BENC 3/3, secnet 4/4; 0 warnings.

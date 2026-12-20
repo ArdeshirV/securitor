@@ -30,6 +30,7 @@ private slots:
     void workspaceControllerFlow();
     void communicationControllerFlow();
     void binaryFileRejectedByEditor();
+    void symlinkOutputRefused();
 };
 
 void ControllerTests::initTestCase() {
@@ -245,6 +246,25 @@ void ControllerTests::binaryFileRejectedByEditor() {
     { QFile f(txt); QVERIFY(f.open(QIODevice::WriteOnly)); f.write("hello"); }
     QVERIFY(c.openDocument(txt));
     QCOMPARE(c.documentText(), QStringLiteral("hello"));
+}
+
+void ControllerTests::symlinkOutputRefused() {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString target = dir.filePath("target.txt");
+    { QFile f(target); QVERIFY(f.open(QIODevice::WriteOnly)); f.write("original"); }
+    const QString link = dir.filePath("link.txt");
+    QVERIFY(QFile::link(target, link));
+    const QString in = dir.filePath("in.txt");
+    { QFile f(in); QVERIFY(f.open(QIODevice::WriteOnly)); f.write("payload"); }
+    auto r = infrastructure::FileEncryption::encryptFile(
+        in.toStdString(), link.toStdString(), "pw", true);
+    QVERIFY(!r.ok);
+    QVERIFY(r.error.find("symbolic link") != std::string::npos);
+    // Original target must be untouched.
+    std::string content, err;
+    QVERIFY(infrastructure::FileStore::readText(target.toStdString(), &content, &err));
+    QCOMPARE(content, std::string("original"));
 }
 
 QTEST_GUILESS_MAIN(ControllerTests)
