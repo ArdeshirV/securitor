@@ -883,6 +883,11 @@ void AppController::lockVault() {
     settings_ = core::Settings{};
     session_ = core::DocumentSession();
     vault_.close();
+    // Keyring-held password is kept only in keyring, not in memory after lock.
+    if (!keyringPassword_.isEmpty()) {
+        keyringPassword_.fill(QChar(0));
+        keyringPassword_.clear();
+    }
     vaultError_.clear();
     emit vaultChanged();
     emit settingsChanged();
@@ -986,6 +991,51 @@ bool AppController::removeVaultDocument(const QString &id) {
     if (vaultDocumentId_ == id) vaultDocumentId_.clear();
     emit vaultChanged();
     return true;
+}
+
+bool AppController::rememberVaultPassword(const QString &password) {
+    if (password.isEmpty()) return false;
+    if (!Keyring::available()) {
+        vaultError_ = tr("System keyring is not available");
+        emit vaultChanged();
+        return false;
+    }
+    QString err;
+    if (!Keyring::store(QStringLiteral("securitor"), QStringLiteral("vault"), password, &err)) {
+        vaultError_ = tr("Keyring store failed: %1").arg(err);
+        emit vaultChanged();
+        return false;
+    }
+    keyringPassword_ = password;
+    vaultError_.clear();
+    emit vaultChanged();
+    return true;
+}
+
+bool AppController::unlockVaultFromKeyring() {
+    if (!Keyring::available()) {
+        vaultError_ = tr("System keyring is not available");
+        emit vaultChanged();
+        return false;
+    }
+    QString secret, err;
+    if (!Keyring::lookup(QStringLiteral("securitor"), QStringLiteral("vault"), &secret, &err)) {
+        vaultError_ = tr("Keyring lookup failed: %1").arg(err);
+        emit vaultChanged();
+        return false;
+    }
+    if (!unlockVault(secret)) return false;
+    keyringPassword_ = secret;
+    return true;
+}
+
+void AppController::forgetVaultPassword() {
+    if (Keyring::available()) {
+        QString err;
+        Keyring::clear(QStringLiteral("securitor"), QStringLiteral("vault"), &err);
+    }
+    keyringPassword_.clear();
+    emit vaultChanged();
 }
 
 bool AppController::saveSettings() {

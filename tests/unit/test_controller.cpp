@@ -43,6 +43,7 @@ private slots:
     void workspacePersistsInVault();
     void messageBodiesPersistEncrypted();
     void documentVaultPersistence();
+    void keyringVaultUnlock();
 };
 
 void ControllerTests::initTestCase() {
@@ -613,6 +614,39 @@ void ControllerTests::documentVaultPersistence() {
         QVERIFY(c.removeVaultDocument(docId));
         QVERIFY(c.vaultDocuments().isEmpty());
         c.lockVault();
+    }
+    qputenv("SECURITOR_CONFIG_DIR", prev);
+}
+
+void ControllerTests::keyringVaultUnlock() {
+    if (!Keyring::available()) QSKIP("system keyring (Secret Service) not available");
+    if (infrastructure::BencAdapter::capabilities().memoryApi
+        != infrastructure::EncryptionAvailability::Available) {
+        QSKIP("BENC content encryption unavailable (not configured)");
+    }
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QByteArray prev = qgetenv("SECURITOR_CONFIG_DIR");
+    qputenv("SECURITOR_CONFIG_DIR", dir.path().toUtf8());
+    {
+        AppController c;
+        QVERIFY2(c.unlockVault("keyring-pw"), qPrintable(c.vaultError()));
+        c.setTheme("dark");
+        QVERIFY(c.saveSettings());
+        QVERIFY2(c.rememberVaultPassword("keyring-pw"), qPrintable(c.vaultError()));
+        c.lockVault();
+    }
+    {
+        AppController c;
+        QVERIFY2(c.unlockVaultFromKeyring(), qPrintable(c.vaultError()));
+        QCOMPARE(c.theme(), QStringLiteral("dark"));
+        c.forgetVaultPassword();
+    }
+    // After forgetting, keyring unlock fails but manual password still works.
+    {
+        AppController c;
+        QVERIFY(!c.unlockVaultFromKeyring());
+        QVERIFY2(c.unlockVault("keyring-pw"), qPrintable(c.vaultError()));
     }
     qputenv("SECURITOR_CONFIG_DIR", prev);
 }

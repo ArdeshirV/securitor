@@ -127,7 +127,7 @@ endif()
 
 # --- Tests (Qt Test only; core itself stays Qt-free) ---
 if(SECURITOR_BUILD_TESTS)
-  find_package(Qt6 REQUIRED COMPONENTS Test)
+  find_package(Qt6 REQUIRED COMPONENTS Test DBus)
   enable_testing()
   add_executable(securitor_core_tests tests/unit/test_core.cpp)
   target_link_libraries(securitor_core_tests PRIVATE securitor_core Qt6::Test)
@@ -137,9 +137,11 @@ if(SECURITOR_BUILD_TESTS)
     tests/unit/test_controller.cpp
     src/app/app_controller.cpp
     src/app/app_controller.hpp
+    src/app/keyring.cpp
+    src/app/keyring.hpp
   )
   target_include_directories(securitor_controller_tests PRIVATE src)
-  target_link_libraries(securitor_controller_tests PRIVATE securitor_core Qt6::Test)
+  target_link_libraries(securitor_controller_tests PRIVATE securitor_core Qt6::Test Qt6::DBus)
   add_test(NAME controller_unit COMMAND securitor_controller_tests)
 
   if(SECNET_ENABLED)
@@ -152,10 +154,11 @@ endif()
 
 # --- Qt Quick application ---
 if(SECURITOR_BUILD_GUI)
-  find_package(Qt6 6.5 REQUIRED COMPONENTS Quick QuickControls2 QuickDialogs2)
+  find_package(Qt6 6.5 REQUIRED COMPONENTS Quick QuickControls2 QuickDialogs2 DBus)
   add_executable(securitor
     src/main.cpp
     src/app/app_controller.cpp
+    src/app/keyring.cpp
     resources.qrc
   )
   target_include_directories(securitor PRIVATE src)
@@ -164,6 +167,7 @@ if(SECURITOR_BUILD_GUI)
     Qt6::Quick
     Qt6::QuickControls2
     Qt6::QuickDialogs2
+    Qt6::DBus
   )
   if(MSVC)
     set_target_properties(securitor PROPERTIES WIN32_EXECUTABLE TRUE)

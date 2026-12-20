@@ -148,3 +148,7 @@ Result: PASS 2/2
 ## 2026-12-20 (document persistence + libsecnet 0.2.22)
 - libsecnet `d7789aa` v0.2.22: build PASS, 16/16.
 - Config C (BENC 1.11.0 + SECNET 0.2.22): build 0 warnings, CTest 4/4; controller 23 passed; smoke clean.
+
+## 2026-12-20 (keyring)
+- Live Secret Service probe: store=1 lookup=1 clear=1.
+- Config A/B/C: 0 warnings; 3/3, 3/3, 4/4; controller_unit 24 passed (C); smoke clean.

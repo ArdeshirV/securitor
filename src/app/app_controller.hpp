@@ -16,6 +16,7 @@
 
 #include <QObject>
 #include <QTimer>
+#include "keyring.hpp"
 #include <QString>
 #include <QVariantList>
 #include <memory>
@@ -74,6 +75,7 @@ class AppController : public QObject {
     Q_PROPERTY(bool vaultLocked READ vaultLocked NOTIFY vaultChanged)
     Q_PROPERTY(QString vaultError READ vaultError NOTIFY vaultChanged)
     Q_PROPERTY(QVariantList vaultDocuments READ vaultDocuments NOTIFY vaultChanged)
+    Q_PROPERTY(bool keyringAvailable READ keyringAvailable CONSTANT)
     Q_PROPERTY(QVariantList workspaceItems READ workspaceItems NOTIFY workspaceChanged)
     Q_PROPERTY(QVariantList workspaceBreadcrumb READ workspaceBreadcrumb NOTIFY workspaceChanged)
     Q_PROPERTY(QString workspaceError READ workspaceError NOTIFY workspaceChanged)
@@ -135,6 +137,10 @@ public:
     QString appVersion() const;
 
     Q_INVOKABLE bool unlockVault(const QString &password);
+    Q_INVOKABLE bool rememberVaultPassword(const QString &password);
+    Q_INVOKABLE bool unlockVaultFromKeyring();
+    Q_INVOKABLE void forgetVaultPassword();
+    bool keyringAvailable() const { return Keyring::available(); }
     Q_INVOKABLE void lockVault();
     bool vaultLocked() const { return !vault_.isOpen(); }
     QString vaultError() const { return vaultError_; }
@@ -288,6 +294,7 @@ private:
     std::unique_ptr<DocumentStoreSqlite> documentStore_;
     QString vaultDocumentId_;
     QString vaultError_;
+    QString keyringPassword_;
     std::string commActiveConversation_;
     bool commPolling_ = false;
     QTimer *peerTimer_ = nullptr;

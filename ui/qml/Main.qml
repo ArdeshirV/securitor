@@ -151,12 +151,37 @@ ApplicationWindow {
                 wrapMode: Text.WordWrap
                 Layout.preferredWidth: 320
             }
+            CheckBox {
+                id: rememberCheck
+                text: "Remember password in system keyring"
+                enabled: app.keyringAvailable
+                font.pixelSize: app.fontSize
+            }
+            Label {
+                visible: !app.keyringAvailable
+                text: "System keyring not available; use password each time."
+                font.pixelSize: Math.max(10, app.fontSize - 2)
+                opacity: 0.8
+            }
             RowLayout {
                 spacing: 6
                 AppButton {
                     text: "Unlock"
                     onClicked: {
-                        if (app.unlockVault(vaultPassword.text)) {
+                        var pw = vaultPassword.text
+                        if (app.unlockVault(pw)) {
+                            if (rememberCheck.checked) app.rememberVaultPassword(pw)
+                            pw = ""
+                            vaultPassword.text = ""
+                            vaultDialog.close()
+                        }
+                    }
+                }
+                AppButton {
+                    text: "Unlock from Keyring"
+                    visible: app.keyringAvailable
+                    onClicked: {
+                        if (app.unlockVaultFromKeyring()) {
                             vaultPassword.text = ""
                             vaultDialog.close()
                         }
