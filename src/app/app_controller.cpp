@@ -602,6 +602,20 @@ bool AppController::openDocument(const QString &path) {
         setStatus(tr("Open failed: %1").arg(QString::fromStdString(err)));
         return false;
     }
+    // Binary files must not be presented as text documents.
+    {
+        size_t probe = std::min<size_t>(data.size(), 4096);
+        size_t nul = 0, ctrl = 0;
+        for (size_t i = 0; i < probe; ++i) {
+            unsigned char c = static_cast<unsigned char>(data[i]);
+            if (c == 0) ++nul;
+            else if (c < 0x09 || (c > 0x0D && c < 0x20)) ++ctrl;
+        }
+        if (probe > 0 && (nul > 0 || ctrl * 10 > probe)) {
+            setStatus(tr("Binary file not shown in text editor: %1").arg(path));
+            return false;
+        }
+    }
     // Convert RTF to plain text for editing
     std::string content = data;
     const std::string extStr = ext.toStdString();

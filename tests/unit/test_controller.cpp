@@ -29,6 +29,7 @@ private slots:
     void encryptDecryptFileWorkflow();
     void workspaceControllerFlow();
     void communicationControllerFlow();
+    void binaryFileRejectedByEditor();
 };
 
 void ControllerTests::initTestCase() {
@@ -222,6 +223,28 @@ void ControllerTests::communicationControllerFlow() {
     QCOMPARE(c.commMessages().size(), 1);
     QCOMPARE(c.commMessages()[0].toMap()["body"].toString(), QStringLiteral("hello"));
     QVERIFY(!c.commCreateIdentity("", "x").size()); // invalid name rejected
+}
+
+void ControllerTests::binaryFileRejectedByEditor() {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString bin = dir.filePath("data.bin");
+    {
+        QFile f(bin);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(QByteArray("AB\0CD\0EF", 8));
+    }
+    // Renamed with a text extension to exercise content guard, not extension check.
+    const QString fake = dir.filePath("fake.txt");
+    QVERIFY(QFile::copy(bin, fake));
+    AppController c;
+    QVERIFY(!c.openDocument(fake));
+    QVERIFY(c.statusMessage().contains("Binary"));
+    // Normal text still opens.
+    const QString txt = dir.filePath("ok.txt");
+    { QFile f(txt); QVERIFY(f.open(QIODevice::WriteOnly)); f.write("hello"); }
+    QVERIFY(c.openDocument(txt));
+    QCOMPARE(c.documentText(), QStringLiteral("hello"));
 }
 
 QTEST_GUILESS_MAIN(ControllerTests)
