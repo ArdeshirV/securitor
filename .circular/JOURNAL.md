@@ -186,3 +186,11 @@
 - Added `TextCodec` (UTF-8/UTF-16LE/UTF-16BE BOM detection, Latin-1 fallback when not valid UTF-8, encode/decode, lossless check). `TextDocument` tracks encoding; controller detects on open, encodes on save (refuses lossy Latin-1), exposes `documentEncoding` + ComboBox in EditorPage. Tests `textCodecRoundTrip`, `encodingDetectedAndPreserved`.
 - Found flakiness: the BENC integrity probe used an entropy heuristic that could pass under CTest (controller test caught corrupted `"secret pQyload"`), allowing corrupt encryption through. Replaced with deterministic differential partial-block probe (`benc_chacha20_xor` 64 vs 63 zero bytes must match; buggy → 63/63 differ, patched → 0/0) using public `benc_crypto.h` API. Verified: real BENC skips consistently (3 runs), patched temp copy passes all (controller 13/13, core 41/41).
 - Build/verification: default 3/3, BENC 3/3, SECNET 4/4, all 0 warnings; smoke clean.
+
+## 2026-12-20 — libsecnet 0.2.0 verified; non-blocking accept; fingerprint verification (I-09)
+- libsecnet HEAD `9a58f7f` (v0.2.0): build PASS, CTest 15/15 PASS; Securitor rebuilt: 0 warnings, CTest 4/4.
+- `SecnetTransport::runListen`: accept now polls in 50 ms slices (bounded by accept deadline) so `stop()`/`disconnect()` are not blocked for the full timeout when no peer connects.
+- Controller: `verifyPeerFingerprint` (normalizes colons/spaces, sets trust verified/mismatch/no-fingerprint), `peerTrust` property reset on fingerprint change, `reconnectToLastPeer` (stores last host/port/TLS params). Test `fingerprintVerificationState`.
+- CommunicationsPage: trust label, expected-fingerprint field + Verify button, Reconnect button.
+- I-09 closed (minimal pairing/fingerprint confirmation + reconnect).
+- Verified: default 3/3, BENC 3/3, SECNET 4/4, smoke clean, 0 warnings.

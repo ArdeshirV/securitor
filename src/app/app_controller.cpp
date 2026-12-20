@@ -176,6 +176,7 @@ AppController::AppController(QObject *parent)
             emit peerChanged();
         }
         if (st != peerState_ || fp != peerFingerprint_) {
+            if (fp != peerFingerprint_) peerTrust_ = fp.isEmpty() ? QString() : QStringLiteral("unverified");
             peerState_ = st;
             peerFingerprint_ = fp;
             emit peerChanged();
@@ -229,6 +230,10 @@ bool AppController::peerConnect(const QString &host, int port, const QString &ca
     SecnetTlsParams p;
     p.caFile = caFile.toStdString();
     p.serverName = serverName.toStdString();
+    lastConnectHost_ = host;
+    lastConnectPort_ = static_cast<uint16_t>(port);
+    lastConnectTls_ = p;
+    hadLastConnect_ = true;
     if (!transport_.connect(host.toStdString(), static_cast<uint16_t>(port), p, 5000, &err)) {
         peerError_ = QString::fromStdString(err);
         emit peerChanged();
@@ -287,6 +292,38 @@ bool AppController::peerReceiveFile(const QString &dir) {
     return true;
 }
 
+bool AppController::verifyPeerFingerprint(const QString &expected) {
+    QString normExpected = expected.trimmed().toLower();
+    normExpected.remove(':');
+    normExpected.remove(' ');
+    QString actual = peerFingerprint_.trimmed().toLower();
+    actual.remove(':');
+    actual.remove(' ');
+    if (actual.isEmpty() || normExpected.isEmpty()) {
+        peerTrust_ = QStringLiteral("no-fingerprint");
+        peerError_ = tr("No peer fingerprint to compare; connect to a peer first");
+        emit peerChanged();
+        return false;
+    }
+    const bool match = (normExpected == actual);
+    peerTrust_ = match ? QStringLiteral("verified") : QStringLiteral("mismatch");
+    if (!match) peerError_ = tr("Fingerprint mismatch: peer identity is NOT verified");
+    else peerError_.clear();
+    emit peerChanged();
+    return match;
+}
+
+bool AppController::reconnectToLastPeer() {
+    if (!hadLastConnect_) {
+        peerError_ = tr("No previous connection to reconnect");
+        emit peerChanged();
+        return false;
+    }
+    return peerConnect(lastConnectHost_, lastConnectPort_,
+                       QString::fromStdString(lastConnectTls_.caFile),
+                       QString::fromStdString(lastConnectTls_.serverName));
+}
+
 void AppController::peerDisconnect() {
     transport_.disconnect();
     emit peerChanged();
@@ -297,6 +334,7 @@ void AppController::peerStop() {
     transport_.stop();
     peerState_ = QString::fromStdString(transport_.state());
     discoveryStatus_.clear();
+    peerTrust_.clear();
     emit peerChanged();
 }
 

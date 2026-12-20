@@ -94,3 +94,7 @@ Result: PASS 2/2
 - Config A/B/C: 0 warnings; CTest 3/3, 3/3, 4/4.
 - Real BENC: probe fails deterministically → BENC tests skip consistently across 3 runs.
 - Patched temp BENC copy (/tmp/benc-patched, test-only): probe passes; core 41/41, controller 13/13 incl. file encrypt/decrypt round-trip and wrong-password/overwrite tests.
+
+## 2026-12-20 (libsecnet 0.2.0 + pairing)
+- libsecnet `9a58f7f` v0.2.0: build PASS, CTest 15/15 PASS.
+- Securitor Config A/B/C: 0 warnings; CTest 3/3, 3/3, 4/4; smoke clean; `controller_unit` 13 pass + 1 skip.

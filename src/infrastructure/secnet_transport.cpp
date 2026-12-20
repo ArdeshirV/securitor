@@ -290,8 +290,19 @@ struct SecnetTransport::Impl {
         }
         setState("Listening");
         emitEvent(SecnetEvent::Type::State, "Listening");
-        st = secnet_listener_accept(listener, c.timeoutMs, &conn);
+        // Poll accept in short slices so stop()/disconnect() are not blocked for
+        // the full accept timeout when no peer connects.
+        const auto acceptDeadline = std::chrono::steady_clock::now() +
+                                    std::chrono::milliseconds(c.timeoutMs);
+        st = SECNET_ERR_TIMEOUT;
+        while (!stopRequested.load()) {
+            st = secnet_listener_accept(listener, 50, &conn);
+            if (st == SECNET_OK) break;
+            if (st != SECNET_ERR_TIMEOUT) break;
+            if (std::chrono::steady_clock::now() >= acceptDeadline) break;
+        }
         if (st != SECNET_OK) {
+            if (stopRequested.load()) return;
             if (error) *error = std::string("accept: ") + secnet_status_string(st);
             return;
         }

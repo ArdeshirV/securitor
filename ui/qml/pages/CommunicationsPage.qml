@@ -46,6 +46,27 @@ Page {
                     Layout.fillWidth: true
                 }
                 Label {
+                    visible: app.peerTrust.length > 0
+                    text: "Trust: " + app.peerTrust
+                    font.bold: app.peerTrust === "mismatch"
+                    color: app.peerTrust === "mismatch" ? "#c0392b" : (app.peerTrust === "verified" ? "#1e8449" : "")
+                    Layout.fillWidth: true
+                }
+                RowLayout {
+                    spacing: 6
+                    TextField {
+                        id: expectedFpField
+                        Layout.fillWidth: true
+                        placeholderText: "Expected peer fingerprint (SHA-256)"
+                        font.pixelSize: app.fontSize
+                    }
+                    AppButton {
+                        text: "Verify Fingerprint"
+                        enabled: app.peerFingerprint.length > 0
+                        onClicked: app.verifyPeerFingerprint(expectedFpField.text)
+                    }
+                }
+                Label {
                     visible: app.peerError.length > 0
                     text: app.peerError
                     color: "#c0392b"
@@ -116,6 +137,7 @@ Page {
                         enabled: app.peerState === "Connected"
                         onClicked: app.peerReceiveMessage()
                     }
+                    AppButton { text: "Reconnect"; enabled: app.peerState !== "Connected"; onClicked: app.reconnectToLastPeer() }
                     AppButton { text: "Disconnect"; onClicked: app.peerDisconnect() }
                     AppButton { text: "Stop"; onClicked: app.peerStop() }
                 }

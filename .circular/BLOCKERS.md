@@ -10,8 +10,8 @@
 - Securitor action: Implement `src/infrastructure/benc_adapter.cpp` to wrap BENC public API behind Securitor-owned interface.
 
 ## B-002 — RESOLVED: libsecnet HEAD builds and is integrated
-- Affected dependency: libsecnet (`ArdeshirV/secnet`), HEAD `31dc9b7` (v0.1.1), verified 2026-12-20 in read-only temp exports `/tmp/sn6` (and `/tmp/sn5` at `f284a9f`).
-- Upstream verification (v0.1.1): clean configure+build PASS (no warnings); CTest 13/13 PASS. Securitor built against v0.1.1: 0 warnings, CTest 4/4 PASS incl. `secnet_transport` loopback TLS 1.3 message+file.
+- Affected dependency: libsecnet (`ArdeshirV/secnet`), HEAD `9a58f7f` (v0.2.0), verified 2026-12-20 in read-only temp exports `/tmp/sn6` (and `/tmp/sn5` at `f284a9f`).
+- Upstream verification (v0.2.0): clean configure+build PASS; CTest 15/15 PASS. Securitor built against v0.2.0: 0 warnings, CTest 4/4 PASS incl. `secnet_transport` 6 cases (TLS loopback message/file, discovery, relay).
 - Public API used by Securitor (real calls, no stubs): `secnet_create/start/stop/destroy`, `secnet_listen`, `secnet_listener_accept`, `secnet_connect`, `secnet_peer_create/set_connection/set_tls_context/get_info`, `secnet_session_create/establish/destroy`, `secnet_tls_config_init/tls_context_create/tls_context_destroy`, `secnet_connection_send_frame/recv_frame`, `secnet_file_config_init/file_create/file_run/get_info/destroy`, `secnet_context_poll`, `secnet_connection_close`, `secnet_status_string`, `secnet_version`.
 - Securitor integration: `SecnetTransport` (worker thread owns one `secnet_context_t`, blocking I/O off the UI thread, event queue drained on the UI thread via `QTimer`). TLS 1.3 loopback verified: connect/listen, session establish, fingerprint capture (client verifies server), framed message exchange, framed file transfer byte-for-byte, clean disconnect/stop. LAN discovery wired and loopback-verified (broadcast SNPD).
 - Verified limits: loopback only (not real LAN/WAN); discovery and relay APIs exist upstream but are not wired into Securitor (no UI); callbacks execute in worker thread, bridged via queue; single-thread-per-context contract respected.

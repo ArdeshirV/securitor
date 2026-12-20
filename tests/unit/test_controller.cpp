@@ -33,6 +33,7 @@ private slots:
     void binaryFileRejectedByEditor();
     void symlinkOutputRefused();
     void encodingDetectedAndPreserved();
+    void fingerprintVerificationState();
 };
 
 void ControllerTests::initTestCase() {
@@ -301,6 +302,18 @@ void ControllerTests::encodingDetectedAndPreserved() {
     QVERIFY(c.saveDocumentAs(asciiPath));
     QVERIFY(infrastructure::FileStore::readText(asciiPath.toStdString(), &raw, &err));
     QCOMPARE(raw, std::string("plain ascii"));
+}
+
+void ControllerTests::fingerprintVerificationState() {
+    AppController c;
+    QVERIFY(c.peerTrust().isEmpty());
+    // Without a connected peer, verification must fail explicitly.
+    QVERIFY(!c.verifyPeerFingerprint("aa:bb"));
+    QCOMPARE(c.peerTrust(), QStringLiteral("no-fingerprint"));
+    QVERIFY(!c.peerError().isEmpty());
+    // No previous connection -> reconnect refused honestly.
+    QVERIFY(!c.reconnectToLastPeer());
+    QVERIFY(c.peerError().contains("No previous connection"));
 }
 
 QTEST_GUILESS_MAIN(ControllerTests)

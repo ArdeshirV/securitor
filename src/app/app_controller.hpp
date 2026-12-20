@@ -74,6 +74,7 @@ class AppController : public QObject {
     Q_PROPERTY(QString peerFingerprint READ peerFingerprint NOTIFY peerChanged)
     Q_PROPERTY(QVariantList peerMessages READ peerMessages NOTIFY peerChanged)
     Q_PROPERTY(QString peerError READ peerError NOTIFY peerChanged)
+    Q_PROPERTY(QString peerTrust READ peerTrust NOTIFY peerChanged)
     Q_PROPERTY(QVariantList identities READ identities NOTIFY commChanged)
     Q_PROPERTY(QVariantList contacts READ contacts NOTIFY commChanged)
     Q_PROPERTY(QVariantList commMessages READ commMessages NOTIFY commChanged)
@@ -169,6 +170,8 @@ public:
     Q_INVOKABLE bool peerSendFile(const QString &path);
     Q_INVOKABLE bool peerReceiveFile(const QString &dir);
     Q_INVOKABLE void peerDisconnect();
+    Q_INVOKABLE bool verifyPeerFingerprint(const QString &expected);
+    Q_INVOKABLE bool reconnectToLastPeer();
     Q_INVOKABLE void peerStop();
     Q_INVOKABLE bool peerStartDiscovery(int discoveryPort, int servicePort, const QString &peerId);
     Q_INVOKABLE void peerStopDiscovery();
@@ -191,6 +194,7 @@ public:
     QString peerFingerprint() const { return peerFingerprint_; }
     QVariantList peerMessages() const { return peerMessages_; }
     QString peerError() const { return peerError_; }
+    QString peerTrust() const { return peerTrust_; }
     QVariantList identities() const;
     QVariantList contacts() const;
     QVariantList commMessages() const;
@@ -248,4 +252,9 @@ private:
     bool commPolling_ = false;
     QTimer *peerTimer_ = nullptr;
     QString discoveryStatus_;
+    QString peerTrust_;
+    QString lastConnectHost_;
+    uint16_t lastConnectPort_ = 0;
+    securitor::infrastructure::SecnetTlsParams lastConnectTls_;
+    bool hadLastConnect_ = false;
 };
