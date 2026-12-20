@@ -27,6 +27,7 @@ private slots:
     void closeModifiedTabRequiresDecision();
     void closeClearsSearchAndCursor();
     void encryptDecryptFileWorkflow();
+    void workspaceControllerFlow();
 };
 
 void ControllerTests::initTestCase() {
@@ -169,6 +170,38 @@ void ControllerTests::encryptDecryptFileWorkflow() {
     // Preflight lines mention approval state and paths.
     auto lines = c.fileCryptoPreflight("encrypt", inPath, encPath, true);
     QVERIFY(lines.size() >= 5);
+}
+
+void ControllerTests::workspaceControllerFlow() {
+    AppController c;
+    QVERIFY(c.workspaceCreateFolder("Docs"));
+    QCOMPARE(c.workspaceItems().size(), 1);
+    const QString folderId = c.workspaceItems()[0].toMap()["id"].toString();
+    c.workspaceOpenFolder(folderId);
+    QCOMPARE(c.workspaceBreadcrumb().size(), 2);
+    QVERIFY(c.workspaceCreateFile("note.txt", 42));
+    QCOMPARE(c.workspaceItems().size(), 1);
+    QCOMPARE(c.workspaceTotalSize(), qulonglong(42));
+    // Duplicate name rejected with error.
+    QVERIFY(!c.workspaceCreateFolder("note.txt"));
+    QVERIFY(!c.workspaceError().isEmpty());
+    // Delete active folder refused.
+    QVERIFY(!c.workspaceDelete(folderId));
+    // Up to root, then delete folder successfully.
+    QVERIFY(c.workspaceUp());
+    QVERIFY(c.workspaceDelete(folderId));
+    QCOMPARE(c.workspaceTotalSize(), qulonglong(0));
+    // Rename validation.
+    QVERIFY(c.workspaceCreateFolder("A"));
+    const QString a = c.workspaceItems()[0].toMap()["id"].toString();
+    QVERIFY(c.workspaceRename(a, "B"));
+    QVERIFY(!c.workspaceRename(a, "bad/name"));
+    // Search finds nested items.
+    c.workspaceOpenFolder(a);
+    QVERIFY(c.workspaceCreateFile("findme.md", 1));
+    c.setWorkspaceSearchQuery("findme");
+    QCOMPARE(c.workspaceItems().size(), 1);
+    c.setWorkspaceSearchQuery("");
 }
 
 QTEST_GUILESS_MAIN(ControllerTests)

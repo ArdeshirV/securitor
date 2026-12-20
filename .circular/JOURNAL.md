@@ -116,3 +116,10 @@
 - Updated CommunicationsPage text to reflect data-model availability and un-wired transport/persistence.
 - libsecnet re-audit (HEAD `e6f86e4`, read-only temp export): 48 public APIs incl. TLS/mTLS, session, discovery, relay, transfer, file. Default build fails `-Werror=stringop-truncation` (`src/core/peer.c:197,201`); with `-Werror` stripped 7/12 tests pass, TCP/TLS/transfer tests hang >15s. B-002 updated.
 - Verification: build PASS (BENC_ROOT); core_unit 39 passed + 1 skipped; controller_unit 8; gui_smoke PASS.
+
+## 2026-12-20 — Workspace controller + UI (in-memory)
+- Wired `WorkspaceModel` into `AppController`: `workspaceItems`, `workspaceBreadcrumb`, `workspaceOpenFolder`, `workspaceUp`, `workspaceCreateFolder`, `workspaceCreateFile`, `workspaceRename`, `workspaceDelete`, `workspaceSetSort`, `workspaceSearchQuery`, `workspaceError`, `workspaceTotalSize`, `workspaceEncrypted`; navigation restricted to folders; open folder cannot be deleted; validation errors surfaced without crash.
+- `WorkspacePage.qml`: breadcrumb navigation, new folder/file, search, sort combo, item list with Open/Delete, error label, explicit notice that workspace is in-memory only (no persistence/encryption yet).
+- Test: `workspaceControllerFlow` (create/navigate/duplicate reject/active-folder delete refusal/up/delete/rename validation/search).
+- Verification: BENC and no-BENC builds PASS; `core_unit` 39+1 skip, `controller_unit` 8+1 skip, `gui_smoke` PASS; `git diff --check` clean.
+- Dependency re-check: BENC HEAD unchanged (`a5af239`, B-003 stands); libsecnet HEAD `c396160` still fails `-Werror=stringop-truncation` in `src/core/peer.c:197,201`.

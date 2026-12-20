@@ -13,6 +13,7 @@ using namespace securitor;
 #include "securitor/infrastructure/secnet_adapter.hpp"
 
 #include <QDir>
+#include <algorithm>
 #include <QFileInfo>
 #include <QStandardPaths>
 
@@ -137,6 +138,9 @@ AppController::AppController(QObject *parent)
 
     if (!recentFilesStore_.initialize(&err) || !recentFilesStore_.load(&recentFilesCache_, &err)) {
         // Ignore errors
+    }
+    if (const auto *root = workspace_.root()) {
+        workspaceFolderId_ = root->id;
     }
 }
 
@@ -739,6 +743,160 @@ bool AppController::decryptFileTo(const QString &inputPath, const QString &outpu
     }
     setStatus(tr("Decrypted %1 bytes to %2").arg(r.outputBytes).arg(outputPath));
     return true;
+}
+
+namespace {
+
+core::SortKey sortKeyFromString(const std::string &key) {
+    if (key == "modified") return core::SortKey::Modified;
+    if (key == "size") return core::SortKey::Size;
+    if (key == "type") return core::SortKey::Type;
+    return core::SortKey::Name;
+}
+
+QVariantMap workspaceNodeToMap(const core::WorkspaceNode &n) {
+    QVariantMap m;
+    m["id"] = QString::fromStdString(n.id);
+    m["name"] = QString::fromStdString(n.name);
+    m["isFolder"] = n.type == core::NodeType::Folder;
+    m["size"] = static_cast<qulonglong>(n.size);
+    m["modified"] = static_cast<qlonglong>(n.modified);
+    m["encrypted"] = n.encrypted;
+    return m;
+}
+
+} // namespace
+
+QVariantList AppController::workspaceItems() const {
+    QVariantList out;
+    if (!workspaceSearchQuery_.trimmed().isEmpty()) {
+        for (const auto &n : workspace_.search(workspaceSearchQuery_.trimmed().toStdString())) {
+            out.append(workspaceNodeToMap(n));
+        }
+        return out;
+    }
+    const auto key = sortKeyFromString(workspaceSortKey_);
+    for (const auto &n : workspace_.list(workspaceFolderId_, key, workspaceSortAscending_)) {
+        out.append(workspaceNodeToMap(n));
+    }
+    return out;
+}
+
+QVariantList AppController::workspaceBreadcrumb() const {
+    QVariantList out;
+    std::vector<core::WorkspaceNode> chain;
+    std::string cur = workspaceFolderId_;
+    size_t guard = 0;
+    while (!cur.empty() && guard++ < core::WorkspaceModel::kMaxDepth + 2) {
+        const auto *n = workspace_.node(cur);
+        if (!n) break;
+        chain.push_back(*n);
+        if (!n->parentId.empty()) cur = n->parentId;
+        else break;
+    }
+    std::reverse(chain.begin(), chain.end());
+    for (const auto &n : chain) {
+        QVariantMap m;
+        m["id"] = QString::fromStdString(n.id);
+        m["name"] = n.name.empty() ? tr("Workspace") : QString::fromStdString(n.name);
+        out.append(m);
+    }
+    return out;
+}
+
+void AppController::workspaceOpenFolder(const QString &id) {
+    const auto *n = workspace_.node(id.toStdString());
+    if (!n || n->type != core::NodeType::Folder) {
+        workspaceError_ = tr("Not a folder");
+        emit workspaceChanged();
+        return;
+    }
+    workspaceFolderId_ = n->id;
+    workspaceError_.clear();
+    emit workspaceChanged();
+}
+
+bool AppController::workspaceUp() {
+    const auto *n = workspace_.node(workspaceFolderId_);
+    if (!n || n->parentId.empty()) return false;
+    workspaceFolderId_ = n->parentId;
+    workspaceError_.clear();
+    emit workspaceChanged();
+    return true;
+}
+
+bool AppController::workspaceCreateFolder(const QString &name) {
+    std::string err;
+    const auto id = workspace_.createFolder(workspaceFolderId_, name.toStdString(), &err);
+    if (id.empty()) {
+        workspaceError_ = QString::fromStdString(err.empty() ? "failed to create folder" : err);
+        emit workspaceChanged();
+        return false;
+    }
+    workspaceError_.clear();
+    emit workspaceChanged();
+    return true;
+}
+
+bool AppController::workspaceCreateFile(const QString &name, double sizeBytes) {
+    if (sizeBytes < 0) {
+        workspaceError_ = tr("File size must not be negative");
+        emit workspaceChanged();
+        return false;
+    }
+    std::string err;
+    // Unencrypted content storage is not integrated yet; files are recorded as not encrypted.
+    const auto id = workspace_.createFile(workspaceFolderId_, name.toStdString(),
+                                          static_cast<uint64_t>(sizeBytes), 0, false, &err);
+    if (id.empty()) {
+        workspaceError_ = QString::fromStdString(err.empty() ? "failed to create file" : err);
+        emit workspaceChanged();
+        return false;
+    }
+    workspaceError_.clear();
+    emit workspaceChanged();
+    return true;
+}
+
+bool AppController::workspaceRename(const QString &id, const QString &newName) {
+    std::string err;
+    if (!workspace_.rename(id.toStdString(), newName.toStdString(), &err)) {
+        workspaceError_ = QString::fromStdString(err.empty() ? "rename failed" : err);
+        emit workspaceChanged();
+        return false;
+    }
+    workspaceError_.clear();
+    emit workspaceChanged();
+    return true;
+}
+
+bool AppController::workspaceDelete(const QString &id) {
+    if (id.toStdString() == workspaceFolderId_) {
+        workspaceError_ = tr("Cannot delete the open folder");
+        emit workspaceChanged();
+        return false;
+    }
+    std::string err;
+    if (!workspace_.remove(id.toStdString(), &err)) {
+        workspaceError_ = QString::fromStdString(err.empty() ? "delete failed" : err);
+        emit workspaceChanged();
+        return false;
+    }
+    workspaceError_.clear();
+    emit workspaceChanged();
+    return true;
+}
+
+void AppController::setWorkspaceSearchQuery(const QString &q) {
+    if (workspaceSearchQuery_ == q) return;
+    workspaceSearchQuery_ = q;
+    emit workspaceChanged();
+}
+
+void AppController::workspaceSetSort(const QString &key, bool ascending) {
+    workspaceSortKey_ = key.toLower().toStdString();
+    workspaceSortAscending_ = ascending;
+    emit workspaceChanged();
 }
 
 QVariantList AppController::searchRecentFiles(const QString &query) {

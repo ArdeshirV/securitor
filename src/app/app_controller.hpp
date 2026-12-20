@@ -6,6 +6,7 @@
 #include "securitor/core/recent_files_store_sqlite.hpp"
 #include "securitor/core/settings.hpp"
 #include "securitor/core/text_document.hpp"
+#include "securitor/core/workspace_model.hpp"
 
 #include <QObject>
 #include <QString>
@@ -18,6 +19,7 @@ using securitor::core::TextDocument;
 using securitor::core::DocumentSession;
 using securitor::core::RecentFiles;
 using securitor::core::RecentFilesStoreSqlite;
+using securitor::core::WorkspaceModel;
 
 class AppController : public QObject {
     Q_OBJECT
@@ -54,6 +56,12 @@ class AppController : public QObject {
     Q_PROPERTY(QString secnetStatus READ secnetStatus CONSTANT)
     Q_PROPERTY(QString secnetDetail READ secnetDetail CONSTANT)
     Q_PROPERTY(QString appVersion READ appVersion CONSTANT)
+    Q_PROPERTY(QVariantList workspaceItems READ workspaceItems NOTIFY workspaceChanged)
+    Q_PROPERTY(QVariantList workspaceBreadcrumb READ workspaceBreadcrumb NOTIFY workspaceChanged)
+    Q_PROPERTY(QString workspaceError READ workspaceError NOTIFY workspaceChanged)
+    Q_PROPERTY(qulonglong workspaceTotalSize READ workspaceTotalSize NOTIFY workspaceChanged)
+    Q_PROPERTY(QString workspaceSearchQuery READ workspaceSearchQuery WRITE setWorkspaceSearchQuery NOTIFY workspaceChanged)
+    Q_PROPERTY(bool workspaceEncrypted READ workspaceEncrypted CONSTANT)
 
 public:
     explicit AppController(QObject *parent = nullptr);
@@ -127,6 +135,20 @@ public:
                                    const QString &password, bool overwriteApproved);
     Q_INVOKABLE QVariantList fileCryptoPreflight(const QString &kind, const QString &inputPath,
                                                  const QString &outputPath, bool overwriteApproved) const;
+    Q_INVOKABLE void workspaceOpenFolder(const QString &id);
+    Q_INVOKABLE bool workspaceUp();
+    Q_INVOKABLE bool workspaceCreateFolder(const QString &name);
+    Q_INVOKABLE bool workspaceCreateFile(const QString &name, double sizeBytes);
+    Q_INVOKABLE bool workspaceRename(const QString &id, const QString &newName);
+    Q_INVOKABLE bool workspaceDelete(const QString &id);
+    Q_INVOKABLE void workspaceSetSort(const QString &key, bool ascending);
+    QString workspaceSearchQuery() const { return workspaceSearchQuery_; }
+    void setWorkspaceSearchQuery(const QString &q);
+    QVariantList workspaceItems() const;
+    QVariantList workspaceBreadcrumb() const;
+    QString workspaceError() const { return workspaceError_; }
+    qulonglong workspaceTotalSize() const { return workspace_.totalSize(); }
+    bool workspaceEncrypted() const { return false; }
     RecentFiles recentFiles() const;
     QVariantList recentFilesForQml() const;
 
@@ -140,6 +162,7 @@ signals:
     void cursorMoveRequested(int position);
     void cursorChanged();
     void searchMatchChanged();
+    void workspaceChanged();
 
 private:
     void setStatus(const QString &msg);
@@ -155,4 +178,10 @@ private:
     int cursorColumn_ = 1;
     int searchMatchStart_ = -1;
     int searchMatchLength_ = 0;
+    WorkspaceModel workspace_;
+    std::string workspaceFolderId_;
+    QString workspaceSearchQuery_;
+    QString workspaceError_;
+    std::string workspaceSortKey_ = "name";
+    bool workspaceSortAscending_ = true;
 };

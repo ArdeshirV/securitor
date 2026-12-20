@@ -51,3 +51,8 @@ Result: PASS 2/2
 - BENC_ROOT build: configure + build PASS; CTest 3/3 PASS (`core_unit` 39 passed + 1 skipped BENC defect, `controller_unit` 8 (7 pass + 1 skip), `gui_smoke`).
 - no-BENC build (fresh out-of-tree): configure + build PASS; CTest 3/3 PASS.
 - libsecnet HEAD `e6f86e4` temp export: default build FAIL (-Werror); wrapper-compiler build PASS; 7/12 tests PASS, 4 hang >15s.
+
+## 2026-12-20 (workspace increment)
+- BENC_ROOT build PASS; no-BENC out-of-tree build PASS.
+- CTest 3/3 PASS both: `core_unit` 39 pass + 1 skip (BENC defect), `controller_unit` 8 pass + 1 skip (BENC defect), `gui_smoke` PASS.
+- `git diff --check` clean.

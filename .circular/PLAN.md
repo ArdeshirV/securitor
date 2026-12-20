@@ -29,7 +29,7 @@ Statuses: NOT_STARTED / READY / IN_PROGRESS / BLOCKED / COMPLETED / CANCELLED / 
 - [COMPLETED] BENC adapter cleanup: guarded implementation, runtime version from `benc_version()`, no hardcoded version claim, no unused opts/const_cast/includes.
 - [COMPLETED] T-009a Multi-document tab session in core (`DocumentSession`) + QML tabs (core_unit + gui_smoke PASS).
 - [COMPLETED] T-009b SQLite integration into AppController (migration from TSV to SQLite, TSV→SQLite migration for recent files and settings).
-- [PARTIAL] T-010 Workspace domain model (`WorkspaceModel`: opaque IDs, folder hierarchy up to depth 64, create/rename/move/copy/remove, duplicate/name/cycle/depth validation, list/sort/search/total size) — unit tests PASS. Encrypted metadata persistence/UI integration depends on BENC (B-001).
+- [PARTIAL] T-010 Workspace domain model (`WorkspaceModel`) + controller wiring and `WorkspacePage` UI: in-memory browse/create folder/file/rename/delete/search/sort/breadcrumb/size; no persistence. Encrypted persistence blocked by B-003.
 - [COMPLETED] T-011 Recent files list (no secrets/plaintext; serialization/pin/search/remove PASS).
 - [COMPLETED] T-012 Logging/error foundation (`core::Logger`, line-sanitized, level-filtered, init in app; logger unit test PASS). Error handling via DocumentState + status messages.
 
@@ -39,8 +39,8 @@ Statuses: NOT_STARTED / READY / IN_PROGRESS / BLOCKED / COMPLETED / CANCELLED / 
 - [PARTIAL] T-015 Explicit approval workflow: `fileCryptoPreflight` + QML confirmation dialog (input/output/plaintext/overwrite) implemented; execution blocked by B-003.
 
 ## Milestone 5 — Encrypted Workspace
-- [READY] T-016 Workspace create/lock/folders/import/export/backup (depends T-010, T-013).
-- [READY] T-017 Workspace metadata privacy (opaque physical names/encrypted index) (depends T-013).
+- [BLOCKED] T-016 Encrypted workspace create/lock/import/export/backup (B-003). In-memory hierarchy operations implemented.
+- [BLOCKED] T-017 Workspace metadata privacy (B-003). Opaque IDs implemented in model; encrypted metadata store pending.
 
 ## Milestone 6 — Document Editor
 - [PARTIAL] T-018 Document editor: TXT/Markdown/RTF open/save, multi-tab, Markdown preview, line-ending preservation, line-number gutter, tab size, wrap, font size/theme, cursor line/column; RTF save-state and destination-group parsing fixed (F-002/F-003). RTF formatting limitations documented.

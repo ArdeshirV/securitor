@@ -11,31 +11,139 @@ Page {
         anchors.fill: parent
         spacing: 10
 
-        Label {
-            text: "Encrypted Workspace"
-            font.bold: true
-            font.pixelSize: app.fontSize + 4
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
+            Label {
+                text: "Workspace"
+                font.bold: true
+                font.pixelSize: app.fontSize + 4
+                Layout.fillWidth: true
+            }
+            AppButton { text: "Up"; onClicked: app.workspaceUp() }
         }
+
+        Flickable {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 30
+            clip: true
+            contentWidth: crumbRow.width
+            contentHeight: 30
+            flickableDirection: Flickable.HorizontalFlick
+            Row {
+                id: crumbRow
+                spacing: 4
+                Repeater {
+                    model: app.workspaceBreadcrumb
+                    AppButton {
+                        text: modelData.name
+                        onClicked: app.workspaceOpenFolder(modelData.id)
+                    }
+                }
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
+            TextField {
+                id: newFolderName
+                Layout.fillWidth: true
+                placeholderText: "New folder name"
+                font.pixelSize: app.fontSize
+            }
+            AppButton {
+                text: "New Folder"
+                onClicked: {
+                    if (app.workspaceCreateFolder(newFolderName.text)) newFolderName.text = ""
+                }
+            }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
+            TextField {
+                id: newFileName
+                Layout.fillWidth: true
+                placeholderText: "New file name"
+                font.pixelSize: app.fontSize
+            }
+            SpinBox {
+                id: newFileSize
+                from: 0
+                to: 1000000000
+                value: 0
+            }
+            AppButton {
+                text: "New File"
+                onClicked: {
+                    if (app.workspaceCreateFile(newFileName.text, newFileSize.value)) newFileName.text = ""
+                }
+            }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
+            TextField {
+                Layout.fillWidth: true
+                placeholderText: "Search workspace"
+                text: app.workspaceSearchQuery
+                onTextChanged: app.workspaceSearchQuery = text
+                font.pixelSize: app.fontSize
+            }
+            ComboBox {
+                id: sortBox
+                model: ["Name", "Modified", "Size", "Type"]
+                onActivated: app.workspaceSetSort(model[index], true)
+            }
+        }
+
         Label {
-            text: "Workspace creation, folder hierarchy, metadata protection, locking, import/export and backup are not available yet because content encryption through BENC is blocked (B-001)."
+            visible: app.workspaceError.length > 0
+            text: app.workspaceError
+            color: "#c0392b"
             wrapMode: Text.WordWrap
-            font.pixelSize: app.fontSize
             Layout.fillWidth: true
         }
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 1
-            color: app.theme === "dark" ? "#333a45" : "#d0d5dd"
-        }
         Label {
-            text: "BENC capability: " + app.bencStatus
-            font.bold: true
-        }
-        Label {
-            text: app.bencDetail
+            text: "In-memory workspace only. Items are not persisted or encrypted until BENC encryption and an encrypted metadata store are available (B-003)."
+            font.pixelSize: Math.max(10, app.fontSize - 2)
+            opacity: 0.8
             wrapMode: Text.WordWrap
             Layout.fillWidth: true
         }
-        Item { Layout.fillHeight: true }
+
+        ListView {
+            id: items
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+            model: app.workspaceItems
+            delegate: RowLayout {
+                width: items.width
+                spacing: 6
+                Label {
+                    Layout.fillWidth: true
+                    text: (modelData.isFolder ? "[dir] " : "[file] ") + modelData.name +
+                          (modelData.isFolder ? "" : "  (" + modelData.size + " bytes)")
+                    elide: Text.ElideMiddle
+                    font.pixelSize: app.fontSize
+                }
+                AppButton {
+                    visible: modelData.isFolder
+                    text: "Open"
+                    onClicked: app.workspaceOpenFolder(modelData.id)
+                }
+                AppButton {
+                    text: "Delete"
+                    onClicked: app.workspaceDelete(modelData.id)
+                }
+            }
+        }
+
+        Label {
+            text: "Total size: " + app.workspaceTotalSize + " bytes"
+            font.pixelSize: Math.max(10, app.fontSize - 2)
+        }
     }
 }

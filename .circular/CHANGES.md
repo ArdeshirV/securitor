@@ -20,3 +20,8 @@
 - F-008: modified tab close Save/Discard/Cancel + state reset.
 - BENC adapter cleanup (runtime version, no hardcoded version, no unused code/const_cast).
 - New `securitor_controller_tests` target; core tests extended (38 cases); docs/CI updated.
+
+## 2026-12-20 — Workspace UI + communication core + SMS payload
+- Workspace controller and `WorkspacePage` UI (in-memory operations only, honest notice).
+- `CommunicationModel`, `SmsPayload` core modules with unit tests.
+- `BencAdapter` integrity probe; `FileEncryption` and FilesPage approval dialog (gated by B-003).
