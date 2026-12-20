@@ -223,6 +223,51 @@ Page {
 
         GroupBox {
             Layout.fillWidth: true
+            title: "Relay (opaque forwarding; TLS stays end-to-end)"
+            ColumnLayout {
+                anchors.fill: parent
+                spacing: 6
+                RowLayout {
+                    spacing: 6
+                    TextField {
+                        id: relayPortField
+                        Layout.preferredWidth: 110
+                        placeholderText: "Relay port"
+                        text: "47900"
+                        font.pixelSize: app.fontSize
+                    }
+                    AppButton {
+                        text: "Start Relay"
+                        enabled: app.peerAvailable
+                        onClicked: app.peerStartRelay(parseInt(relayPortField.text))
+                    }
+                    AppButton { text: "Stop Relay"; onClicked: app.peerStopRelay() }
+                }
+                RowLayout {
+                    spacing: 6
+                    TextField {
+                        id: relayRoomField
+                        Layout.fillWidth: true
+                        placeholderText: "Room"
+                        text: "room1"
+                        font.pixelSize: app.fontSize
+                    }
+                    CheckBox {
+                        id: relayServerRole
+                        text: "TLS server role"
+                        font.pixelSize: app.fontSize
+                    }
+                    AppButton {
+                        text: "Connect via Relay"
+                        enabled: app.peerAvailable
+                        onClicked: app.peerConnectRelay(hostField.text, parseInt(portField.text), relayRoomField.text, caField.text, certField.text, keyField.text, relayServerRole.checked)
+                    }
+                }
+            }
+        }
+
+        GroupBox {
+            Layout.fillWidth: true
             title: "Identities & Messages (local application model)"
             ColumnLayout {
                 anchors.fill: parent

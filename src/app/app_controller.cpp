@@ -331,6 +331,68 @@ void AppController::peerStopDiscovery() {
     emit peerChanged();
 }
 
+bool AppController::peerStartRelay(int port) {
+    if (!SecnetTransport::available()) {
+        peerError_ = QString::fromStdString(SecnetTransport::unavailableReason());
+        emit peerChanged();
+        return false;
+    }
+    std::string err;
+    if (!transport_.running() && !transport_.start(&err)) {
+        peerError_ = QString::fromStdString(err);
+        emit peerChanged();
+        return false;
+    }
+    if (!transport_.startRelay(static_cast<uint16_t>(port), &err)) {
+        peerError_ = QString::fromStdString(err);
+        emit peerChanged();
+        return false;
+    }
+    peerError_.clear();
+    if (peerTimer_) peerTimer_->start();
+    emit peerChanged();
+    return true;
+}
+
+void AppController::peerStopRelay() {
+    transport_.stopRelay();
+    emit peerChanged();
+}
+
+bool AppController::peerConnectRelay(const QString &host, int port, const QString &room,
+                                     const QString &caFile, const QString &certFile,
+                                     const QString &keyFile, bool tlsIsServer) {
+    if (!SecnetTransport::available()) {
+        peerError_ = QString::fromStdString(SecnetTransport::unavailableReason());
+        emit peerChanged();
+        return false;
+    }
+    std::string err;
+    if (!transport_.running() && !transport_.start(&err)) {
+        peerError_ = QString::fromStdString(err);
+        emit peerChanged();
+        return false;
+    }
+    SecnetTlsParams p;
+    if (tlsIsServer) {
+        p.certFile = certFile.toStdString();
+        p.keyFile = keyFile.toStdString();
+    } else {
+        p.caFile = caFile.toStdString();
+        p.serverName = "localhost";
+    }
+    if (!transport_.connectRelay(host.toStdString(), static_cast<uint16_t>(port),
+                                 room.toStdString(), p, tlsIsServer, 5000, &err)) {
+        peerError_ = QString::fromStdString(err);
+        emit peerChanged();
+        return false;
+    }
+    peerError_.clear();
+    if (peerTimer_) peerTimer_->start();
+    emit peerChanged();
+    return true;
+}
+
 QVariantList AppController::discoveredPeers() const {
     QVariantList out;
     for (const auto &p : transport_.discoveredPeers()) {

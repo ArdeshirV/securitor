@@ -40,9 +40,10 @@ struct SecnetTransport::Impl {
     bool established = false;
     std::string peerFingerprint;
     secnet_discovery_t *discovery = nullptr;
+    secnet_relay_t *relay = nullptr;
     std::vector<SecnetDiscoveredPeer> discoveredPeers;
 
-    enum class Cmd { Listen, Connect, SendMessage, ReceiveMessage, SendFile, RecvFile, StartDiscovery, StopDiscovery, Disconnect, Shutdown };
+    enum class Cmd { Listen, Connect, ConnectRelay, SendMessage, ReceiveMessage, SendFile, RecvFile, StartDiscovery, StopDiscovery, StartRelay, StopRelay, Disconnect, Shutdown };
     struct Command {
         Cmd kind = Cmd::Shutdown;
         uint16_t port = 0;
@@ -53,6 +54,7 @@ struct SecnetTransport::Impl {
         uint16_t discoveryPort = 0;
         uint16_t servicePort = 0;
         bool enableBroadcast = true;
+        bool tlsIsServer = false;
     };
 
     std::mutex mutex;
@@ -106,6 +108,54 @@ struct SecnetTransport::Impl {
         self->emitEvent(SecnetEvent::Type::PeerDiscovered, std::string(p->peer_id),
                         std::string(p->endpoint.host) + ":" + std::to_string(p->endpoint.port),
                         isNew ? 1 : 0);
+    }
+
+    void stopRelayLocked() {
+        if (relay) {
+            secnet_relay_stop(relay);
+            relay = nullptr;
+        }
+    }
+
+    void runStartRelay(const Command &c, std::string *error) {
+        if (relay) { secnet_relay_stop(relay); relay = nullptr; }
+        secnet_relay_config_t rc;
+        secnet_relay_config_init(&rc);
+        rc.bind_host = "0.0.0.0";
+        rc.port = c.port;
+        rc.max_pairs = 16;
+        secnet_relay_t *r = nullptr;
+        secnet_status_t st = secnet_relay_start(ctx, &rc, &r);
+        if (st != SECNET_OK) {
+            if (error) *error = std::string("relay: ") + secnet_status_string(st);
+            return;
+        }
+        relay = r;
+        emitEvent(SecnetEvent::Type::State, "RelayListening");
+    }
+
+    void runStopRelay() {
+        stopRelayLocked();
+        emitEvent(SecnetEvent::Type::State, "RelayStopped");
+    }
+
+    void runConnectRelay(const Command &c, std::string *error) {
+        secnet_endpoint_t ep;
+        std::memset(&ep, 0, sizeof ep);
+        std::snprintf(ep.host, sizeof ep.host, "%s", c.host.c_str());
+        ep.port = c.port;
+        secnet_status_t st = secnet_connection_connect_relay(ctx, &ep, c.text.c_str(),
+                                                             c.timeoutMs, &conn);
+        if (st != SECNET_OK) {
+            if (error) *error = std::string("connect relay: ") + secnet_status_string(st);
+            return;
+        }
+        if (secnet_peer_create(ctx, &ep, &peer) != SECNET_OK ||
+            secnet_peer_set_connection(peer, conn) != SECNET_OK) {
+            if (error) *error = "failed to create relay peer";
+            return;
+        }
+        doHandshake(c.tlsIsServer, c.tlsParams, c.timeoutMs, error);
     }
 
     void stopDiscoveryLocked() {
@@ -385,6 +435,9 @@ struct SecnetTransport::Impl {
             case Cmd::RecvFile: runRecvFile(c, &err); break;
             case Cmd::StartDiscovery: runStartDiscovery(c, &err); break;
             case Cmd::StopDiscovery: runStopDiscovery(); break;
+            case Cmd::StartRelay: runStartRelay(c, &err); break;
+            case Cmd::StopRelay: runStopRelay(); break;
+            case Cmd::ConnectRelay: runConnectRelay(c, &err); break;
             case Cmd::Disconnect:
                 closeHandles();
                 setState("Disconnected");
@@ -407,11 +460,15 @@ struct SecnetTransport::Impl {
             if (discovery) {
                 (void)secnet_discovery_poll(discovery, 0);
             }
+            if (relay) {
+                (void)secnet_relay_poll(relay, 0);
+            }
             std::unique_lock<std::mutex> lock(mutex);
             cv.wait_for(lock, std::chrono::milliseconds(10),
                         [this] { return stopRequested.load() || !commands.empty(); });
         }
         stopDiscoveryLocked();
+        stopRelayLocked();
         closeHandles();
         if (ctx) {
             secnet_stop(ctx);
@@ -653,6 +710,56 @@ std::vector<SecnetDiscoveredPeer> SecnetTransport::discoveredPeers() const {
     out = impl_->discoveredPeers;
 #endif
     return out;
+}
+
+bool SecnetTransport::startRelay(uint16_t port, std::string *error) {
+#if defined(SECURITOR_HAVE_SECNET)
+    if (!running()) { if (error) *error = "transport not started"; return false; }
+    Impl::Command c;
+    c.kind = Impl::Cmd::StartRelay;
+    c.port = port;
+    { std::lock_guard<std::mutex> lock(impl_->mutex); impl_->commands.push_back(std::move(c)); }
+    impl_->cv.notify_all();
+    return true;
+#else
+    (void)port;
+    if (error) *error = unavailableReason();
+    return false;
+#endif
+}
+
+void SecnetTransport::stopRelay() {
+#if defined(SECURITOR_HAVE_SECNET)
+    if (!running()) return;
+    Impl::Command c;
+    c.kind = Impl::Cmd::StopRelay;
+    { std::lock_guard<std::mutex> lock(impl_->mutex); impl_->commands.push_back(std::move(c)); }
+    impl_->cv.notify_all();
+#endif
+}
+
+bool SecnetTransport::connectRelay(const std::string &relayHost, uint16_t relayPort,
+                                   const std::string &room, const SecnetTlsParams &tls,
+                                   bool tlsIsServer, uint32_t timeoutMs,
+                                   std::string *error) {
+#if !defined(SECURITOR_HAVE_SECNET)
+    (void)relayHost; (void)relayPort; (void)room; (void)tls; (void)tlsIsServer; (void)timeoutMs;
+    if (error) *error = unavailableReason();
+    return false;
+#else
+    if (!running()) { if (error) *error = "transport not started"; return false; }
+    Impl::Command c;
+    c.kind = Impl::Cmd::ConnectRelay;
+    c.host = relayHost;
+    c.port = relayPort;
+    c.text = room;
+    c.tlsParams = tls;
+    c.tlsIsServer = tlsIsServer;
+    c.timeoutMs = timeoutMs;
+    { std::lock_guard<std::mutex> lock(impl_->mutex); impl_->commands.push_back(std::move(c)); }
+    impl_->cv.notify_all();
+    return true;
+#endif
 }
 
 void SecnetTransport::disconnect() {

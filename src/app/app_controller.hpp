@@ -168,6 +168,11 @@ public:
     Q_INVOKABLE void peerStop();
     Q_INVOKABLE bool peerStartDiscovery(int discoveryPort, int servicePort, const QString &peerId);
     Q_INVOKABLE void peerStopDiscovery();
+    Q_INVOKABLE bool peerStartRelay(int port);
+    Q_INVOKABLE void peerStopRelay();
+    Q_INVOKABLE bool peerConnectRelay(const QString &host, int port, const QString &room,
+                                      const QString &caFile, const QString &certFile,
+                                      const QString &keyFile, bool tlsIsServer);
     QVariantList discoveredPeers() const;
     QString discoveryStatus() const { return discoveryStatus_; }
     Q_INVOKABLE QString commCreateIdentity(const QString &name, const QString &fingerprint);

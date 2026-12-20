@@ -81,3 +81,8 @@ Result: PASS 2/2
 ## 2026-12-20 (security hardening)
 - Config A/B/C: build 0 warnings; CTest 3/3, 3/3, 4/4 PASS; `controller_unit` 11 pass + 1 skip.
 - libsecnet HEAD `9bffeb3`: build PASS, CTest 15/15 PASS.
+
+## 2026-12-20 (relay)
+- libsecnet `9bffeb3` temp export: build PASS, CTest 15/15 PASS.
+- Securitor Config C (SECNET_ROOT=/tmp/sn8): build PASS 0 warnings; CTest 4/4 PASS; `secnet_transport` 6 cases incl. relayTlsMessageRoundTrip.
+- Config A/B: 3/3 PASS, 0 warnings.

@@ -14,7 +14,7 @@ SecnetStatus SecnetAdapter::status() {
     s.tlsAvailable = true;        // Securitor wires TLS 1.3 session/messaging
     s.transferAvailable = true;   // Securitor wires framed file transfer
     s.discoveryAvailable = true;  // IPv4 UDP broadcast SNPD discovery wired (not authentication)
-    s.detail = "libsecnet linked: TLS 1.3 session/messaging/framed file transfer implemented in Securitor (worker thread). Loopback verified. Discovery wired (IPv4 UDP broadcast, not authentication); relay API present upstream but not wired; real LAN/WAN not verified.";
+    s.detail = "libsecnet linked: TLS 1.3 session/messaging/framed file transfer implemented in Securitor (worker thread). Loopback verified. Discovery wired (IPv4 UDP broadcast, not authentication); relay wired (opaque forwarding, TLS end-to-end, loopback verified); real LAN/WAN not verified.";
 #else
     s.compiled = false;
     s.version = "not linked";

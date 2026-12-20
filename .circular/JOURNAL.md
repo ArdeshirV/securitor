@@ -166,3 +166,10 @@
 - `AppController::openDocument`: refuses documents larger than 16 MiB (in-memory editing bound) with honest status message.
 - libsecnet HEAD re-verified (`9bffeb3`): build PASS, 15/15 tests. Securitor Config C rebuild: 0 warnings, 4/4 tests.
 - Verified: no-BENC 3/3, BENC 3/3, secnet 4/4; 0 warnings.
+
+## 2026-12-20 — Relay wired (opaque forwarding, TLS end-to-end)
+- `SecnetTransport`: `startRelay/stopRelay/connectRelay` + relay polling on worker thread.
+- Controller: `peerStartRelay/peerStopRelay/peerConnectRelay`.
+- CommunicationsPage: relay group (start/stop, room, TLS role, connect via relay).
+- Test `relayTlsMessageRoundTrip`: relay + TLS server/client via relay room, message round-trip — PASS.
+- libsecnet HEAD `9bffeb3` verified 15/15. All configs 0 warnings; no-deps 3/3, BENC 3/3, secnet 4/4 (6 transport cases).

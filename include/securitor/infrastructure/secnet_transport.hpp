@@ -71,6 +71,15 @@ public:
     void stopDiscovery();
     std::vector<SecnetDiscoveredPeer> discoveredPeers() const;
 
+    // Relay (opaque byte forwarding; TLS remains end-to-end between peers).
+    bool startRelay(uint16_t port, std::string *error = nullptr);
+    void stopRelay();
+    // Connect to a relay room. tlsIsServer selects the TLS role of this endpoint.
+    bool connectRelay(const std::string &relayHost, uint16_t relayPort,
+                      const std::string &room, const SecnetTlsParams &tls,
+                      bool tlsIsServer, uint32_t timeoutMs = 5000,
+                      std::string *error = nullptr);
+
     void disconnect();
 
     std::vector<SecnetEvent> pollEvents();

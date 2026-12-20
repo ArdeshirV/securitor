@@ -50,6 +50,7 @@ private slots:
     void availability();
     void tlsMessageAndFileRoundTrip();
     void lanDiscoveryLoopback();
+    void relayTlsMessageRoundTrip();
 };
 
 void SecnetTransportTests::availability() {
@@ -177,6 +178,65 @@ void SecnetTransportTests::lanDiscoveryLoopback() {
     b.stop();
     QVERIFY2(aFound, "A did not discover B");
     QVERIFY2(bFound, "B did not discover A");
+}
+
+void SecnetTransportTests::relayTlsMessageRoundTrip() {
+    if (!SecnetTransport::available()) QSKIP("libsecnet not linked (set SECNET_ROOT)");
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    std::string ca, cert, key;
+    QVERIFY2(generateCerts(dir.path(), &ca, &cert, &key), "openssl cert generation failed");
+
+    SecnetTlsParams serverTls;
+    serverTls.certFile = cert;
+    serverTls.keyFile = key;
+    SecnetTlsParams clientTls;
+    clientTls.caFile = ca;
+    clientTls.serverName = "localhost";
+
+    const uint16_t relayPort = static_cast<uint16_t>(49700 + (QCoreApplication::applicationPid() % 150));
+
+    SecnetTransport relay;
+    SecnetTransport server;   // TLS server behind relay
+    SecnetTransport client;   // TLS client behind relay
+    std::string err;
+    QVERIFY2(relay.start(&err), err.c_str());
+    QVERIFY2(relay.startRelay(relayPort, &err), err.c_str());
+    QTest::qWait(150);
+    QVERIFY2(server.start(&err), err.c_str());
+    QVERIFY2(client.start(&err), err.c_str());
+    QVERIFY2(server.connectRelay("127.0.0.1", relayPort, "room1", serverTls, true, 5000, &err), err.c_str());
+    QTest::qWait(100);
+    QVERIFY2(client.connectRelay("127.0.0.1", relayPort, "room1", clientTls, false, 5000, &err), err.c_str());
+
+    auto waitState = [](SecnetTransport &t, const std::string &want, int ms) {
+        for (int i = 0; i < ms / 20; ++i) {
+            if (t.state() == want) return true;
+            QTest::qWait(20);
+        }
+        return t.state() == want;
+    };
+    QVERIFY2(waitState(client, "Connected", 8000), client.state().c_str());
+    QVERIFY2(waitState(server, "Connected", 8000), server.state().c_str());
+
+    QVERIFY2(client.sendMessage("hello via relay", &err), err.c_str());
+    QVERIFY2(server.receiveMessage(5000, &err), err.c_str());
+    QString received;
+    for (int i = 0; i < 200 && received.isEmpty(); ++i) {
+        for (const auto &ev : server.pollEvents()) {
+            if (ev.type == SecnetEvent::Type::Message) received = QString::fromStdString(ev.message);
+        }
+        QTest::qWait(20);
+    }
+    QCOMPARE(received, QStringLiteral("hello via relay"));
+
+    client.disconnect();
+    server.disconnect();
+    QTest::qWait(150);
+    relay.stopRelay();
+    relay.stop();
+    server.stop();
+    client.stop();
 }
 
 QTEST_GUILESS_MAIN(SecnetTransportTests)
