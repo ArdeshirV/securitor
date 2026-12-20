@@ -1770,6 +1770,8 @@ bool AppController::workspaceImportFile(const QString &name, const QString &sour
     std::string sealed;
     if (!vault_.seal(content, &sealed, &err) || !workspaceStore_->saveContent(id, sealed, &err) ||
         !saveWorkspace(&err)) {
+        // Roll back: remove sealed content row and model node (no orphan).
+        workspaceStore_->removeContent(id, nullptr);
         workspace_.remove(id);
         workspaceError_ = tr("Encrypted content store failed: %1").arg(QString::fromStdString(err));
         emit workspaceChanged();
@@ -1840,8 +1842,11 @@ bool AppController::workspaceSaveFile() {
         emit workspaceChanged();
         return false;
     }
+    const auto *node = workspace_.node(workspaceFileId_.toStdString());
+    const uint64_t prevSize = node ? node->size : 0;
     workspace_.setFileSize(workspaceFileId_.toStdString(), doc->content().size());
     if (!saveWorkspace(&err)) {
+        workspace_.setFileSize(workspaceFileId_.toStdString(), prevSize);
         workspaceError_ = tr("Vault persist failed: %1").arg(QString::fromStdString(err));
         emit workspaceChanged();
         return false;

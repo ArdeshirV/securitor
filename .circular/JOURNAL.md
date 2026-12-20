@@ -292,3 +292,7 @@
 - Auto-lock: C++ `QTimer` in AppController (configurable `autoLockMinutes`, single-shot, reset on user activity via `notifyUserActivity`, applyBuffer/text cursor hooks, QML TapHandler; immediate lock on `QGuiApplication::applicationStateChanged` non-active; `setAutoLockOverrideMs` for tests). Test `autoLockTimeoutLocksVault` (timeout locks; activity resets; lock stops timer).
 - Clipboard security: `ClipboardGuard` (records exact content Securitor copied; `takeIfOwned` only clears when clipboard still equals copied content; external replacement is never erased; forget clears buffer). Controller `copySecureText` (uses `clipboardClearSeconds`, auto-clear timer), `clearClipboardNow`, cleared on vault lock; returns honest status when no GUI app. Test `clipboardGuardOwnership`.
 - Config A/B/C: 0 warnings; 3/3, 3/3, 4/4; core 43; controller 26; smoke clean.
+
+## 2026-12-20 — Workspace transaction rollback fixes
+- Import failure now removes sealed content row and model node (no orphan); save failure restores previous model size.
+- Config C controller 26/26; 0 warnings.
