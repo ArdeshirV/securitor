@@ -2,7 +2,7 @@
 
 | ID | Priority | Problem | Status |
 |---|---|---|---|
-| B-003 | P0 | BENC v1.10.0 `benc_chacha20_xor` reads uninitialized keystream for final partial block. Verified; Securitor probe now deterministic differential test. Patched temp copy fixes. | OPEN (upstream) |
+| B-003 | P0 | BENC ChaCha20 partial-block defect. FIXED upstream in v1.11.0 (ed56487); verified probe/selftest/round-trip. | RESOLVED |
 | I-01 | P2 | RTF formatting beyond text/paragraphs/tabs/Unicode not preserved (no tables/images/styles). | ACCEPTED LIMITATION |
 | I-02 | P2 | Workspace in-memory only; no encrypted persistence (B-003). | BLOCKED |
 | I-03 | P2 | libsecnet discovery/relay APIs not wired to UI. | OPEN |

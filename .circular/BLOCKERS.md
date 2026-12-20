@@ -17,16 +17,10 @@
 - Verified limits: loopback only (not real LAN/WAN); discovery and relay APIs exist upstream but are not wired into Securitor (no UI); callbacks execute in worker thread, bridged via queue; single-thread-per-context contract respected.
 - CMake: `SECNET_ROOT`/`SECNET_LIBRARY` opt-in; links `OpenSSL::SSL OpenSSL::Crypto` (required by secnet TLS build); default no-secnet build remains valid.
 
-## B-003 — BENC ChaCha20 partial-block keystream defect (blocking T-013/T-015 file encryption)
-- Affected dependency: BENC (`ArdeshirV/benc`), committed HEAD `a5af239` (v1.10.0), re-inspected 2026-12-20. Working tree contains **uncommitted WIP** touching `benc_crypto.c` (fixes `benc_chacha20_xor` partial block) and other files; not a release, not usable as dependency. Committed HEAD remains defective and is what Securitor tests against (`git archive HEAD` → probe fails deterministically).
-- Defect: `benc_chacha20_init()` sets `c->pos = 64` without generating a keystream block. `benc_chacha20_xor()` only calls `chacha20_block()` in the `n >= 64` loop; its tail loop `while (n) { *d++ ^= c->ks[c->pos++]; ... }` reads uninitialized `ks` bytes for the final partial block.
-- Observed effects (raw BENC API, independent of Securitor):
-  - Payloads < 64 bytes are encrypted with uninitialized keystream → corrupted ciphertext that still decrypts (XOR with same garbage) → round-trip "succeeds" on the same heap state but decrypted bytes are corrupted when heap state differs.
-  - Deterministic repro: 14-byte payload encrypt→decrypt returns `1 2 3 4 5 6 7 8 201 11 11 12 13 14` instead of `1..14`; adapter ciphertext differs from raw ciphertext and fails cross-decryption.
-  - `benc_encrypt_string` ciphertext (text format) fails to decrypt (`BENC_E_AUTH`/error).
-  - `benc_selftest()` returns `BENC_E_UNSUPPORTED` (-7), so the library's own selftest cannot catch it.
-- Verification of root cause (read-only, temp copies only; dependency untouched):
-  - `benc-chacha20` patched copy in `/tmp/benc-patched` (adds block generation before tail loop) → 20/20 round-trips OK; original → failures on every non-64-multiple size.
-- Securitor mitigation: `BencAdapter::capabilities()` runs an integrity probe (`integrityProbe()`: encrypt/decrypt 14/31/63/65-byte payloads, verify ciphertext does not contain plaintext, exact round-trip). When it fails, memory/file APIs report `Unavailable` with the exact reason, and encryption/decryption return explicit errors. No substitute crypto.
-- Required upstream fix: in `benc_chacha20_xor()`, generate and store a block (`chacha20_block`, increment counter, fill `ks`, set `pos = 0`) before the tail loop (and set `pos` consistently). Also make `benc_selftest()` exercise round-trip.
-- Impact: T-013/T-014/T-015 (file encryption UI added but disabled at runtime by probe), T-025 payload encryption, and any encrypted workspace work remain blocked until BENC fixes the defect.
+## B-003 — RESOLVED: BENC v1.11.0 fixed ChaCha20 partial-block defect
+- Dependency: BENC (`ArdeshirV/benc`), tag `v1.11.0` (commit `ed56487`), HEAD `d511433`, verified 2026-12-20 via read-only `git archive HEAD` export (`/tmp/benc-111`).
+- Upstream verification: clean build PASS; `make test` 109/109 PASS; deterministic differential probe (64 vs 63 zero bytes) diff=0; `benc_selftest` = 0 "all checks passed"; `benc_version()` = "1.11.0".
+- Securitor integration: `BENC_PREFIX` CMake package (`find_package(benc CONFIG)` → `benc::benc`, v1.11.0) preferred, fallback `BENC_ROOT`/`BENC_LIBRARY_FILE`. Integrity probe passes; `bencEncryptDecryptRoundTrip`, `encryptDecryptFileWorkflow` run (no skip); string round-trip verified incl. Unicode.
+- Compatibility note: BENC v1.10.0 private memory-format containers are not recoverable by v1.11.0 (upstream report). Securitor never shipped encrypted data (fail-closed), so no legacy migration required — documented in `DATA_PROTECTION.md`.
+- Remaining upstream limits (honest): memory API has no PQ/hybrid, no custom allocators, no random-access/page encryption.
+

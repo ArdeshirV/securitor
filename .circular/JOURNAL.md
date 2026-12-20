@@ -241,3 +241,10 @@
 - `CommunicationModel::restoreIdentity/restoreContact/restoreConversation` for stable-id restore.
 - Test `commMetadataPersistsAcrossRestart` (new controller instance sees identity/contact/trust/conversation with same id). controller_unit 18 pass + 1 skip; core_unit 40 pass + 1 skip.
 - Config A/B/C: 0 warnings, 3/3, 3/3, 4/4; smoke clean.
+
+## 2026-12-20 — BENC v1.11.0 verified; B-003 RESOLVED
+- Verified official tag `v1.11.0` (`ed56487`, HEAD `d511433`) via read-only export: build PASS, `make test` 109/109, deterministic ChaCha20 probe diff=0, selftest OK, version 1.11.0.
+- Securitor CMake: prefers `find_package(benc CONFIG)` → `benc::benc` (`BENC_PREFIX`), fallback `BENC_ROOT`/`BENC_LIBRARY_FILE`. Fixed cache-variable name collision with the package's own `BENC_LIBRARY`.
+- Probe passes: `BencAdapter::capabilities()` reports Available (v1.11.0); core 41/41, controller 18/19 (1 skip secnet), string round-trip verified.
+- B-003 closed. Noted: v1.10.0 private-format containers unrecoverable in v1.11.0; Securitor never persisted encrypted data (fail-closed), no migration needed.
+- Remaining BENC limits: no random-access/page API → SQLite encryption must use in-memory + encrypted snapshot (next task).

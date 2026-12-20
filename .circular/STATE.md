@@ -15,7 +15,7 @@
 - File encryption UI (`FilesPage`): input/output/password + explicit approval dialog; disabled at runtime when BENC probe fails. `FileEncryption` enforces 64 MiB cap, refuses existing output without approval, atomic ciphertext, direct plaintext write.
 - Known note: BENC source hardcodes `benc_version()` = "1.9.5" while VERSION header says 1.10.0 (upstream discrepancy reported, not modified).
 - NOT_TESTED: GitHub Actions CI run, interactive GUI behavior beyond offscreen smoke, Windows/macOS/Android/iOS, file dialogs; libsecnet adapter only reports status (no runtime TCP use yet); libsecnet-enabled build not re-run after CMake SQLite change (dependency build state varies).
-- BLOCKED: B-003 (BENC ChaCha20 partial-block keystream defect - upstream; fail-closed, integrity probe reports unavailable).
+- RESOLVED: B-003 (BENC v1.11.0 fixed ChaCha20 partial-block; probe passes; encryption tests active).
 - RESOLVED: B-002 (libsecnet HEAD f284a9f builds and 12/12 tests pass; real TLS 1.3 transport/session/message/file transfer integrated and loopback verified).
 - New: symlink-output refusal + 16 MiB document cap; LAN discovery wired (transport/controller/UI, loopback broadcast test); binary-file guard in editor open; editor shortcuts/undo-redo; Circular derived record files; `SecnetTransport` (worker-thread libsecnet), `CommunicationsPage` peer connection + identity/contact/message UI, controller peer/comm commands; tests `secnet_transport` (4), controller comm flow.
 - Next: workspace persistence foundation (T-010), security hardening (Milestone 11), packaging (Milestone 12).

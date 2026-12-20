@@ -130,3 +130,7 @@ Result: PASS 2/2
 ## 2026-12-20 (libsecnet 0.2.7 + comm persistence)
 - libsecnet `b5dae53` v0.2.7: build PASS, 15/15.
 - Config A/B/C: 0 warnings; 3/3, 3/3, 4/4; controller_unit 18 pass + 1 skip; core_unit 40 pass + 1 skip; smoke clean.
+
+## 2026-12-20 (BENC 1.11.0)
+- BENC v1.11.0 temp export: build PASS; `make test` 109/109; probe diff=0; selftest OK.
+- Securitor Config B (BENC_PREFIX=/tmp/benc-111-inst): build 0 warnings; CTest 3/3; core_unit 41 passed 0 skipped; controller_unit 18 pass + 1 skip (secnet); string round-trip (Unicode) PASS.
