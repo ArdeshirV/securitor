@@ -149,3 +149,6 @@
 - Added derived Circular records: README, ROADMAP, BACKLOG, ISSUES, PRIORITIES, IMPLEMENTATION_LOG, VERIFICATION, RELEASE_READINESS (linking authoritative STATE/PLAN/JOURNAL/TESTS/BLOCKERS).
 - README updated: libsecnet optional build with OpenSSL, current limitations.
 - All three configs build with 0 warnings; tests 3/3, 3/3, 4/4 PASS.
+
+## 2026-12-20 — libsecnet v0.1.1 verified
+- HEAD `31dc9b7` (v0.1.1): clean build, CTest 13/13 PASS. Securitor rebuilt against it: 0 warnings, CTest 4/4 PASS (secnet_transport loopback TLS 1.3 message+file).

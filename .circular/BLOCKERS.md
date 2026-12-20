@@ -10,8 +10,8 @@
 - Securitor action: Implement `src/infrastructure/benc_adapter.cpp` to wrap BENC public API behind Securitor-owned interface.
 
 ## B-002 — RESOLVED: libsecnet HEAD builds and is integrated
-- Affected dependency: libsecnet (`ArdeshirV/secnet`), HEAD `f284a9f`, verified 2026-12-20 in read-only temp export `/tmp/sn5`.
-- Upstream verification: clean configure+build PASS (no warnings); CTest 12/12 PASS (core_unit, tcp_integration, async_framing, tls_integration, cleanup_tests, peer_session_tests, discovery_tests, relay_tests, transfer_tests, mtls_tests, session_close_tests, file_tests).
+- Affected dependency: libsecnet (`ArdeshirV/secnet`), HEAD `31dc9b7` (v0.1.1), verified 2026-12-20 in read-only temp exports `/tmp/sn6` (and `/tmp/sn5` at `f284a9f`).
+- Upstream verification (v0.1.1): clean configure+build PASS (no warnings); CTest 13/13 PASS. Securitor built against v0.1.1: 0 warnings, CTest 4/4 PASS incl. `secnet_transport` loopback TLS 1.3 message+file.
 - Public API used by Securitor (real calls, no stubs): `secnet_create/start/stop/destroy`, `secnet_listen`, `secnet_listener_accept`, `secnet_connect`, `secnet_peer_create/set_connection/set_tls_context/get_info`, `secnet_session_create/establish/destroy`, `secnet_tls_config_init/tls_context_create/tls_context_destroy`, `secnet_connection_send_frame/recv_frame`, `secnet_file_config_init/file_create/file_run/get_info/destroy`, `secnet_context_poll`, `secnet_connection_close`, `secnet_status_string`, `secnet_version`.
 - Securitor integration: `SecnetTransport` (worker thread owns one `secnet_context_t`, blocking I/O off the UI thread, event queue drained on the UI thread via `QTimer`). TLS 1.3 loopback verified: connect/listen, session establish, fingerprint capture (client verifies server), framed message exchange, framed file transfer byte-for-byte, clean disconnect/stop.
 - Verified limits: loopback only (not real LAN/WAN); discovery and relay APIs exist upstream but are not wired into Securitor (no UI); callbacks execute in worker thread, bridged via queue; single-thread-per-context contract respected.

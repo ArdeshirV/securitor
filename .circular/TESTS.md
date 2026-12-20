@@ -69,3 +69,7 @@ Result: PASS 2/2
 - Securitor build A (no deps): PASS, 0 warnings; CTest 3/3 PASS.
 - Securitor build B (BENC_ROOT): PASS, 0 warnings; CTest 3/3 PASS (BENC tests skip by probe).
 - Securitor build C (SECNET_ROOT=/tmp/sn5, SECNET_LIBRARY=/tmp/sn5-build/libsecnet.a): PASS, 0 warnings; CTest 4/4 PASS incl. `secnet_transport` (loopback TLS 1.3 message + file transfer) and `controller_unit` 9 pass + 1 skip.
+
+## 2026-12-20 (libsecnet 0.1.1)
+- libsecnet HEAD `31dc9b7`: build PASS; CTest 13/13 PASS.
+- Securitor Config C (SECNET_ROOT=/tmp/sn6): build PASS, 0 warnings; CTest 4/4 PASS.
