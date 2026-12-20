@@ -1,5 +1,7 @@
 # Release Readiness
 
-NOT RELEASABLE.
-Reason: P0 upstream BENC defect (B-003) makes all content encryption fail-closed; encrypted workspace, clipboard, SMS payload, recovery workflows blocked. Only Linux verified. Android/iOS/Windows/macOS not built. No packaging.
-Ready: Qt Quick app builds/runs on Linux, editor (TXT/MD/RTF), search, recent files, SQLite settings/recent, in-memory workspace, libsecnet TLS loopback transport, honest status reporting.
+Status: **BLOCKED** (upstream P0) — NOT RELEASABLE.
+- P0: B-003 upstream BENC ChaCha20 partial-block keystream defect; all content encryption fail-closed.
+- Blocked workflows: encrypted workspace persistence, file encrypt/decrypt activation, clipboard encryption, SMS `.bct` payload, encrypted recovery.
+- Verified on Linux only: Qt Quick app builds/runs, editor (TXT/MD/RTF), search/replace, recent files, SQLite settings/recent, in-memory workspace, libsecnet TLS 1.3 loopback messaging/file transfer/discovery/relay (loopback).
+- Not verified: LAN/WAN networking, Windows/macOS/Android/iOS builds/runtime, packaging, platform secure storage.
