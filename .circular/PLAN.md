@@ -43,7 +43,7 @@ Statuses: NOT_STARTED / READY / IN_PROGRESS / BLOCKED / COMPLETED / CANCELLED / 
 - [BLOCKED] T-017 Workspace metadata privacy (B-003). Opaque IDs implemented in model; encrypted metadata store pending.
 
 ## Milestone 6 — Document Editor
-- [PARTIAL] T-018 Document editor: TXT/Markdown/RTF open/save, multi-tab, Markdown preview, line-ending preservation, line-number gutter, tab size, wrap, font size/theme, cursor line/column; RTF save-state and destination-group parsing fixed (F-002/F-003). RTF formatting limitations documented.
+- [PARTIAL] T-018 Document editor: TXT/Markdown/RTF open/save, multi-tab, Markdown preview, line-ending preservation, line-number gutter, tab size, wrap, font size/theme, cursor line/column, Ctrl+S/Ctrl+F shortcuts, undo/redo buttons, binary-file rejection; RTF save-state/destination parsing fixed (F-002/F-003). Encoding selection and advanced RTF formatting pending.
 - [COMPLETED] T-019 Search/replace UI with flags; go-to-line, line-number gutter, cursor tracking; current-match highlighting; find-wrap; multi-match finding (`findAll`/`findAllMatches`); Find Next/Previous advance from current match (F-004); zero-length regex termination (F-005).
 - [NOT_STARTED] T-020 Encrypted save/recovery policy (depends T-013).
 
