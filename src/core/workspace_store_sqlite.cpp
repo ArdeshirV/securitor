@@ -23,6 +23,10 @@ bool WorkspaceStoreSqlite::initialize(std::string *error) {
             modified INTEGER NOT NULL DEFAULT 0,
             encrypted INTEGER NOT NULL DEFAULT 0
         );
+        CREATE TABLE IF NOT EXISTS workspace_content (
+            node_id TEXT PRIMARY KEY,
+            container BLOB NOT NULL
+        );
     )";
     if (!db_->exec(schema, error)) return false;
     initialized_ = true;
@@ -89,6 +93,69 @@ bool WorkspaceStoreSqlite::save(const WorkspaceModel &model, std::string *error)
             ok = false;
             break;
         }
+        stmt.step(error);
+        if (!stmt.lastStepSuccess()) ok = false;
+    }
+    if (ok) {
+        if (!db_->commit(error)) ok = false;
+    } else {
+        db_->rollback(nullptr);
+    }
+    return ok;
+}
+
+bool WorkspaceStoreSqlite::saveContent(const std::string &nodeId, const std::string &sealed,
+                                       std::string *error) {
+    if (!initialized_ || !db_) {
+        if (error) *error = "store not initialized";
+        return false;
+    }
+    if (!db_->beginTransaction(error)) return false;
+    bool ok = true;
+    auto stmt = db_->prepare(
+        "INSERT INTO workspace_content(node_id, container) VALUES(?, ?) "
+        "ON CONFLICT(node_id) DO UPDATE SET container=excluded.container;", error);
+    if (!stmt.bind(1, nodeId) || !stmt.bindBlob(2, sealed)) {
+        ok = false;
+    } else {
+        stmt.step(error);
+        if (!stmt.lastStepSuccess()) ok = false;
+    }
+    if (ok) {
+        if (!db_->commit(error)) ok = false;
+    } else {
+        db_->rollback(nullptr);
+    }
+    return ok;
+}
+
+bool WorkspaceStoreSqlite::loadContent(const std::string &nodeId, std::string *sealed,
+                                       std::string *error) const {
+    if (!sealed) { if (error) *error = "null output"; return false; }
+    if (!initialized_ || !db_) {
+        if (error) *error = "store not initialized";
+        return false;
+    }
+    auto stmt = db_->prepare("SELECT container FROM workspace_content WHERE node_id=?;", error);
+    if (!stmt.bind(1, nodeId)) { if (error) *error = "bind failed"; return false; }
+    if (!stmt.step(error)) {
+        if (stmt.hasError()) { if (error && error->empty()) *error = stmt.lastError(); }
+        else if (error) *error = "content not found";
+        return false;
+    }
+    *sealed = stmt.getBlob(0);
+    return true;
+}
+
+bool WorkspaceStoreSqlite::removeContent(const std::string &nodeId, std::string *error) {
+    if (!initialized_ || !db_) {
+        if (error) *error = "store not initialized";
+        return false;
+    }
+    if (!db_->beginTransaction(error)) return false;
+    auto stmt = db_->prepare("DELETE FROM workspace_content WHERE node_id=?;", error);
+    bool ok = stmt.bind(1, nodeId);
+    if (ok) {
         stmt.step(error);
         if (!stmt.lastStepSuccess()) ok = false;
     }

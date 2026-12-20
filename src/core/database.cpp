@@ -215,6 +215,18 @@ bool Database::Statement::step(std::string *error) {
     return false;
 }
 
+bool Database::Statement::bindBlob(int index, const std::string &value) {
+    return sqlite3_bind_blob(stmt_, index, value.data(), static_cast<int>(value.size()),
+                             SQLITE_TRANSIENT) == SQLITE_OK;
+}
+
+std::string Database::Statement::getBlob(int col) const {
+    const void *data = sqlite3_column_blob(stmt_, col);
+    const int len = sqlite3_column_bytes(stmt_, col);
+    if (!data || len <= 0) return std::string();
+    return std::string(static_cast<const char *>(data), static_cast<size_t>(len));
+}
+
 std::string Database::Statement::getText(int col) const {
     const unsigned char *text = sqlite3_column_text(stmt_, col);
     return text ? std::string(reinterpret_cast<const char*>(text)) : std::string();

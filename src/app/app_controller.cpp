@@ -878,6 +878,7 @@ void AppController::lockVault() {
     workspaceStore_.reset();
     documentStore_.reset();
     vaultDocumentId_.clear();
+    workspaceFileId_.clear();
     recentFilesCache_.clear();
     comm_ = core::CommunicationModel();
     settings_ = core::Settings{};
@@ -1115,6 +1116,7 @@ bool AppController::openDocument(const QString &path) {
         }
     }
     vaultDocumentId_.clear();
+    workspaceFileId_.clear();
     session_.openDocument(p, content);
     session_.setActiveEncoding(extStr == "rtf" ? core::TextEncoding::Utf8 : detectedEncoding);
     if (auto *opened = session_.active()) opened->setDiskStamp(core::TextDocument::statStamp(p));
@@ -1250,6 +1252,7 @@ bool AppController::saveDocumentAsForcedImpl(const QString &path, bool force) {
 
 void AppController::newDocument() {
     vaultDocumentId_.clear();
+    workspaceFileId_.clear();
     session_.newDocument();
     resetTransientState();
     setStatus(tr("New document"));
@@ -1602,7 +1605,6 @@ bool AppController::workspaceUp() {
     if (!n || n->parentId.empty()) return false;
     workspaceFolderId_ = n->parentId;
     workspaceError_.clear();
-    { std::string saveErr; if (!saveWorkspace(&saveErr)) qWarning() << "Workspace persist failed:" << QString::fromStdString(saveErr); }
     emit workspaceChanged();
     return true;
 }
@@ -1651,6 +1653,125 @@ bool AppController::workspaceRename(const QString &id, const QString &newName) {
     }
     workspaceError_.clear();
     { std::string saveErr; if (!saveWorkspace(&saveErr)) qWarning() << "Workspace persist failed:" << QString::fromStdString(saveErr); }
+    emit workspaceChanged();
+    return true;
+}
+
+bool AppController::workspaceIsFile(const QString &id) const {
+    const auto *n = workspace_.node(id.toStdString());
+    return n && n->type == core::NodeType::File;
+}
+
+bool AppController::workspaceImportFile(const QString &name, const QString &sourcePath) {
+    if (!vault_.isOpen() || !workspaceStore_) {
+        workspaceError_ = tr("Vault is locked");
+        emit workspaceChanged();
+        return false;
+    }
+    constexpr unsigned long long kMaxFileBytes = 16ull * 1024 * 1024;
+    const std::string src = sourcePath.toStdString();
+    if (infrastructure::FileStore::sizeBytes(src) > kMaxFileBytes) {
+        workspaceError_ = tr("File too large for vault import (max 16 MiB)");
+        emit workspaceChanged();
+        return false;
+    }
+    std::string content, err;
+    if (!infrastructure::FileStore::readText(src, &content, &err)) {
+        workspaceError_ = tr("Import failed: %1").arg(QString::fromStdString(err));
+        emit workspaceChanged();
+        return false;
+    }
+    const std::string id = workspace_.createFile(workspaceFolderId_, name.toStdString(),
+                                                 content.size(), 0, true, &err);
+    if (id.empty()) {
+        workspaceError_ = QString::fromStdString(err.empty() ? "failed to create file" : err);
+        emit workspaceChanged();
+        return false;
+    }
+    std::string sealed;
+    if (!vault_.seal(content, &sealed, &err) || !workspaceStore_->saveContent(id, sealed, &err) ||
+        !saveWorkspace(&err)) {
+        workspace_.remove(id);
+        workspaceError_ = tr("Encrypted content store failed: %1").arg(QString::fromStdString(err));
+        emit workspaceChanged();
+        return false;
+    }
+    workspaceError_.clear();
+    setStatus(tr("Imported encrypted file: %1").arg(name));
+    emit workspaceChanged();
+    return true;
+}
+
+bool AppController::workspaceOpenFile(const QString &id) {
+    if (!vault_.isOpen() || !workspaceStore_) {
+        workspaceError_ = tr("Vault is locked");
+        emit workspaceChanged();
+        return false;
+    }
+    const auto *n = workspace_.node(id.toStdString());
+    if (!n || n->type != core::NodeType::File) {
+        workspaceError_ = tr("Not a file");
+        emit workspaceChanged();
+        return false;
+    }
+    std::string sealed, content, err;
+    if (!workspaceStore_->loadContent(n->id, &sealed, &err)) {
+        workspaceError_ = tr("Open failed: %1").arg(QString::fromStdString(err));
+        emit workspaceChanged();
+        return false;
+    }
+    if (!vault_.unseal(sealed, &content, &err)) {
+        workspaceError_ = tr("Decryption failed: %1").arg(QString::fromStdString(err));
+        emit workspaceChanged();
+        return false;
+    }
+    if (!content.empty() && (content[0] == '{' && content.find("\rtf") != std::string::npos)) {
+        // leave as plain text for now; RTF files are stored as text
+    }
+    session_.openVaultDocument(n->id, n->name, content, core::TextEncoding::Utf8,
+                               core::LineEnding::LF);
+    workspaceFileId_ = QString::fromStdString(n->id);
+    vaultDocumentId_.clear();
+    resetTransientState();
+    workspaceError_.clear();
+    setStatus(tr("Opened encrypted file: %1").arg(QString::fromStdString(n->name)));
+    emit documentChanged();
+    emit tabsChanged();
+    emit workspaceChanged();
+    return true;
+}
+
+bool AppController::workspaceSaveFile() {
+    if (!vault_.isOpen() || !workspaceStore_) {
+        workspaceError_ = tr("Vault is locked");
+        emit workspaceChanged();
+        return false;
+    }
+    if (workspaceFileId_.isEmpty()) {
+        workspaceError_ = tr("No workspace file is open");
+        emit workspaceChanged();
+        return false;
+    }
+    auto *doc = session_.active();
+    if (!doc) return false;
+    std::string sealed, err;
+    if (!vault_.seal(doc->content(), &sealed, &err) ||
+        !workspaceStore_->saveContent(workspaceFileId_.toStdString(), sealed, &err)) {
+        workspaceError_ = tr("Save failed: %1").arg(QString::fromStdString(err));
+        emit workspaceChanged();
+        return false;
+    }
+    workspace_.setFileSize(workspaceFileId_.toStdString(), doc->content().size());
+    if (!saveWorkspace(&err)) {
+        workspaceError_ = tr("Vault persist failed: %1").arg(QString::fromStdString(err));
+        emit workspaceChanged();
+        return false;
+    }
+    doc->markSaved();
+    workspaceError_.clear();
+    setStatus(tr("Saved encrypted file"));
+    emit documentChanged();
+    emit tabsChanged();
     emit workspaceChanged();
     return true;
 }
@@ -1712,11 +1833,27 @@ bool AppController::workspaceDelete(const QString &id) {
         emit workspaceChanged();
         return false;
     }
+    // Collect file ids in the deleted subtree so their sealed content rows are removed.
+    std::vector<std::string> contentIds;
+    {
+        const std::string rootId = id.toStdString();
+        std::vector<std::string> stack{rootId};
+        while (!stack.empty()) {
+            const std::string cur = stack.back();
+            stack.pop_back();
+            const auto *n = workspace_.node(cur);
+            if (n && n->type == core::NodeType::File) contentIds.push_back(cur);
+            for (const auto &c : workspace_.childrenIds(cur)) stack.push_back(c);
+        }
+    }
     std::string err;
     if (!workspace_.remove(id.toStdString(), &err)) {
         workspaceError_ = QString::fromStdString(err.empty() ? "delete failed" : err);
         emit workspaceChanged();
         return false;
+    }
+    if (workspaceStore_) {
+        for (const auto &cid : contentIds) workspaceStore_->removeContent(cid, nullptr);
     }
     workspaceError_.clear();
     { std::string saveErr; if (!saveWorkspace(&saveErr)) qWarning() << "Workspace persist failed:" << QString::fromStdString(saveErr); }

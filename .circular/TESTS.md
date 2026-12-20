@@ -152,3 +152,6 @@ Result: PASS 2/2
 ## 2026-12-20 (keyring)
 - Live Secret Service probe: store=1 lookup=1 clear=1.
 - Config A/B/C: 0 warnings; 3/3, 3/3, 4/4; controller_unit 24 passed (C); smoke clean.
+
+## 2026-12-20 (workspace file-content encryption)
+- `workspaceFileContentEncrypted`: PASS. Config A/B/C: 0 warnings; 3/3, 3/3, 4/4; controller_unit 25.

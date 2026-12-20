@@ -76,6 +76,7 @@ class AppController : public QObject {
     Q_PROPERTY(QString vaultError READ vaultError NOTIFY vaultChanged)
     Q_PROPERTY(QVariantList vaultDocuments READ vaultDocuments NOTIFY vaultChanged)
     Q_PROPERTY(bool keyringAvailable READ keyringAvailable CONSTANT)
+    Q_PROPERTY(bool workspaceFileOpen READ workspaceFileOpen NOTIFY documentChanged)
     Q_PROPERTY(QVariantList workspaceItems READ workspaceItems NOTIFY workspaceChanged)
     Q_PROPERTY(QVariantList workspaceBreadcrumb READ workspaceBreadcrumb NOTIFY workspaceChanged)
     Q_PROPERTY(QString workspaceError READ workspaceError NOTIFY workspaceChanged)
@@ -189,6 +190,10 @@ public:
     Q_INVOKABLE bool workspaceRename(const QString &id, const QString &newName);
     Q_INVOKABLE bool workspaceDelete(const QString &id);
     Q_INVOKABLE bool workspaceMove(const QString &id, const QString &targetFolderId);
+    Q_INVOKABLE bool workspaceImportFile(const QString &name, const QString &sourcePath);
+    Q_INVOKABLE bool workspaceOpenFile(const QString &id);
+    Q_INVOKABLE bool workspaceSaveFile();
+    Q_INVOKABLE bool workspaceIsFile(const QString &id) const;
     Q_INVOKABLE QString workspaceCopy(const QString &id, const QString &targetFolderId);
     QVariantList workspaceFolders() const;
     Q_INVOKABLE void workspaceSetSort(const QString &key, bool ascending);
@@ -239,7 +244,8 @@ public:
     QVariantList workspaceBreadcrumb() const;
     QString workspaceError() const { return workspaceError_; }
     qulonglong workspaceTotalSize() const { return workspace_.totalSize(); }
-    bool workspaceEncrypted() const { return false; }
+    bool workspaceEncrypted() const { return true; }
+    bool workspaceFileOpen() const { return !workspaceFileId_.isEmpty(); }
     RecentFiles recentFiles() const;
     QVariantList recentFilesForQml() const;
 
@@ -293,6 +299,7 @@ private:
     std::unique_ptr<WorkspaceStoreSqlite> workspaceStore_;
     std::unique_ptr<DocumentStoreSqlite> documentStore_;
     QString vaultDocumentId_;
+    QString workspaceFileId_;
     QString vaultError_;
     QString keyringPassword_;
     std::string commActiveConversation_;

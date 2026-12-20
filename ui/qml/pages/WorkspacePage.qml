@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtQuick.Dialogs
 import "../components"
 
 Page {
@@ -57,6 +58,26 @@ Page {
                 onClicked: {
                     if (app.workspaceCreateFolder(newFolderName.text)) newFolderName.text = ""
                 }
+            }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
+            AppButton {
+                text: "Import File"
+                enabled: !app.vaultLocked
+                onClicked: importDialog.open()
+            }
+            Item { Layout.fillWidth: true }
+        }
+        FileDialog {
+            id: importDialog
+            title: "Select file to encrypt into workspace"
+            fileMode: FileDialog.OpenFile
+            onAccepted: {
+                var path = selectedFile.toString().replace(/^file:\/\//, "")
+                var name = path.split("/").pop()
+                app.workspaceImportFile(name, path)
             }
         }
         RowLayout {
@@ -133,6 +154,11 @@ Page {
                     visible: modelData.isFolder
                     text: "Open"
                     onClicked: app.workspaceOpenFolder(modelData.id)
+                }
+                AppButton {
+                    visible: !modelData.isFolder
+                    text: "Open"
+                    onClicked: app.workspaceOpenFile(modelData.id)
                 }
                 AppButton {
                     text: "Move/Copy"

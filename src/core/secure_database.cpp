@@ -101,6 +101,50 @@ void SecureDatabase::close() {
     empty_ = true;
 }
 
+bool SecureDatabase::seal(const std::string &plain, std::string *out,
+                          std::string *error) const {
+    if (!out) { if (error) *error = "null output"; return false; }
+    if (!db_.isOpen() || password_.empty()) {
+        if (error) *error = "vault is locked";
+        return false;
+    }
+    auto caps = infrastructure::BencAdapter::capabilities();
+    if (caps.memoryApi != infrastructure::EncryptionAvailability::Available) {
+        if (error) *error = "BENC content encryption unavailable";
+        return false;
+    }
+    std::vector<uint8_t> pt(plain.begin(), plain.end());
+    auto enc = infrastructure::BencAdapter::encryptMemory(pt, password_);
+    if (!enc.ok) {
+        if (error) *error = "seal failed: " + enc.error;
+        return false;
+    }
+    out->assign(enc.ciphertext.begin(), enc.ciphertext.end());
+    return true;
+}
+
+bool SecureDatabase::unseal(const std::string &sealed, std::string *out,
+                            std::string *error) const {
+    if (!out) { if (error) *error = "null output"; return false; }
+    if (!db_.isOpen() || password_.empty()) {
+        if (error) *error = "vault is locked";
+        return false;
+    }
+    auto caps = infrastructure::BencAdapter::capabilities();
+    if (caps.memoryApi != infrastructure::EncryptionAvailability::Available) {
+        if (error) *error = "BENC content encryption unavailable";
+        return false;
+    }
+    std::vector<uint8_t> ct(sealed.begin(), sealed.end());
+    auto dec = infrastructure::BencAdapter::decryptMemory(ct, password_);
+    if (!dec.ok) {
+        if (error) *error = "unseal failed: " + dec.error;
+        return false;
+    }
+    out->assign(dec.plaintext.begin(), dec.plaintext.end());
+    return true;
+}
+
 bool SecureDatabase::persist(std::string *error) {
     if (!db_.isOpen()) {
         if (error) *error = "vault not open";

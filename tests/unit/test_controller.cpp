@@ -44,6 +44,7 @@ private slots:
     void messageBodiesPersistEncrypted();
     void documentVaultPersistence();
     void keyringVaultUnlock();
+    void workspaceFileContentEncrypted();
 };
 
 void ControllerTests::initTestCase() {
@@ -647,6 +648,63 @@ void ControllerTests::keyringVaultUnlock() {
         AppController c;
         QVERIFY(!c.unlockVaultFromKeyring());
         QVERIFY2(c.unlockVault("keyring-pw"), qPrintable(c.vaultError()));
+    }
+    qputenv("SECURITOR_CONFIG_DIR", prev);
+}
+
+void ControllerTests::workspaceFileContentEncrypted() {
+    if (infrastructure::BencAdapter::capabilities().memoryApi
+        != infrastructure::EncryptionAvailability::Available) {
+        QSKIP("BENC content encryption unavailable (not configured)");
+    }
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QByteArray prev = qgetenv("SECURITOR_CONFIG_DIR");
+    qputenv("SECURITOR_CONFIG_DIR", dir.path().toUtf8());
+    const QString secret = QString::fromUtf8("WorkspaceSecretContentXYZ café 日本");
+    const QString src = dir.filePath("plan.txt");
+    { QFile f(src); QVERIFY(f.open(QIODevice::WriteOnly)); f.write(secret.toUtf8()); }
+    QString fileId;
+    QString folderId;
+    {
+        AppController c;
+        QVERIFY2(c.unlockVault("wsfile-pw"), qPrintable(c.vaultError()));
+        QVERIFY(c.workspaceCreateFolder("Docs"));
+        folderId = c.workspaceItems()[0].toMap()["id"].toString();
+        c.workspaceOpenFolder(folderId);
+        QVERIFY2(c.workspaceImportFile("plan.txt", src), qPrintable(c.workspaceError()));
+        QCOMPARE(c.workspaceItems().size(), 1);
+        QVERIFY(c.workspaceItems()[0].toMap()["encrypted"].toBool());
+        fileId = c.workspaceItems()[0].toMap()["id"].toString();
+        c.lockVault();
+    }
+    // Vault file must not contain the file content or name in plaintext.
+    QFile vf(dir.filePath("settings.conf.db"));
+    QVERIFY(vf.open(QIODevice::ReadOnly));
+    const QByteArray blob = vf.readAll();
+    vf.close();
+    QVERIFY(!blob.contains("WorkspaceSecretContentXYZ"));
+    {
+        AppController c;
+        QVERIFY2(c.unlockVault("wsfile-pw"), qPrintable(c.vaultError()));
+        c.workspaceOpenFolder(folderId);
+        auto items = c.workspaceItems();
+        QCOMPARE(items.size(), 1);
+        QCOMPARE(items[0].toMap()["name"].toString(), QStringLiteral("plan.txt"));
+        QVERIFY2(c.workspaceOpenFile(fileId), qPrintable(c.workspaceError()));
+        QCOMPARE(c.documentText(), secret);
+        // Edit and save back into encrypted content.
+        c.setDocumentText("UpdatedWorkspaceSecret café");
+        QVERIFY2(c.workspaceSaveFile(), qPrintable(c.workspaceError()));
+        c.lockVault();
+    }
+    {
+        AppController c;
+        QVERIFY2(c.unlockVault("wsfile-pw"), qPrintable(c.vaultError()));
+        QVERIFY2(c.workspaceOpenFile(fileId), qPrintable(c.workspaceError()));
+        QCOMPARE(c.documentText(), QString::fromUtf8("UpdatedWorkspaceSecret café"));
+        c.workspaceUp();
+        QVERIFY(c.workspaceDelete(c.workspaceItems()[0].toMap()["id"].toString()));
     }
     qputenv("SECURITOR_CONFIG_DIR", prev);
 }

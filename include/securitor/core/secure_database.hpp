@@ -34,6 +34,11 @@ public:
     // Encrypts the current in-memory image and writes it atomically.
     bool persist(std::string *error = nullptr);
 
+    // Seal/unseal content with the vault key (BENC container). Used for
+    // per-object encrypted content stored inside the vault.
+    bool seal(const std::string &plain, std::string *out, std::string *error = nullptr) const;
+    bool unseal(const std::string &sealed, std::string *out, std::string *error = nullptr) const;
+
     Database *db() { return &db_; }
     const Database *db() const { return &db_; }
     const std::string &path() const { return path_; }

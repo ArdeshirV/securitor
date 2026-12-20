@@ -18,6 +18,13 @@ public:
     bool load(WorkspaceModel *model, std::string *error = nullptr) const;
     bool save(const WorkspaceModel &model, std::string *error = nullptr) const;
 
+    // Per-file content: caller supplies a sealed container (BENC-encrypted).
+    bool saveContent(const std::string &nodeId, const std::string &sealed,
+                     std::string *error = nullptr);
+    bool loadContent(const std::string &nodeId, std::string *sealed,
+                     std::string *error = nullptr) const;
+    bool removeContent(const std::string &nodeId, std::string *error = nullptr);
+
 private:
     Database *db_ = nullptr;
     bool initialized_ = false;

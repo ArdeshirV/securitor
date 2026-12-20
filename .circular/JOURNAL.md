@@ -277,3 +277,11 @@
 - `AppController`: `rememberVaultPassword` (explicit consent), `unlockVaultFromKeyring`, `forgetVaultPassword`, `keyringAvailable`; password cleared from memory on lock. `Main.qml` unlock dialog: "Remember password in system keyring" checkbox, "Unlock from Keyring" button, honest unavailable notice. Manual password always available.
 - Verified live against a running Secret Service: store/lookup/clear round-trip. Test `keyringVaultUnlock` (remember -> lock -> unlock from keyring -> forget -> keyring fails -> manual password works).
 - Config A: 3/3; Config B (BENC 1.11.0): 3/3; Config C (BENC 1.11.0 + SECNET 0.2.22): 4/4; controller 24/24 (C); 0 warnings; smoke clean.
+
+## 2026-12-20 — Workspace file-content encryption (BENC-sealed content in vault)
+- `SecureDatabase::seal/unseal` (per-object BENC container using vault key); `Statement::bindBlob/getBlob` for binary containers (text binding truncated at NUL — fixed).
+- `WorkspaceStoreSqlite`: `workspace_content` table (node_id, container BLOB); `saveContent/loadContent/removeContent`.
+- `AppController`: `workspaceImportFile` (16 MiB cap, encrypts with BENC, stores sealed BLOB + model node + vault persist), `workspaceOpenFile` (unseal to editor), `workspaceSaveFile` (re-seal + update size + persist), `workspaceIsFile`; `workspaceDelete` removes sealed content rows of the deleted subtree; new/plain open clears workspace file context.
+- WorkspacePage: Import File (FileDialog), per-file "Open"; EditorPage: "Save Workspace File". Workspace UI marked encrypted.
+- Test `workspaceFileContentEncrypted`: import -> content/name absent from vault plaintext -> lock/unlock -> open -> Unicode round-trip -> edit/save -> reopen -> delete subtree.
+- Config A/B/C: 0 warnings; 3/3, 3/3, 4/4; controller 25/25 (C); smoke clean.

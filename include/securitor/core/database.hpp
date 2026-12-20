@@ -36,6 +36,7 @@ public:
         Statement& operator=(Statement&&) noexcept;
 
         bool bind(int index, const std::string &value);
+        bool bindBlob(int index, const std::string &value);
         bool bind(int index, int64_t value);
         bool bind(int index, int value);
         bool bind(int index, double value);
@@ -48,6 +49,7 @@ public:
         const std::string &lastError() const { return error_; }
 
         std::string getText(int col) const;
+        std::string getBlob(int col) const;
         int64_t getInt64(int col) const;
         double getDouble(int col) const;
         bool getBool(int col) const;

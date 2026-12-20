@@ -146,6 +146,12 @@ Page {
                 onClicked: { vaultNameField.text = app.documentPath.length > 0 ? app.documentPath.split("/").pop() : "Untitled.txt"; vaultSaveDialog.open() }
             }
             AppButton {
+                text: "Save Workspace File"
+                visible: app.workspaceFileOpen
+                enabled: app.workspaceFileOpen
+                onClicked: app.workspaceSaveFile()
+            }
+            AppButton {
                 text: "Vault Docs"
                 enabled: !app.vaultLocked
                 onClicked: vaultListDialog.open()
