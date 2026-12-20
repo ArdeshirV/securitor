@@ -110,3 +110,6 @@ Result: PASS 2/2
 ## 2026-12-20 (shortcuts + CI)
 - libsecnet `cc32d73`: build PASS, 15/15.
 - Config A/B/C: 0 warnings; tests pass; smoke clean.
+
+## 2026-12-20 (workspace move/copy)
+- Configs A/B/C: 0 warnings; tests pass; controller_unit 16 pass + 1 skip; smoke clean.

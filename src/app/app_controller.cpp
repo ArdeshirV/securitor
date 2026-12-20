@@ -1353,6 +1353,55 @@ bool AppController::workspaceRename(const QString &id, const QString &newName) {
     return true;
 }
 
+bool AppController::workspaceMove(const QString &id, const QString &targetFolderId) {
+    std::string err;
+    if (!workspace_.move(id.toStdString(), targetFolderId.toStdString(), &err)) {
+        workspaceError_ = QString::fromStdString(err.empty() ? "move failed" : err);
+        emit workspaceChanged();
+        return false;
+    }
+    workspaceError_.clear();
+    emit workspaceChanged();
+    return true;
+}
+
+QString AppController::workspaceCopy(const QString &id, const QString &targetFolderId) {
+    std::string err;
+    const auto copyId = workspace_.copy(id.toStdString(), targetFolderId.toStdString(), &err);
+    if (copyId.empty()) {
+        workspaceError_ = QString::fromStdString(err.empty() ? "copy failed" : err);
+        emit workspaceChanged();
+        return {};
+    }
+    workspaceError_.clear();
+    emit workspaceChanged();
+    return QString::fromStdString(copyId);
+}
+
+QVariantList AppController::workspaceFolders() const {
+    QVariantList out;
+    const auto *root = workspace_.root();
+    if (!root) return out;
+    QVariantMap rootMap;
+    rootMap["id"] = QString::fromStdString(root->id);
+    rootMap["name"] = tr("Workspace (root)");
+    out.append(rootMap);
+    std::vector<std::string> stack{root->id};
+    while (!stack.empty()) {
+        const std::string cur = stack.back();
+        stack.pop_back();
+        for (const auto &n : workspace_.list(cur, core::SortKey::Name, true)) {
+            if (n.type != core::NodeType::Folder) continue;
+            QVariantMap m;
+            m["id"] = QString::fromStdString(n.id);
+            m["name"] = QString::fromStdString(n.name);
+            out.append(m);
+            stack.push_back(n.id);
+        }
+    }
+    return out;
+}
+
 bool AppController::workspaceDelete(const QString &id) {
     if (id.toStdString() == workspaceFolderId_) {
         workspaceError_ = tr("Cannot delete the open folder");

@@ -210,3 +210,8 @@
 - EditorPage: added Ctrl+O (open), Ctrl+N (new), Ctrl+H (replace all) alongside Ctrl+S/Ctrl+F.
 - CI: installs libssl-dev, runs CPack packaging step; removed no-op placeholder step.
 - libsecnet HEAD `cc32d73` verified: build PASS, 15/15 tests. All configs 0 warnings, tests pass, smoke clean.
+
+## 2026-12-20 — Workspace move/copy exposed in controller + UI
+- `workspaceMove`, `workspaceCopy`, `workspaceFolders` (flattened folder list incl. root) exposed; WorkspacePage "Move/Copy" item action with destination dialog (Move/Copy/Cancel, error display).
+- Test `workspaceMoveCopyFlow`: copy into folder, duplicate-name move rejected, move to root, self-descendant move refused, folder delete adjusts total size.
+- Verified: configs A/B/C 0 warnings; controller 16 pass + 1 skip; smoke clean.

@@ -29,7 +29,7 @@ Statuses: NOT_STARTED / READY / IN_PROGRESS / BLOCKED / COMPLETED / CANCELLED / 
 - [COMPLETED] BENC adapter cleanup: guarded implementation, runtime version from `benc_version()`, no hardcoded version claim, no unused opts/const_cast/includes.
 - [COMPLETED] T-009a Multi-document tab session in core (`DocumentSession`) + QML tabs (core_unit + gui_smoke PASS).
 - [COMPLETED] T-009b SQLite integration into AppController (migration from TSV to SQLite, TSV→SQLite migration for recent files and settings).
-- [PARTIAL] T-010 Workspace domain model (`WorkspaceModel`) + controller wiring and `WorkspacePage` UI: in-memory browse/create folder/file/rename/delete/search/sort/breadcrumb/size; no persistence. Encrypted persistence blocked by B-003.
+- [PARTIAL] T-010 Workspace domain model (`WorkspaceModel`) + controller wiring and `WorkspacePage` UI: in-memory browse/create folder/file/rename/delete/move/copy/search/sort/breadcrumb/size; no persistence (B-003).
 - [COMPLETED] T-011 Recent files list (no secrets/plaintext; serialization/pin/search/remove PASS).
 - [COMPLETED] T-012 Logging/error foundation (`core::Logger`, line-sanitized, level-filtered, init in app; logger unit test PASS). Error handling via DocumentState + status messages.
 

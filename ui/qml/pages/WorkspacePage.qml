@@ -135,6 +135,14 @@ Page {
                     onClicked: app.workspaceOpenFolder(modelData.id)
                 }
                 AppButton {
+                    text: "Move/Copy"
+                    onClicked: {
+                        moveDialog.itemId = modelData.id
+                        moveDialog.itemName = modelData.name
+                        moveDialog.open()
+                    }
+                }
+                AppButton {
                     text: "Delete"
                     onClicked: app.workspaceDelete(modelData.id)
                 }
@@ -144,6 +152,50 @@ Page {
         Label {
             text: "Total size: " + app.workspaceTotalSize + " bytes"
             font.pixelSize: Math.max(10, app.fontSize - 2)
+        }
+    }
+
+    Dialog {
+        id: moveDialog
+        property string itemId: ""
+        property string itemName: ""
+        title: "Move or copy " + itemName
+        modal: true
+        standardButtons: Dialog.NoButton
+        ColumnLayout {
+            spacing: 8
+            Label { text: "Destination folder:" }
+            ComboBox {
+                id: destCombo
+                Layout.preferredWidth: 280
+                model: app.workspaceFolders
+                textRole: "name"
+            }
+            Label {
+                visible: app.workspaceError.length > 0
+                text: app.workspaceError
+                color: "#c0392b"
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
+            }
+            RowLayout {
+                spacing: 6
+                AppButton {
+                    text: "Move"
+                    onClicked: {
+                        var target = destCombo.model[destCombo.currentIndex]
+                        if (app.workspaceMove(moveDialog.itemId, target.id)) moveDialog.close()
+                    }
+                }
+                AppButton {
+                    text: "Copy"
+                    onClicked: {
+                        var target = destCombo.model[destCombo.currentIndex]
+                        if (app.workspaceCopy(moveDialog.itemId, target.id).length > 0) moveDialog.close()
+                    }
+                }
+                AppButton { text: "Cancel"; onClicked: moveDialog.close() }
+            }
         }
     }
 }

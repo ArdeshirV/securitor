@@ -162,6 +162,9 @@ public:
     Q_INVOKABLE bool workspaceCreateFile(const QString &name, double sizeBytes);
     Q_INVOKABLE bool workspaceRename(const QString &id, const QString &newName);
     Q_INVOKABLE bool workspaceDelete(const QString &id);
+    Q_INVOKABLE bool workspaceMove(const QString &id, const QString &targetFolderId);
+    Q_INVOKABLE QString workspaceCopy(const QString &id, const QString &targetFolderId);
+    QVariantList workspaceFolders() const;
     Q_INVOKABLE void workspaceSetSort(const QString &key, bool ascending);
     Q_INVOKABLE bool peerStartListen(int port, const QString &certFile, const QString &keyFile);
     Q_INVOKABLE bool peerConnect(const QString &host, int port, const QString &caFile,

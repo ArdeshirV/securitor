@@ -36,6 +36,7 @@ private slots:
     void fingerprintVerificationState();
     void tabSwitchResetsTransientState();
     void externalChangeRefusedWithoutForce();
+    void workspaceMoveCopyFlow();
 };
 
 void ControllerTests::initTestCase() {
@@ -358,6 +359,37 @@ void ControllerTests::externalChangeRefusedWithoutForce() {
     std::string raw, err;
     QVERIFY(infrastructure::FileStore::readText(path.toStdString(), &raw, &err));
     QCOMPARE(raw, std::string("my edits"));
+}
+
+void ControllerTests::workspaceMoveCopyFlow() {
+    AppController c;
+    QVERIFY(c.workspaceCreateFolder("A"));
+    QVERIFY(c.workspaceCreateFolder("B"));
+    const QString aId = c.workspaceItems()[0].toMap()["id"].toString();
+    const QString bId = c.workspaceItems()[1].toMap()["id"].toString();
+    // Create a file inside A.
+    c.workspaceOpenFolder(aId);
+    QVERIFY(c.workspaceCreateFile("f.txt", 10));
+    const QString fId = c.workspaceItems()[0].toMap()["id"].toString();
+    // Copy file into B.
+    const QString copyId = c.workspaceCopy(fId, bId);
+    QVERIFY(!copyId.isEmpty());
+    QCOMPARE(c.workspaceTotalSize(), qulonglong(20));
+    // Move original into B (name collision -> rejected with error).
+    QVERIFY(!c.workspaceMove(fId, bId));
+    QVERIFY(!c.workspaceError().isEmpty());
+    // Move the copy to root.
+    c.workspaceUp();
+    const auto folders = c.workspaceFolders();
+    QCOMPARE(folders.size(), 3); // root + A + B
+    const QString rootId = folders[0].toMap()["id"].toString();
+    QVERIFY(c.workspaceMove(copyId, rootId));
+    QCOMPARE(c.workspaceTotalSize(), qulonglong(20));
+    // Moving folder into its own descendant refused.
+    QVERIFY(!c.workspaceMove(aId, aId));
+    // Delete A (contains f.txt) - total drops.
+    QVERIFY(c.workspaceDelete(aId));
+    QCOMPARE(c.workspaceTotalSize(), qulonglong(10)); // only root-level copy remains
 }
 
 QTEST_GUILESS_MAIN(ControllerTests)
