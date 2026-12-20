@@ -60,6 +60,12 @@ const Identity *CommunicationModel::identity(const std::string &id) const {
     return it == identities_.end() ? nullptr : &it->second;
 }
 
+std::vector<Identity> CommunicationModel::identities() const {
+    std::vector<Identity> out;
+    for (const auto &kv : identities_) out.push_back(kv.second);
+    return out;
+}
+
 std::string CommunicationModel::createContact(std::string displayName, std::string identityId,
                                               std::string address, std::string *error) {
     if (displayName.empty()) {

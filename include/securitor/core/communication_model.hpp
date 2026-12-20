@@ -51,6 +51,7 @@ public:
                                std::string *error = nullptr);
     bool verifyIdentity(const std::string &id, std::string *error = nullptr);
     const Identity *identity(const std::string &id) const;
+    std::vector<Identity> identities() const;
 
     std::string createContact(std::string displayName, std::string identityId,
                               std::string address, std::string *error = nullptr);

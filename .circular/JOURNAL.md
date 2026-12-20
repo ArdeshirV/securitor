@@ -128,3 +128,13 @@
 - Clean out-of-tree builds for no-BENC and BENC-linked configs: PASS, no warnings.
 - CTest 3/3 in both: core 39+1 skip, controller 8+1 skip, gui_smoke PASS.
 - Fixed misleading controller skip message; committed and pushed; remote verified at origin/main.
+
+## 2026-12-20 — libsecnet verification and real transport integration (B-002 RESOLVED)
+- Verified libsecnet HEAD `f284a9f` read-only export: build PASS, CTest 12/12 PASS (TLS, peer/session, discovery, relay, transfer, file, mTLS, session close).
+- Implemented `SecnetTransport` (Qt-free): worker thread owns `secnet_context_t`; commands for listen/connect/sendMessage/receiveMessage/sendFile/receiveFile/disconnect/shutdown; TLS 1.3 config (CA/cert/key/SNI/pin), session establish polling, fingerprint capture, event queue for UI thread, clean shutdown; guarded for no-secnet builds.
+- CMake: `SECNET_ROOT`/`SECNET_LIBRARY` path now also links OpenSSL (required by secnet TLS); added `securitor_secnet_tests` CTest when secnet is linked.
+- Test `secnet_transport`: loopback TLS 1.3 connect/listen, client fingerprint capture, message exchange, file transfer byte-for-byte, disconnect/stop — PASS.
+- Controller: peer connect/listen/send/receive/disconnect/stop/file commands + QTimer event pump; communication model commands (identities/contacts/conversation/messages).
+- CommunicationsPage QML: peer connection form (host/port/CA/cert/key), status/fingerprint/error, message send/receive, file send/receive, event log, identity/contact/message list.
+- `SecnetAdapter` updated: TLS + file transfer available; discovery not wired.
+- Verification: no-BENC build 0 warnings, CTest 3/3; BENC build 3/3; secnet build 4/4 incl. `secnet_transport`.

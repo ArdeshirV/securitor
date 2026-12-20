@@ -28,6 +28,7 @@ private slots:
     void closeClearsSearchAndCursor();
     void encryptDecryptFileWorkflow();
     void workspaceControllerFlow();
+    void communicationControllerFlow();
 };
 
 void ControllerTests::initTestCase() {
@@ -202,6 +203,25 @@ void ControllerTests::workspaceControllerFlow() {
     c.setWorkspaceSearchQuery("findme");
     QCOMPARE(c.workspaceItems().size(), 1);
     c.setWorkspaceSearchQuery("");
+}
+
+void ControllerTests::communicationControllerFlow() {
+    AppController c;
+    const QString id = c.commCreateIdentity("Alice", "bd4f1122");
+    QVERIFY(!id.isEmpty());
+    QCOMPARE(c.identities().size(), 1);
+    QVERIFY(c.commVerifyIdentity(id));
+    QCOMPARE(c.identities()[0].toMap()["verified"].toBool(), true);
+    const QString contact = c.commCreateContact("Bob", id, "bob@example");
+    QVERIFY(!contact.isEmpty());
+    QCOMPARE(c.contacts().size(), 1);
+    QVERIFY(c.commSetTrusted(contact, true));
+    const QString conv = c.commOpenConversation(contact);
+    QVERIFY(!conv.isEmpty());
+    QVERIFY(!c.commSendMessage(conv, "hello").isEmpty());
+    QCOMPARE(c.commMessages().size(), 1);
+    QCOMPARE(c.commMessages()[0].toMap()["body"].toString(), QStringLiteral("hello"));
+    QVERIFY(!c.commCreateIdentity("", "x").size()); // invalid name rejected
 }
 
 QTEST_GUILESS_MAIN(ControllerTests)

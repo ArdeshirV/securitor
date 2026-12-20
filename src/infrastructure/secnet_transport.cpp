@@ -1,0 +1,571 @@
+#include "securitor/infrastructure/secnet_transport.hpp"
+
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <cstdio>
+#include <cstring>
+#include <deque>
+#include <mutex>
+#include <thread>
+
+#if defined(SECURITOR_HAVE_SECNET)
+#include <secnet/secnet.h>
+#endif
+
+namespace securitor::infrastructure {
+
+namespace {
+
+#if defined(SECURITOR_HAVE_SECNET)
+struct TlsCtxDeleter {
+    void operator()(secnet_tls_context_t *c) const { secnet_tls_context_destroy(c); }
+};
+using TlsPtr = std::unique_ptr<secnet_tls_context_t, TlsCtxDeleter>;
+
+void dummy_io_cb(void *, secnet_status_t, size_t) {}
+#endif
+
+} // namespace
+
+struct SecnetTransport::Impl {
+#if defined(SECURITOR_HAVE_SECNET)
+    secnet_context_t *ctx = nullptr;
+    secnet_listener_t *listener = nullptr;
+    secnet_connection_t *conn = nullptr;
+    secnet_peer_t *peer = nullptr;
+    secnet_session_t *session = nullptr;
+    TlsPtr tls;
+
+    bool established = false;
+    std::string peerFingerprint;
+
+    enum class Cmd { Listen, Connect, SendMessage, ReceiveMessage, SendFile, RecvFile, Disconnect, Shutdown };
+    struct Command {
+        Cmd kind = Cmd::Shutdown;
+        uint16_t port = 0;
+        std::string host;
+        std::string text;
+        SecnetTlsParams tlsParams;
+        uint32_t timeoutMs = 5000;
+    };
+
+    std::mutex mutex;
+    std::condition_variable cv;
+    std::deque<Command> commands;
+    std::vector<SecnetEvent> events;
+    std::atomic<bool> stopRequested{false};
+    std::atomic<bool> runningFlag{false};
+    std::thread worker;
+    std::string stateText = "Stopped";
+
+    void emitEvent(SecnetEvent::Type t, std::string msg, std::string detail = {}, int code = 0) {
+        std::lock_guard<std::mutex> lock(mutex);
+        SecnetEvent e;
+        e.type = t;
+        e.message = std::move(msg);
+        e.detail = std::move(detail);
+        e.code = code;
+        events.push_back(std::move(e));
+    }
+
+    void setState(const std::string &s) {
+        std::lock_guard<std::mutex> lock(mutex);
+        stateText = s;
+    }
+
+    void closeHandles() {
+        if (session) { secnet_session_destroy(session); session = nullptr; }
+        if (conn) { secnet_connection_close(conn); conn = nullptr; }
+        if (peer) { secnet_peer_destroy(peer); peer = nullptr; }
+        tls.reset();
+        if (listener) { secnet_listener_close(listener); listener = nullptr; }
+        established = false;
+        peerFingerprint.clear();
+    }
+
+    bool makeTls(const SecnetTlsParams &p, bool server, std::string *error) {
+        secnet_tls_config_t cfg;
+        secnet_tls_config_init(&cfg);
+        cfg.mode = server ? SECNET_TLS_SERVER : SECNET_TLS_CLIENT;
+        if (!p.caFile.empty()) cfg.ca_file = p.caFile.c_str();
+        if (!p.certFile.empty()) cfg.cert_file = p.certFile.c_str();
+        if (!p.keyFile.empty()) cfg.key_file = p.keyFile.c_str();
+        if (!p.serverName.empty()) cfg.server_name = p.serverName.c_str();
+        if (!p.pinnedFingerprint.empty()) cfg.pinned_fingerprint = p.pinnedFingerprint.c_str();
+        cfg.handshake_timeout_ms = 5000;
+        cfg.shutdown_timeout_ms = 2000;
+        secnet_tls_context_t *raw = nullptr;
+        secnet_status_t st = secnet_tls_context_create(&cfg, &raw);
+        if (st != SECNET_OK) {
+            if (error) *error = secnet_status_string(st);
+            return false;
+        }
+        tls.reset(raw);
+        return true;
+    }
+
+    bool waitEstablished(uint32_t timeoutMs) {
+        const auto deadline = std::chrono::steady_clock::now() +
+                              std::chrono::milliseconds(timeoutMs);
+        while (std::chrono::steady_clock::now() < deadline) {
+            if (secnet_session_get_state(session) == (secnet_status_t)SECNET_SESSION_ESTABLISHED)
+                return true;
+            secnet_context_poll(ctx, 10);
+            if (stopRequested.load()) return false;
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
+        return secnet_session_get_state(session) == (secnet_status_t)SECNET_SESSION_ESTABLISHED;
+    }
+
+    void captureFingerprint() {
+        secnet_peer_info_t info;
+        std::memset(&info, 0, sizeof info);
+        if (secnet_peer_get_info(peer, &info) == SECNET_OK) {
+            peerFingerprint = info.cert_fingerprint;
+        }
+    }
+
+    bool doHandshake(bool server, const SecnetTlsParams &p, uint32_t timeoutMs, std::string *error) {
+        if (!makeTls(p, server, error)) return false;
+        if (secnet_peer_set_tls_context(peer, tls.get()) != SECNET_OK ||
+            secnet_session_create(ctx, peer, &session) != SECNET_OK) {
+            if (error) *error = "failed to create session";
+            return false;
+        }
+        secnet_operation_t *op = nullptr;
+        secnet_status_t st = secnet_session_establish(session, timeoutMs, dummy_io_cb, nullptr, &op);
+        if (st != SECNET_OK) {
+            if (error) *error = std::string("establish: ") + secnet_status_string(st);
+            return false;
+        }
+        if (!waitEstablished(timeoutMs)) {
+            if (error) *error = "TLS handshake did not complete";
+            return false;
+        }
+        established = true;
+        captureFingerprint();
+        emitEvent(SecnetEvent::Type::State, "Connected", peerFingerprint);
+        setState("Connected");
+        return true;
+    }
+
+    void runListen(const Command &c, std::string *error) {
+        secnet_endpoint_t ep;
+        std::memset(&ep, 0, sizeof ep);
+        std::snprintf(ep.host, sizeof ep.host, "%s", "0.0.0.0");
+        ep.port = c.port;
+        secnet_status_t st = secnet_listen(ctx, &ep, 8, &listener);
+        if (st != SECNET_OK) {
+            if (error) *error = std::string("listen: ") + secnet_status_string(st);
+            return;
+        }
+        setState("Listening");
+        emitEvent(SecnetEvent::Type::State, "Listening");
+        st = secnet_listener_accept(listener, c.timeoutMs, &conn);
+        if (st != SECNET_OK) {
+            if (error) *error = std::string("accept: ") + secnet_status_string(st);
+            return;
+        }
+        secnet_endpoint_t peerEp = ep;
+        if (secnet_peer_create(ctx, &peerEp, &peer) != SECNET_OK ||
+            secnet_peer_set_connection(peer, conn) != SECNET_OK) {
+            if (error) *error = "failed to create server peer";
+            return;
+        }
+        doHandshake(true, c.tlsParams, c.timeoutMs, error);
+    }
+
+    void runConnect(const Command &c, std::string *error) {
+        secnet_endpoint_t ep;
+        std::memset(&ep, 0, sizeof ep);
+        std::snprintf(ep.host, sizeof ep.host, "%s", c.host.c_str());
+        ep.port = c.port;
+        secnet_status_t st = secnet_connect(ctx, &ep, c.timeoutMs, &conn);
+        if (st != SECNET_OK) {
+            if (error) *error = std::string("connect: ") + secnet_status_string(st);
+            return;
+        }
+        if (secnet_peer_create(ctx, &ep, &peer) != SECNET_OK ||
+            secnet_peer_set_connection(peer, conn) != SECNET_OK) {
+            if (error) *error = "failed to create client peer";
+            return;
+        }
+        doHandshake(false, c.tlsParams, c.timeoutMs, error);
+    }
+
+    void runSendMessage(const Command &c, std::string *error) {
+        if (!established || !conn) {
+            if (error) *error = "not connected";
+            return;
+        }
+        size_t sent = 0;
+        secnet_status_t st = secnet_connection_send_frame(
+            conn, 0, c.text.data(), static_cast<uint32_t>(c.text.size()),
+            c.timeoutMs, &sent);
+        if (st != SECNET_OK) {
+            if (error) *error = std::string("send: ") + secnet_status_string(st);
+            return;
+        }
+        emitEvent(SecnetEvent::Type::State, "MessageSent");
+    }
+
+    void runReceiveMessage(const Command &c, std::string *error) {
+        if (!established || !conn) {
+            if (error) *error = "not connected";
+            return;
+        }
+        std::vector<uint8_t> buf(1024 * 1024);
+        secnet_frame_header_t hdr;
+        uint32_t payloadLen = 0;
+        secnet_status_t st = secnet_connection_recv_frame(
+            conn, buf.data(), static_cast<uint32_t>(buf.size()), c.timeoutMs, &hdr, &payloadLen);
+        if (st != SECNET_OK) {
+            if (error) *error = std::string("recv: ") + secnet_status_string(st);
+            return;
+        }
+        emitEvent(SecnetEvent::Type::Message,
+                  std::string(reinterpret_cast<const char *>(buf.data()), payloadLen));
+    }
+
+    void runSendFile(const Command &c, std::string *error) {
+        if (!established || !session) {
+            if (error) *error = "not connected";
+            return;
+        }
+        secnet_file_config_t fc;
+        secnet_file_config_init(&fc);
+        fc.role = SECNET_FILE_SENDER;
+        fc.path = c.text.c_str();
+        fc.timeout_ms = c.timeoutMs;
+        secnet_file_transfer_t *ft = nullptr;
+        secnet_status_t st = secnet_file_create(ctx, session, &fc, &ft);
+        if (st != SECNET_OK) {
+            if (error) *error = std::string("file create: ") + secnet_status_string(st);
+            return;
+        }
+        st = secnet_file_run(ft);
+        secnet_file_info_t info;
+        std::memset(&info, 0, sizeof info);
+        secnet_file_get_info(ft, &info);
+        secnet_file_destroy(ft);
+        if (st != SECNET_OK) {
+            if (error) *error = std::string("file send: ") + secnet_status_string(st);
+            return;
+        }
+        emitEvent(SecnetEvent::Type::FileReceived, std::string("sent:") + info.name);
+    }
+
+    void runRecvFile(const Command &c, std::string *error) {
+        if (!established || !session) {
+            if (error) *error = "not connected";
+            return;
+        }
+        secnet_file_config_t fc;
+        secnet_file_config_init(&fc);
+        fc.role = SECNET_FILE_RECEIVER;
+        fc.path = c.text.c_str();
+        fc.timeout_ms = c.timeoutMs;
+        secnet_file_transfer_t *ft = nullptr;
+        secnet_status_t st = secnet_file_create(ctx, session, &fc, &ft);
+        if (st != SECNET_OK) {
+            if (error) *error = std::string("file create: ") + secnet_status_string(st);
+            return;
+        }
+        st = secnet_file_run(ft);
+        secnet_file_info_t info;
+        std::memset(&info, 0, sizeof info);
+        secnet_file_get_info(ft, &info);
+        secnet_file_destroy(ft);
+        if (st != SECNET_OK) {
+            if (error) *error = std::string("file recv: ") + secnet_status_string(st);
+            return;
+        }
+        emitEvent(SecnetEvent::Type::FileReceived, info.name);
+    }
+
+    void processCommands() {
+        for (;;) {
+            Command c;
+            {
+                std::unique_lock<std::mutex> lock(mutex);
+                if (commands.empty()) return;
+                c = std::move(commands.front());
+                commands.pop_front();
+            }
+            if (c.kind == Cmd::Shutdown) {
+                closeHandles();
+                return;
+            }
+            std::string err;
+            switch (c.kind) {
+            case Cmd::Listen: runListen(c, &err); break;
+            case Cmd::Connect: runConnect(c, &err); break;
+            case Cmd::SendMessage: runSendMessage(c, &err); break;
+            case Cmd::ReceiveMessage: runReceiveMessage(c, &err); break;
+            case Cmd::SendFile: runSendFile(c, &err); break;
+            case Cmd::RecvFile: runRecvFile(c, &err); break;
+            case Cmd::Disconnect:
+                closeHandles();
+                setState("Disconnected");
+                emitEvent(SecnetEvent::Type::State, "Disconnected");
+                break;
+            case Cmd::Shutdown:
+                break;
+            }
+            if (!err.empty()) {
+                emitEvent(SecnetEvent::Type::Error, err);
+                setState("Error");
+            }
+        }
+    }
+
+    void workerMain() {
+        while (!stopRequested.load()) {
+            processCommands();
+            if (stopRequested.load()) break;
+            std::unique_lock<std::mutex> lock(mutex);
+            cv.wait_for(lock, std::chrono::milliseconds(10),
+                        [this] { return stopRequested.load() || !commands.empty(); });
+        }
+        closeHandles();
+        if (ctx) {
+            secnet_stop(ctx);
+            secnet_destroy(ctx);
+            ctx = nullptr;
+        }
+        setState("Stopped");
+        runningFlag = false;
+    }
+#endif
+};
+
+SecnetTransport::SecnetTransport() : impl_(std::make_unique<Impl>()) {}
+
+SecnetTransport::~SecnetTransport() { stop(); }
+
+bool SecnetTransport::available() {
+#if defined(SECURITOR_HAVE_SECNET)
+    return true;
+#else
+    return false;
+#endif
+}
+
+std::string SecnetTransport::unavailableReason() {
+#if defined(SECURITOR_HAVE_SECNET)
+    return {};
+#else
+    return "libsecnet not configured at build time (set SECNET_ROOT)";
+#endif
+}
+
+bool SecnetTransport::start(std::string *error) {
+#if defined(SECURITOR_HAVE_SECNET)
+    if (impl_->worker.joinable()) return true;
+    secnet_config_t cfg;
+    secnet_config_init(&cfg);
+    secnet_context_t *ctx = nullptr;
+    secnet_status_t st = secnet_create(&cfg, &ctx);
+    if (st != SECNET_OK) {
+        if (error) *error = secnet_status_string(st);
+        return false;
+    }
+    st = secnet_start(ctx);
+    if (st != SECNET_OK) {
+        secnet_destroy(ctx);
+        if (error) *error = secnet_status_string(st);
+        return false;
+    }
+    impl_->ctx = ctx;
+    impl_->stopRequested = false;
+    impl_->runningFlag = true;
+    impl_->stateText = "Started";
+    impl_->worker = std::thread([this] { impl_->workerMain(); });
+    return true;
+#else
+    if (error) *error = unavailableReason();
+    return false;
+#endif
+}
+
+void SecnetTransport::stop() {
+#if defined(SECURITOR_HAVE_SECNET)
+    if (!impl_->worker.joinable()) return;
+    {
+        std::lock_guard<std::mutex> lock(impl_->mutex);
+        impl_->stopRequested = true;
+        Impl::Command c;
+        c.kind = Impl::Cmd::Shutdown;
+        impl_->commands.push_back(std::move(c));
+    }
+    impl_->cv.notify_all();
+    impl_->worker.join();
+#endif
+}
+
+bool SecnetTransport::running() const {
+#if defined(SECURITOR_HAVE_SECNET)
+    return impl_->runningFlag.load();
+#else
+    return false;
+#endif
+}
+
+bool SecnetTransport::listen(uint16_t port, const SecnetTlsParams &tls, std::string *error) {
+#if !defined(SECURITOR_HAVE_SECNET)
+    (void)port; (void)tls;
+#endif
+#if defined(SECURITOR_HAVE_SECNET)
+    if (!running()) { if (error) *error = "transport not started"; return false; }
+    Impl::Command c;
+    c.kind = Impl::Cmd::Listen;
+    c.port = port;
+    c.tlsParams = tls;
+    c.timeoutMs = 10000;
+    { std::lock_guard<std::mutex> lock(impl_->mutex); impl_->commands.push_back(std::move(c)); }
+    impl_->cv.notify_all();
+    return true;
+#else
+    if (error) *error = unavailableReason();
+    return false;
+#endif
+}
+
+bool SecnetTransport::connect(const std::string &host, uint16_t port,
+                              const SecnetTlsParams &tls, uint32_t timeoutMs,
+                              std::string *error) {
+#if !defined(SECURITOR_HAVE_SECNET)
+    (void)host; (void)port; (void)tls; (void)timeoutMs;
+#endif
+#if defined(SECURITOR_HAVE_SECNET)
+    if (!running()) { if (error) *error = "transport not started"; return false; }
+    Impl::Command c;
+    c.kind = Impl::Cmd::Connect;
+    c.host = host;
+    c.port = port;
+    c.tlsParams = tls;
+    c.timeoutMs = timeoutMs;
+    { std::lock_guard<std::mutex> lock(impl_->mutex); impl_->commands.push_back(std::move(c)); }
+    impl_->cv.notify_all();
+    return true;
+#else
+    if (error) *error = unavailableReason();
+    return false;
+#endif
+}
+
+bool SecnetTransport::sendMessage(const std::string &text, std::string *error) {
+#if !defined(SECURITOR_HAVE_SECNET)
+    (void)text;
+#endif
+#if defined(SECURITOR_HAVE_SECNET)
+    if (!running()) { if (error) *error = "transport not started"; return false; }
+    Impl::Command c;
+    c.kind = Impl::Cmd::SendMessage;
+    c.text = text;
+    c.timeoutMs = 5000;
+    { std::lock_guard<std::mutex> lock(impl_->mutex); impl_->commands.push_back(std::move(c)); }
+    impl_->cv.notify_all();
+    return true;
+#else
+    if (error) *error = unavailableReason();
+    return false;
+#endif
+}
+
+bool SecnetTransport::receiveMessage(uint32_t timeoutMs, std::string *error) {
+#if !defined(SECURITOR_HAVE_SECNET)
+    (void)timeoutMs;
+#endif
+#if defined(SECURITOR_HAVE_SECNET)
+    if (!running()) { if (error) *error = "transport not started"; return false; }
+    Impl::Command c;
+    c.kind = Impl::Cmd::ReceiveMessage;
+    c.timeoutMs = timeoutMs;
+    { std::lock_guard<std::mutex> lock(impl_->mutex); impl_->commands.push_back(std::move(c)); }
+    impl_->cv.notify_all();
+    return true;
+#else
+    if (error) *error = unavailableReason();
+    return false;
+#endif
+}
+
+bool SecnetTransport::sendFile(const std::string &path, uint32_t timeoutMs, std::string *error) {
+#if !defined(SECURITOR_HAVE_SECNET)
+    (void)path; (void)timeoutMs;
+#endif
+#if defined(SECURITOR_HAVE_SECNET)
+    if (!running()) { if (error) *error = "transport not started"; return false; }
+    Impl::Command c;
+    c.kind = Impl::Cmd::SendFile;
+    c.text = path;
+    c.timeoutMs = timeoutMs;
+    { std::lock_guard<std::mutex> lock(impl_->mutex); impl_->commands.push_back(std::move(c)); }
+    impl_->cv.notify_all();
+    return true;
+#else
+    if (error) *error = unavailableReason();
+    return false;
+#endif
+}
+
+bool SecnetTransport::receiveFile(const std::string &destDir, uint32_t timeoutMs,
+                                  std::string *error) {
+#if !defined(SECURITOR_HAVE_SECNET)
+    (void)destDir; (void)timeoutMs;
+#endif
+#if defined(SECURITOR_HAVE_SECNET)
+    if (!running()) { if (error) *error = "transport not started"; return false; }
+    Impl::Command c;
+    c.kind = Impl::Cmd::RecvFile;
+    c.text = destDir;
+    c.timeoutMs = timeoutMs;
+    { std::lock_guard<std::mutex> lock(impl_->mutex); impl_->commands.push_back(std::move(c)); }
+    impl_->cv.notify_all();
+    return true;
+#else
+    if (error) *error = unavailableReason();
+    return false;
+#endif
+}
+
+void SecnetTransport::disconnect() {
+#if defined(SECURITOR_HAVE_SECNET)
+    if (!running()) return;
+    Impl::Command c;
+    c.kind = Impl::Cmd::Disconnect;
+    { std::lock_guard<std::mutex> lock(impl_->mutex); impl_->commands.push_back(std::move(c)); }
+    impl_->cv.notify_all();
+#endif
+}
+
+std::vector<SecnetEvent> SecnetTransport::pollEvents() {
+    std::vector<SecnetEvent> out;
+#if defined(SECURITOR_HAVE_SECNET)
+    std::lock_guard<std::mutex> lock(impl_->mutex);
+    out.swap(impl_->events);
+#endif
+    return out;
+}
+
+std::string SecnetTransport::state() const {
+#if defined(SECURITOR_HAVE_SECNET)
+    std::lock_guard<std::mutex> lock(impl_->mutex);
+    return impl_->stateText;
+#else
+    return "Unavailable";
+#endif
+}
+
+std::string SecnetTransport::fingerprint() const {
+#if defined(SECURITOR_HAVE_SECNET)
+    std::lock_guard<std::mutex> lock(impl_->mutex);
+    return impl_->peerFingerprint;
+#else
+    return {};
+#endif
+}
+
+} // namespace securitor::infrastructure

@@ -285,6 +285,7 @@ void CoreTests::adaptersReportHonestly() {
     QVERIFY(!benc.detail.empty());
     QVERIFY(!benc.version.empty());
     auto secnet = infrastructure::SecnetAdapter::status();
+    // Discovery API exists upstream but is not wired into Securitor yet.
     QVERIFY(!secnet.discoveryAvailable);
     QVERIFY(!secnet.detail.empty());
 }

@@ -1,6 +1,8 @@
 #include "app_controller.hpp"
 
 using namespace securitor;
+using securitor::infrastructure::SecnetEvent;
+using securitor::infrastructure::SecnetTlsParams;
 
 #include "securitor/core/document_search.hpp"
 #include "securitor/core/markdown_renderer.hpp"
@@ -11,6 +13,7 @@ using namespace securitor;
 #include "securitor/infrastructure/file_store.hpp"
 #include "securitor/infrastructure/file_encryption.hpp"
 #include "securitor/infrastructure/secnet_adapter.hpp"
+#include "securitor/infrastructure/secnet_transport.hpp"
 
 #include <QDir>
 #include <algorithm>
@@ -142,6 +145,244 @@ AppController::AppController(QObject *parent)
     if (const auto *root = workspace_.root()) {
         workspaceFolderId_ = root->id;
     }
+    peerTimer_ = new QTimer(this);
+    peerTimer_->setInterval(100);
+    connect(peerTimer_, &QTimer::timeout, this, [this] {
+        for (const auto &ev : transport_.pollEvents()) {
+            if (ev.type == SecnetEvent::Type::Message) {
+                QVariantMap m;
+                m["type"] = "in";
+                m["text"] = QString::fromStdString(ev.message);
+                peerMessages_.append(m);
+                emit peerChanged();
+            } else if (ev.type == SecnetEvent::Type::FileReceived) {
+                QVariantMap m;
+                m["type"] = "file";
+                m["text"] = QString::fromStdString(ev.message);
+                peerMessages_.append(m);
+                emit peerChanged();
+            } else if (ev.type == SecnetEvent::Type::Error) {
+                peerError_ = QString::fromStdString(ev.message);
+                emit peerChanged();
+            }
+        }
+        const QString st = QString::fromStdString(transport_.state());
+        const QString fp = QString::fromStdString(transport_.fingerprint());
+        if (st != peerState_ || fp != peerFingerprint_) {
+            peerState_ = st;
+            peerFingerprint_ = fp;
+            emit peerChanged();
+        }
+    });
+}
+
+bool AppController::peerAvailable() const {
+    return SecnetTransport::available();
+}
+
+bool AppController::peerStartListen(int port, const QString &certFile, const QString &keyFile) {
+    if (!SecnetTransport::available()) {
+        peerError_ = QString::fromStdString(SecnetTransport::unavailableReason());
+        emit peerChanged();
+        return false;
+    }
+    std::string err;
+    if (!transport_.running() && !transport_.start(&err)) {
+        peerError_ = QString::fromStdString(err);
+        emit peerChanged();
+        return false;
+    }
+    SecnetTlsParams p;
+    p.certFile = certFile.toStdString();
+    p.keyFile = keyFile.toStdString();
+    if (!transport_.listen(static_cast<uint16_t>(port), p, &err)) {
+        peerError_ = QString::fromStdString(err);
+        emit peerChanged();
+        return false;
+    }
+    peerError_.clear();
+    if (peerTimer_) peerTimer_->start();
+    emit peerChanged();
+    return true;
+}
+
+bool AppController::peerConnect(const QString &host, int port, const QString &caFile,
+                                const QString &serverName) {
+    if (!SecnetTransport::available()) {
+        peerError_ = QString::fromStdString(SecnetTransport::unavailableReason());
+        emit peerChanged();
+        return false;
+    }
+    std::string err;
+    if (!transport_.running() && !transport_.start(&err)) {
+        peerError_ = QString::fromStdString(err);
+        emit peerChanged();
+        return false;
+    }
+    SecnetTlsParams p;
+    p.caFile = caFile.toStdString();
+    p.serverName = serverName.toStdString();
+    if (!transport_.connect(host.toStdString(), static_cast<uint16_t>(port), p, 5000, &err)) {
+        peerError_ = QString::fromStdString(err);
+        emit peerChanged();
+        return false;
+    }
+    peerError_.clear();
+    if (peerTimer_) peerTimer_->start();
+    emit peerChanged();
+    return true;
+}
+
+bool AppController::peerSend(const QString &text) {
+    std::string err;
+    if (!transport_.sendMessage(text.toStdString(), &err)) {
+        peerError_ = QString::fromStdString(err);
+        emit peerChanged();
+        return false;
+    }
+    QVariantMap m;
+    m["type"] = "out";
+    m["text"] = text;
+    peerMessages_.append(m);
+    emit peerChanged();
+    return true;
+}
+
+bool AppController::peerReceiveMessage() {
+    std::string err;
+    if (!transport_.receiveMessage(5000, &err)) {
+        peerError_ = QString::fromStdString(err);
+        emit peerChanged();
+        return false;
+    }
+    emit peerChanged();
+    return true;
+}
+
+bool AppController::peerSendFile(const QString &path) {
+    std::string err;
+    if (!transport_.sendFile(path.toStdString(), 30000, &err)) {
+        peerError_ = QString::fromStdString(err);
+        emit peerChanged();
+        return false;
+    }
+    return true;
+}
+
+bool AppController::peerReceiveFile(const QString &dir) {
+    std::string err;
+    if (!transport_.receiveFile(dir.toStdString(), 30000, &err)) {
+        peerError_ = QString::fromStdString(err);
+        emit peerChanged();
+        return false;
+    }
+    return true;
+}
+
+void AppController::peerDisconnect() {
+    transport_.disconnect();
+    emit peerChanged();
+}
+
+void AppController::peerStop() {
+    if (peerTimer_) peerTimer_->stop();
+    transport_.stop();
+    peerState_ = QString::fromStdString(transport_.state());
+    emit peerChanged();
+}
+
+QString AppController::commCreateIdentity(const QString &name, const QString &fingerprint) {
+    std::string err;
+    const auto id = comm_.createIdentity(name.toStdString(), fingerprint.toStdString(), &err);
+    if (id.empty()) {
+        peerError_ = QString::fromStdString(err);
+    }
+    emit commChanged();
+    return QString::fromStdString(id);
+}
+
+QString AppController::commCreateContact(const QString &name, const QString &identityId,
+                                         const QString &address) {
+    std::string err;
+    const auto id = comm_.createContact(name.toStdString(), identityId.toStdString(),
+                                        address.toStdString(), &err);
+    if (id.empty()) peerError_ = QString::fromStdString(err);
+    emit commChanged();
+    return QString::fromStdString(id);
+}
+
+bool AppController::commVerifyIdentity(const QString &id) {
+    std::string err;
+    const bool ok = comm_.verifyIdentity(id.toStdString(), &err);
+    if (!ok) peerError_ = QString::fromStdString(err);
+    emit commChanged();
+    return ok;
+}
+
+bool AppController::commSetTrusted(const QString &contactId, bool trusted) {
+    std::string err;
+    const bool ok = comm_.setContactTrusted(contactId.toStdString(), trusted, &err);
+    if (!ok) peerError_ = QString::fromStdString(err);
+    emit commChanged();
+    return ok;
+}
+
+QString AppController::commOpenConversation(const QString &contactId) {
+    std::string err;
+    const auto id = comm_.openConversation(contactId.toStdString(), &err);
+    if (id.empty()) peerError_ = QString::fromStdString(err);
+    else commActiveConversation_ = id;
+    emit commChanged();
+    return QString::fromStdString(id);
+}
+
+QString AppController::commSendMessage(const QString &conversationId, const QString &body) {
+    std::string err;
+    const auto id = comm_.appendMessage(conversationId.toStdString(), "local",
+                                        body.toStdString(), true, 0, &err);
+    if (id.empty()) peerError_ = QString::fromStdString(err);
+    emit commChanged();
+    return QString::fromStdString(id);
+}
+
+QVariantList AppController::identities() const {
+    QVariantList out;
+    for (const auto &i : comm_.identities()) {
+        QVariantMap m;
+        m["id"] = QString::fromStdString(i.id);
+        m["name"] = QString::fromStdString(i.displayName);
+        m["fingerprint"] = QString::fromStdString(i.fingerprint);
+        m["verified"] = i.verified;
+        out.append(m);
+    }
+    return out;
+}
+
+QVariantList AppController::contacts() const {
+    QVariantList out;
+    for (const auto &c : comm_.contacts()) {
+        QVariantMap m;
+        m["id"] = QString::fromStdString(c.id);
+        m["name"] = QString::fromStdString(c.displayName);
+        m["trusted"] = c.trusted;
+        m["address"] = QString::fromStdString(c.address);
+        out.append(m);
+    }
+    return out;
+}
+
+QVariantList AppController::commMessages() const {
+    QVariantList out;
+    if (commActiveConversation_.empty()) return out;
+    for (const auto &msg : comm_.messagesIn(commActiveConversation_)) {
+        QVariantMap m;
+        m["id"] = QString::fromStdString(msg.id);
+        m["body"] = QString::fromStdString(msg.body);
+        m["outgoing"] = msg.outgoing;
+        m["state"] = static_cast<int>(msg.state);
+        out.append(m);
+    }
+    return out;
 }
 
 void AppController::setTheme(const QString &v) {

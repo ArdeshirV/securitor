@@ -37,6 +37,7 @@ add_library(securitor_core STATIC
   src/core/recent_files.cpp
   src/infrastructure/benc_adapter.cpp
   src/infrastructure/secnet_adapter.cpp
+  src/infrastructure/secnet_transport.cpp
   src/infrastructure/file_encryption.cpp
   src/infrastructure/file_store.cpp
 )
@@ -58,9 +59,10 @@ if(SECNET_ROOT)
     find_library(SECNET_LIBRARY NAMES secnet PATHS "${SECNET_ROOT}/build" "${SECNET_ROOT}/lib" NO_DEFAULT_PATH)
   endif()
   if(SECNET_INCLUDE_DIR AND SECNET_LIBRARY)
+    find_package(OpenSSL 3.0 REQUIRED COMPONENTS SSL Crypto)
     target_compile_definitions(securitor_core PUBLIC SECURITOR_HAVE_SECNET=1)
     target_include_directories(securitor_core PRIVATE "${SECNET_INCLUDE_DIR}")
-    target_link_libraries(securitor_core PUBLIC "${SECNET_LIBRARY}")
+    target_link_libraries(securitor_core PUBLIC "${SECNET_LIBRARY}" OpenSSL::SSL OpenSSL::Crypto)
   else()
     message(WARNING "SECNET_ROOT set but header/library not found; networking adapter disabled")
   endif()
@@ -100,6 +102,13 @@ if(SECURITOR_BUILD_TESTS)
   target_include_directories(securitor_controller_tests PRIVATE src)
   target_link_libraries(securitor_controller_tests PRIVATE securitor_core Qt6::Test)
   add_test(NAME controller_unit COMMAND securitor_controller_tests)
+
+  if(SECNET_INCLUDE_DIR AND SECNET_LIBRARY)
+    add_executable(securitor_secnet_tests tests/unit/test_secnet_transport.cpp)
+    target_link_libraries(securitor_secnet_tests PRIVATE securitor_core Qt6::Test)
+    add_test(NAME secnet_transport COMMAND securitor_secnet_tests)
+    set_tests_properties(secnet_transport PROPERTIES TIMEOUT 60)
+  endif()
 endif()
 
 # --- Qt Quick application ---

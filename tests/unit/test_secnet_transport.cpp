@@ -1,0 +1,154 @@
+#include "securitor/infrastructure/secnet_transport.hpp"
+
+#include <QDir>
+#include <QProcess>
+#include <QTemporaryDir>
+#include <QtTest>
+
+#include <cstdio>
+#include <string>
+#include <vector>
+
+using namespace securitor::infrastructure;
+
+namespace {
+
+bool run(const QString &program, const QStringList &args, const QString &cwd) {
+    QProcess p;
+    p.setWorkingDirectory(cwd);
+    p.start(program, args);
+    if (!p.waitForFinished(20000)) return false;
+    return p.exitStatus() == QProcess::NormalExit && p.exitCode() == 0;
+}
+
+bool generateCerts(const QString &dir, std::string *ca, std::string *cert, std::string *key) {
+    if (!run("openssl", {"req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", "ca.key",
+                         "-out", "ca.pem", "-days", "2", "-subj", "/CN=Securitor Test CA"}, dir))
+        return false;
+    if (!run("openssl", {"req", "-newkey", "rsa:2048", "-nodes", "-keyout", "server.key",
+                         "-out", "server.csr", "-subj", "/CN=localhost"}, dir))
+        return false;
+    QFile f(QDir(dir).filePath("san.cnf"));
+    if (!f.open(QIODevice::WriteOnly)) return false;
+    f.write("subjectAltName=DNS:localhost,IP:127.0.0.1\n");
+    f.close();
+    if (!run("openssl", {"x509", "-req", "-in", "server.csr", "-CA", "ca.pem", "-CAkey", "ca.key",
+                         "-CAcreateserial", "-out", "server.pem", "-days", "2", "-extfile",
+                         "san.cnf"}, dir))
+        return false;
+    *ca = QDir(dir).filePath("ca.pem").toStdString();
+    *cert = QDir(dir).filePath("server.pem").toStdString();
+    *key = QDir(dir).filePath("server.key").toStdString();
+    return true;
+}
+
+} // namespace
+
+class SecnetTransportTests : public QObject {
+    Q_OBJECT
+private slots:
+    void availability();
+    void tlsMessageAndFileRoundTrip();
+};
+
+void SecnetTransportTests::availability() {
+    if (!SecnetTransport::available()) QSKIP("libsecnet not linked (set SECNET_ROOT)");
+    QVERIFY(SecnetTransport::unavailableReason().empty());
+}
+
+void SecnetTransportTests::tlsMessageAndFileRoundTrip() {
+    if (!SecnetTransport::available()) QSKIP("libsecnet not linked (set SECNET_ROOT)");
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    std::string ca, cert, key;
+    QVERIFY2(generateCerts(dir.path(), &ca, &cert, &key), "openssl cert generation failed");
+
+    SecnetTlsParams serverTls;
+    serverTls.certFile = cert;
+    serverTls.keyFile = key;
+    SecnetTlsParams clientTls;
+    clientTls.caFile = ca;
+    clientTls.serverName = "localhost";
+
+    const uint16_t port = static_cast<uint16_t>(49600 + (QCoreApplication::applicationPid() % 200));
+
+    SecnetTransport server;
+    SecnetTransport client;
+    std::string err;
+    QVERIFY2(server.start(&err), err.c_str());
+    QVERIFY2(client.start(&err), err.c_str());
+    QVERIFY2(server.listen(port, serverTls, &err), err.c_str());
+    QTest::qWait(100);
+    QVERIFY2(client.connect("127.0.0.1", port, clientTls, 5000, &err), err.c_str());
+
+    // Wait for both sides to report Connected.
+    auto waitState = [](SecnetTransport &t, const std::string &want, int ms) {
+        for (int i = 0; i < ms / 20; ++i) {
+            if (t.state() == want) return true;
+            QTest::qWait(20);
+        }
+        return t.state() == want;
+    };
+    QVERIFY2(waitState(server, "Connected", 8000), server.state().c_str());
+    QVERIFY2(waitState(client, "Connected", 8000), client.state().c_str());
+    // Client verifies the server certificate and captures its SHA-256 fingerprint.
+    QVERIFY2(!client.fingerprint().empty(), "client did not capture server fingerprint");
+    // Without mutual TLS the server has no client certificate fingerprint.
+    QVERIFY(server.fingerprint().empty());
+
+    // Message exchange.
+    QVERIFY2(client.sendMessage("hello over tls", &err), err.c_str());
+    QVERIFY2(server.receiveMessage(5000, &err), err.c_str());
+    QString received;
+    for (int i = 0; i < 200 && received.isEmpty(); ++i) {
+        for (const auto &ev : server.pollEvents()) {
+            if (ev.type == SecnetEvent::Type::Message) received = QString::fromStdString(ev.message);
+        }
+        QTest::qWait(20);
+    }
+    QCOMPARE(received, QStringLiteral("hello over tls"));
+
+    // File transfer: server receives into a directory, client sends a file.
+    const QString srcDir = dir.filePath("src");
+    const QString dstDir = dir.filePath("dst");
+    QDir().mkpath(srcDir);
+    QDir().mkpath(dstDir);
+    const QString srcFile = QDir(srcDir).filePath("payload.bin");
+    {
+        QFile f(srcFile);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        QByteArray data(4096, '\0');
+        for (int i = 0; i < data.size(); ++i) data[i] = static_cast<char>(i % 256);
+        f.write(data);
+    }
+    QVERIFY2(server.receiveFile(dstDir.toStdString(), 10000, &err), err.c_str());
+    QTest::qWait(100);
+    QVERIFY2(client.sendFile(srcFile.toStdString(), 10000, &err), err.c_str());
+
+    QString done;
+    for (int i = 0; i < 500 && done.isEmpty(); ++i) {
+        for (const auto &ev : server.pollEvents()) {
+            if (ev.type == SecnetEvent::Type::FileReceived) done = QString::fromStdString(ev.message);
+            if (ev.type == SecnetEvent::Type::Error) {
+                QFAIL(qPrintable("server error: " + QString::fromStdString(ev.message)));
+            }
+        }
+        QTest::qWait(20);
+    }
+    QVERIFY2(!done.isEmpty(), "file transfer did not complete");
+    const QString dstFile = QDir(dstDir).filePath("payload.bin");
+    QVERIFY2(QFile::exists(dstFile), qPrintable(dstFile));
+    QFile in(srcFile), out(dstFile);
+    QVERIFY(in.open(QIODevice::ReadOnly));
+    QVERIFY(out.open(QIODevice::ReadOnly));
+    QCOMPARE(out.readAll(), in.readAll());
+
+    client.disconnect();
+    server.disconnect();
+    QTest::qWait(100);
+    server.stop();
+    client.stop();
+}
+
+QTEST_GUILESS_MAIN(SecnetTransportTests)
+#include "test_secnet_transport.moc"

@@ -25,3 +25,8 @@
 - Workspace controller and `WorkspacePage` UI (in-memory operations only, honest notice).
 - `CommunicationModel`, `SmsPayload` core modules with unit tests.
 - `BencAdapter` integrity probe; `FileEncryption` and FilesPage approval dialog (gated by B-003).
+
+## 2026-12-20 — libsecnet real transport
+- `SecnetTransport` worker-thread adapter (TLS 1.3, session, framed messages, file transfer).
+- Controller peer/comm commands and CommunicationsPage UI.
+- B-002 resolved; CMake OpenSSL linkage; `secnet_transport` test.

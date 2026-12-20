@@ -1,15 +1,17 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtQuick.Dialogs
 import "../components"
 
 Page {
+    id: page
     title: "Communications"
     padding: 12
 
     ColumnLayout {
         anchors.fill: parent
-        spacing: 10
+        spacing: 8
 
         Label {
             text: "Secure Communications"
@@ -17,23 +19,241 @@ Page {
             font.pixelSize: app.fontSize + 4
         }
         Label {
-            text: "Core data models exist for identities, contacts, conversations, messages, offline queue, and SMS fragment reassembly. Transport (libsecnet), encrypted persistence (BENC), and UI wiring are not yet enabled."
+            text: "Transport: " + app.secnetStatus + ". " + app.secnetDetail
             wrapMode: Text.WordWrap
             Layout.fillWidth: true
+            font.pixelSize: Math.max(10, app.fontSize - 2)
         }
         Label {
-            text: "libsecnet status: " + app.secnetStatus
-            font.bold: true
-        }
-        Label {
-            text: app.secnetDetail
+            text: "Message content encryption requires BENC (" + app.bencStatus + "). Transport TLS is not content encryption."
             wrapMode: Text.WordWrap
             Layout.fillWidth: true
+            font.pixelSize: Math.max(10, app.fontSize - 2)
         }
-        Label {
-            text: "Message content encryption requires BENC (" + app.bencStatus + ")."
-            wrapMode: Text.WordWrap
+
+        GroupBox {
             Layout.fillWidth: true
+            title: "Direct Peer Connection (libsecnet)"
+            ColumnLayout {
+                anchors.fill: parent
+                spacing: 6
+
+                Label { text: "State: " + app.peerState; font.bold: true }
+                Label {
+                    visible: app.peerFingerprint.length > 0
+                    text: "Peer SHA-256: " + app.peerFingerprint
+                    wrapMode: Text.WrapAnywhere
+                    Layout.fillWidth: true
+                }
+                Label {
+                    visible: app.peerError.length > 0
+                    text: app.peerError
+                    color: "#c0392b"
+                    wrapMode: Text.WordWrap
+                    Layout.fillWidth: true
+                }
+
+                TextField {
+                    id: hostField
+                    Layout.fillWidth: true
+                    placeholderText: "Host (connect)"
+                    text: "127.0.0.1"
+                    font.pixelSize: app.fontSize
+                }
+                RowLayout {
+                    spacing: 6
+                    Label { text: "Port" }
+                    TextField {
+                        id: portField
+                        Layout.preferredWidth: 90
+                        text: "47830"
+                        font.pixelSize: app.fontSize
+                    }
+                    AppButton {
+                        text: "Connect"
+                        enabled: app.peerAvailable
+                        onClicked: app.peerConnect(hostField.text, parseInt(portField.text), caField.text, "localhost")
+                    }
+                    AppButton {
+                        text: "Listen"
+                        enabled: app.peerAvailable
+                        onClicked: app.peerStartListen(parseInt(portField.text), certField.text, keyField.text)
+                    }
+                }
+                TextField {
+                    id: caField
+                    Layout.fillWidth: true
+                    placeholderText: "CA certificate file (client)"
+                    font.pixelSize: app.fontSize
+                }
+                TextField {
+                    id: certField
+                    Layout.fillWidth: true
+                    placeholderText: "Server certificate file (listen)"
+                    font.pixelSize: app.fontSize
+                }
+                TextField {
+                    id: keyField
+                    Layout.fillWidth: true
+                    placeholderText: "Server private key file (listen)"
+                    font.pixelSize: app.fontSize
+                }
+                TextField {
+                    id: msgField
+                    Layout.fillWidth: true
+                    placeholderText: "Message to send"
+                    font.pixelSize: app.fontSize
+                }
+                RowLayout {
+                    spacing: 6
+                    AppButton {
+                        text: "Send"
+                        enabled: app.peerState === "Connected"
+                        onClicked: { if (app.peerSend(msgField.text)) msgField.text = "" }
+                    }
+                    AppButton {
+                        text: "Receive One"
+                        enabled: app.peerState === "Connected"
+                        onClicked: app.peerReceiveMessage()
+                    }
+                    AppButton { text: "Disconnect"; onClicked: app.peerDisconnect() }
+                    AppButton { text: "Stop"; onClicked: app.peerStop() }
+                }
+                RowLayout {
+                    spacing: 6
+                    TextField {
+                        id: filePathField
+                        Layout.fillWidth: true
+                        placeholderText: "File path to send"
+                        font.pixelSize: app.fontSize
+                    }
+                    AppButton {
+                        text: "Send File"
+                        enabled: app.peerState === "Connected"
+                        onClicked: app.peerSendFile(filePathField.text)
+                    }
+                    TextField {
+                        id: recvDirField
+                        Layout.preferredWidth: 160
+                        placeholderText: "Receive dir"
+                        font.pixelSize: app.fontSize
+                    }
+                    AppButton {
+                        text: "Recv File"
+                        enabled: app.peerState === "Connected"
+                        onClicked: app.peerReceiveFile(recvDirField.text)
+                    }
+                }
+
+                ListView {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 140
+                    clip: true
+                    model: app.peerMessages
+                    delegate: Label {
+                        width: ListView.view.width
+                        text: "[" + modelData.type + "] " + modelData.text
+                        wrapMode: Text.WrapAnywhere
+                        font.pixelSize: app.fontSize
+                    }
+                }
+            }
+        }
+
+        GroupBox {
+            Layout.fillWidth: true
+            title: "Identities & Messages (local application model)"
+            ColumnLayout {
+                anchors.fill: parent
+                spacing: 6
+                RowLayout {
+                    spacing: 6
+                    TextField {
+                        id: identityName
+                        Layout.fillWidth: true
+                        placeholderText: "Display name"
+                        font.pixelSize: app.fontSize
+                    }
+                    TextField {
+                        id: identityFp
+                        Layout.preferredWidth: 160
+                        placeholderText: "Fingerprint"
+                        font.pixelSize: app.fontSize
+                    }
+                    AppButton {
+                        text: "Create Identity"
+                        onClicked: {
+                            if (app.commCreateIdentity(identityName.text, identityFp.text).length > 0) identityName.text = ""
+                        }
+                    }
+                }
+                Repeater {
+                    model: app.identities
+                    Label {
+                        text: "[id] " + modelData.name + "  " + modelData.fingerprint +
+                              (modelData.verified ? "  (verified)" : "  (unverified)")
+                        font.pixelSize: app.fontSize
+                    }
+                }
+                RowLayout {
+                    spacing: 6
+                    TextField {
+                        id: contactName
+                        Layout.fillWidth: true
+                        placeholderText: "Contact name"
+                        font.pixelSize: app.fontSize
+                    }
+                    AppButton {
+                        text: "Create Contact"
+                        onClicked: {
+                            if (app.commCreateContact(contactName.text, "", "").length > 0) contactName.text = ""
+                        }
+                    }
+                }
+                Repeater {
+                    model: app.contacts
+                    RowLayout {
+                        spacing: 6
+                        Label {
+                            Layout.fillWidth: true
+                            text: modelData.name + (modelData.trusted ? " (trusted)" : "")
+                            font.pixelSize: app.fontSize
+                        }
+                        AppButton {
+                            text: "Open Chat"
+                            onClicked: app.commOpenConversation(modelData.id)
+                        }
+                    }
+                }
+                RowLayout {
+                    spacing: 6
+                    TextField {
+                        id: chatBody
+                        Layout.fillWidth: true
+                        placeholderText: "Message body"
+                        font.pixelSize: app.fontSize
+                    }
+                    AppButton {
+                        text: "Add"
+                        onClicked: {
+                            if (app.contacts.length > 0) {
+                                var cid = app.commOpenConversation(app.contacts[0].id)
+                                if (cid.length > 0 && chatBody.text.length > 0) {
+                                    app.commSendMessage(cid, chatBody.text)
+                                    chatBody.text = ""
+                                }
+                            }
+                        }
+                    }
+                }
+                Repeater {
+                    model: app.commMessages
+                    Label {
+                        text: (modelData.outgoing ? "> " : "< ") + modelData.body
+                        font.pixelSize: app.fontSize
+                    }
+                }
+            }
         }
         Item { Layout.fillHeight: true }
     }

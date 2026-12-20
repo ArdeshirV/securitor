@@ -7,8 +7,11 @@
 #include "securitor/core/settings.hpp"
 #include "securitor/core/text_document.hpp"
 #include "securitor/core/workspace_model.hpp"
+#include "securitor/core/communication_model.hpp"
+#include "securitor/infrastructure/secnet_transport.hpp"
 
 #include <QObject>
+#include <QTimer>
 #include <QString>
 #include <QVariantList>
 #include <memory>
@@ -20,6 +23,8 @@ using securitor::core::DocumentSession;
 using securitor::core::RecentFiles;
 using securitor::core::RecentFilesStoreSqlite;
 using securitor::core::WorkspaceModel;
+using securitor::core::CommunicationModel;
+using securitor::infrastructure::SecnetTransport;
 
 class AppController : public QObject {
     Q_OBJECT
@@ -62,6 +67,14 @@ class AppController : public QObject {
     Q_PROPERTY(qulonglong workspaceTotalSize READ workspaceTotalSize NOTIFY workspaceChanged)
     Q_PROPERTY(QString workspaceSearchQuery READ workspaceSearchQuery WRITE setWorkspaceSearchQuery NOTIFY workspaceChanged)
     Q_PROPERTY(bool workspaceEncrypted READ workspaceEncrypted CONSTANT)
+    Q_PROPERTY(bool peerAvailable READ peerAvailable CONSTANT)
+    Q_PROPERTY(QString peerState READ peerState NOTIFY peerChanged)
+    Q_PROPERTY(QString peerFingerprint READ peerFingerprint NOTIFY peerChanged)
+    Q_PROPERTY(QVariantList peerMessages READ peerMessages NOTIFY peerChanged)
+    Q_PROPERTY(QString peerError READ peerError NOTIFY peerChanged)
+    Q_PROPERTY(QVariantList identities READ identities NOTIFY commChanged)
+    Q_PROPERTY(QVariantList contacts READ contacts NOTIFY commChanged)
+    Q_PROPERTY(QVariantList commMessages READ commMessages NOTIFY commChanged)
 
 public:
     explicit AppController(QObject *parent = nullptr);
@@ -142,6 +155,30 @@ public:
     Q_INVOKABLE bool workspaceRename(const QString &id, const QString &newName);
     Q_INVOKABLE bool workspaceDelete(const QString &id);
     Q_INVOKABLE void workspaceSetSort(const QString &key, bool ascending);
+    Q_INVOKABLE bool peerStartListen(int port, const QString &certFile, const QString &keyFile);
+    Q_INVOKABLE bool peerConnect(const QString &host, int port, const QString &caFile,
+                                 const QString &serverName);
+    Q_INVOKABLE bool peerSend(const QString &text);
+    Q_INVOKABLE bool peerReceiveMessage();
+    Q_INVOKABLE bool peerSendFile(const QString &path);
+    Q_INVOKABLE bool peerReceiveFile(const QString &dir);
+    Q_INVOKABLE void peerDisconnect();
+    Q_INVOKABLE void peerStop();
+    Q_INVOKABLE QString commCreateIdentity(const QString &name, const QString &fingerprint);
+    Q_INVOKABLE QString commCreateContact(const QString &name, const QString &identityId,
+                                          const QString &address);
+    Q_INVOKABLE bool commVerifyIdentity(const QString &id);
+    Q_INVOKABLE bool commSetTrusted(const QString &contactId, bool trusted);
+    Q_INVOKABLE QString commOpenConversation(const QString &contactId);
+    Q_INVOKABLE QString commSendMessage(const QString &conversationId, const QString &body);
+    bool peerAvailable() const;
+    QString peerState() const { return peerState_; }
+    QString peerFingerprint() const { return peerFingerprint_; }
+    QVariantList peerMessages() const { return peerMessages_; }
+    QString peerError() const { return peerError_; }
+    QVariantList identities() const;
+    QVariantList contacts() const;
+    QVariantList commMessages() const;
     QString workspaceSearchQuery() const { return workspaceSearchQuery_; }
     void setWorkspaceSearchQuery(const QString &q);
     QVariantList workspaceItems() const;
@@ -163,6 +200,8 @@ signals:
     void cursorChanged();
     void searchMatchChanged();
     void workspaceChanged();
+    void peerChanged();
+    void commChanged();
 
 private:
     void setStatus(const QString &msg);
@@ -184,4 +223,13 @@ private:
     QString workspaceError_;
     std::string workspaceSortKey_ = "name";
     bool workspaceSortAscending_ = true;
+    SecnetTransport transport_;
+    QString peerState_;
+    QString peerFingerprint_;
+    QVariantList peerMessages_;
+    QString peerError_;
+    CommunicationModel comm_;
+    std::string commActiveConversation_;
+    bool commPolling_ = false;
+    QTimer *peerTimer_ = nullptr;
 };

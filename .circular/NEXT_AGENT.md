@@ -62,3 +62,8 @@
 - `.circular/PLAN.md` - Task plan with statuses
 - `.circular/BLOCKERS.md` - Dependency blockers
 - `.circular/JOURNAL.md` - Development journal
+## 2026-12-20 — B-002 RESOLVED; libsecnet integrated
+- libsecnet HEAD `f284a9f` builds clean (12/12 tests). Securitor `SecnetTransport` integrates TLS 1.3 loopback messaging + file transfer on a worker thread; `secnet_transport` test PASS.
+- Build with secnet:
+  `cmake -S . -B build -DCMAKE_PREFIX_PATH=/home/asohishn/Documents/Apps/Qt/6.12/6.12.1/gcc_64 -DSECNET_ROOT=/path/to/secnet -DSECNET_LIBRARY=/path/to/build/libsecnet.a`
+- Remaining: B-003 (BENC ChaCha20 defect) still blocks all content encryption/workflows; discovery/relay not wired; real LAN/WAN untested; platform adapters/packaging pending.
