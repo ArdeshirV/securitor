@@ -163,6 +163,12 @@ Page {
                             app.saveDocument(); event.accepted = true
                         } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_F) {
                             findField.forceActiveFocus(); event.accepted = true
+                        } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_O) {
+                            openDialog.open(); event.accepted = true
+                        } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_N) {
+                            app.newDocument(); event.accepted = true
+                        } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_H) {
+                            app.replaceAll(); event.accepted = true
                         }
                     }
                     text: app.documentText

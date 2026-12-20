@@ -10,8 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install SQLite dev
-        run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev
+      - name: Install SQLite and OpenSSL dev
+        run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev libssl-dev
       - uses: jurplel/install-qt-action@v4
         with:
           version: '6.8.*'
@@ -25,3 +25,5 @@ jobs:
           QT_QPA_PLATFORM: offscreen
           LD_LIBRARY_PATH: ${{ env.QT_ROOT_DIR }}/lib
         run: ctest --test-dir build --output-on-failure
+      - name: Package (CPack)
+        run: cd build && cpack

@@ -106,3 +106,7 @@ Result: PASS 2/2
 ## 2026-12-20 (external change guard)
 - libsecnet `6bdfb9d`: build PASS, 15/15.
 - Config A/B/C: 0 warnings; CTest 3/3, 3/3, 4/4; controller_unit 15 pass + 1 skip; smoke clean.
+
+## 2026-12-20 (shortcuts + CI)
+- libsecnet `cc32d73`: build PASS, 15/15.
+- Config A/B/C: 0 warnings; tests pass; smoke clean.

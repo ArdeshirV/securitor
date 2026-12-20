@@ -205,3 +205,8 @@
 - `TextDocument` records `diskStamp` (file size + mtime) on open/save; `saveDocumentAs` refuses to overwrite a file changed on disk since load/save (status explains), `saveDocumentAsForced` is the explicit override. `FilesPage` recent list gets an "Open" button.
 - Test `externalChangeRefusedWithoutForce` (controller 15 pass + 1 skip).
 - libsecnet HEAD `6bdfb9d`: build PASS, 15/15 tests. Config A/B/C: 0 warnings, 3/3/3/4 tests, smoke clean.
+
+## 2026-12-20 — Editor shortcuts + CI packaging
+- EditorPage: added Ctrl+O (open), Ctrl+N (new), Ctrl+H (replace all) alongside Ctrl+S/Ctrl+F.
+- CI: installs libssl-dev, runs CPack packaging step; removed no-op placeholder step.
+- libsecnet HEAD `cc32d73` verified: build PASS, 15/15 tests. All configs 0 warnings, tests pass, smoke clean.
