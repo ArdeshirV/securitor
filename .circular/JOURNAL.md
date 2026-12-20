@@ -234,3 +234,10 @@
 - CommunicationsPage: message compose now targets `commActiveConversation` (was always using contacts[0]); disabled with hint until a chat is opened; shows active conversation id. Controller exposes `commActiveConversation`.
 - All dialog bindings qualified to avoid QML scope ReferenceErrors.
 - Config A/B/C: 0 warnings; smoke clean; tests 3/3, 3/3, 4/4. BENC HEAD remains a5af239 (defective, uncommitted WIP only).
+
+## 2026-12-20 — libsecnet 0.2.7 verified; communication metadata persistence
+- libsecnet HEAD `b5dae53` (v0.2.7): build PASS, 15/15 tests; Securitor rebuilt: 0 warnings, 4/4.
+- Added `CommunicationStoreSqlite` (identities, contacts, conversations) and wired into `AppController`; metadata restored on startup, saved after each mutation. Message bodies intentionally NOT persisted (B-003). DB stores metadata unencrypted locally (documented in header).
+- `CommunicationModel::restoreIdentity/restoreContact/restoreConversation` for stable-id restore.
+- Test `commMetadataPersistsAcrossRestart` (new controller instance sees identity/contact/trust/conversation with same id). controller_unit 18 pass + 1 skip; core_unit 40 pass + 1 skip.
+- Config A/B/C: 0 warnings, 3/3, 3/3, 4/4; smoke clean.

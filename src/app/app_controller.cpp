@@ -121,7 +121,8 @@ bool migrateSettingsIfNeeded(const QString &confPath, const std::string &dbPath,
 AppController::AppController(QObject *parent)
     : QObject(parent),
       settingsStore_(core::SettingsStore::defaultPath() + ".db"),
-      recentFilesStore_(core::SettingsStore::defaultPath() + ".db") {
+      recentFilesStore_(core::SettingsStore::defaultPath() + ".db"),
+      commStore_(core::SettingsStore::defaultPath() + ".db") {
     std::string err;
     core::Settings loaded;
 
@@ -142,6 +143,9 @@ AppController::AppController(QObject *parent)
 
     if (!recentFilesStore_.initialize(&err) || !recentFilesStore_.load(&recentFilesCache_, &err)) {
         // Ignore errors
+    }
+    if (commStore_.initialize(&err)) {
+        commStore_.load(&comm_, &err);
     }
     if (const auto *root = workspace_.root()) {
         workspaceFolderId_ = root->id;
@@ -507,6 +511,10 @@ QString AppController::commCreateIdentity(const QString &name, const QString &fi
     const auto id = comm_.createIdentity(name.toStdString(), fingerprint.toStdString(), &err);
     if (id.empty()) {
         peerError_ = QString::fromStdString(err);
+    } else {
+        std::string saveErr;
+        if (!commStore_.save(comm_, &saveErr)) qWarning() << "Comm metadata save failed:"
+                                                          << QString::fromStdString(saveErr);
     }
     emit commChanged();
     return QString::fromStdString(id);
@@ -518,6 +526,11 @@ QString AppController::commCreateContact(const QString &name, const QString &ide
     const auto id = comm_.createContact(name.toStdString(), identityId.toStdString(),
                                         address.toStdString(), &err);
     if (id.empty()) peerError_ = QString::fromStdString(err);
+    else {
+        std::string saveErr;
+        if (!commStore_.save(comm_, &saveErr)) qWarning() << "Comm metadata save failed:"
+                                                          << QString::fromStdString(saveErr);
+    }
     emit commChanged();
     return QString::fromStdString(id);
 }
@@ -526,6 +539,7 @@ bool AppController::commVerifyIdentity(const QString &id) {
     std::string err;
     const bool ok = comm_.verifyIdentity(id.toStdString(), &err);
     if (!ok) peerError_ = QString::fromStdString(err);
+    else { std::string saveErr; commStore_.save(comm_, &saveErr); }
     emit commChanged();
     return ok;
 }
@@ -534,6 +548,7 @@ bool AppController::commSetTrusted(const QString &contactId, bool trusted) {
     std::string err;
     const bool ok = comm_.setContactTrusted(contactId.toStdString(), trusted, &err);
     if (!ok) peerError_ = QString::fromStdString(err);
+    else { std::string saveErr; commStore_.save(comm_, &saveErr); }
     emit commChanged();
     return ok;
 }
@@ -542,7 +557,11 @@ QString AppController::commOpenConversation(const QString &contactId) {
     std::string err;
     const auto id = comm_.openConversation(contactId.toStdString(), &err);
     if (id.empty()) peerError_ = QString::fromStdString(err);
-    else commActiveConversation_ = id;
+    else {
+        commActiveConversation_ = id;
+        std::string saveErr;
+        commStore_.save(comm_, &saveErr);
+    }
     emit commChanged();
     return QString::fromStdString(id);
 }

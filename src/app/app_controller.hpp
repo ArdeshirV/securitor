@@ -8,6 +8,7 @@
 #include "securitor/core/text_document.hpp"
 #include "securitor/core/workspace_model.hpp"
 #include "securitor/core/communication_model.hpp"
+#include "securitor/core/communication_store_sqlite.hpp"
 #include "securitor/infrastructure/secnet_transport.hpp"
 
 #include <QObject>
@@ -25,6 +26,7 @@ using securitor::core::RecentFilesStoreSqlite;
 using securitor::core::WorkspaceModel;
 using securitor::core::TextEncoding;
 using securitor::core::CommunicationModel;
+using securitor::core::CommunicationStoreSqlite;
 using securitor::infrastructure::SecnetTransport;
 
 class AppController : public QObject {
@@ -259,6 +261,7 @@ private:
     QVariantList peerMessages_;
     QString peerError_;
     CommunicationModel comm_;
+    CommunicationStoreSqlite commStore_;
     std::string commActiveConversation_;
     bool commPolling_ = false;
     QTimer *peerTimer_ = nullptr;

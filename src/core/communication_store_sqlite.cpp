@@ -1,0 +1,171 @@
+#include "securitor/core/communication_store_sqlite.hpp"
+
+namespace securitor::core {
+
+CommunicationStoreSqlite::CommunicationStoreSqlite(std::string dbPath)
+    : db_(std::move(dbPath)) {}
+
+CommunicationStoreSqlite::~CommunicationStoreSqlite() = default;
+
+bool CommunicationStoreSqlite::initialize(std::string *error) {
+    if (initialized_) return true;
+    if (!db_.open(error)) return false;
+    const char *schema = R"(
+        CREATE TABLE IF NOT EXISTS comm_identities (
+            id TEXT PRIMARY KEY,
+            display_name TEXT NOT NULL,
+            fingerprint TEXT NOT NULL,
+            verified INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS comm_contacts (
+            id TEXT PRIMARY KEY,
+            identity_id TEXT NOT NULL,
+            display_name TEXT NOT NULL,
+            address TEXT NOT NULL,
+            trusted INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS comm_conversations (
+            id TEXT PRIMARY KEY,
+            contact_id TEXT NOT NULL
+        );
+    )";
+    if (!db_.exec(schema, error)) return false;
+    initialized_ = true;
+    return true;
+}
+
+bool CommunicationStoreSqlite::load(CommunicationModel *model, std::string *error) const {
+    if (!model) {
+        if (error) *error = "null output";
+        return false;
+    }
+    if (!initialized_) {
+        if (error) *error = "store not initialized";
+        return false;
+    }
+    {
+        auto stmt = db_.prepare(
+            "SELECT id, display_name, fingerprint, verified FROM comm_identities;", error);
+        bool first = stmt.step(error);
+        if (!first && stmt.hasError()) {
+            if (error && error->empty()) *error = stmt.lastError();
+            return false;
+        }
+        if (first) {
+            do {
+                Identity id;
+                id.id = stmt.getText(0);
+                id.displayName = stmt.getText(1);
+                id.fingerprint = stmt.getText(2);
+                id.verified = stmt.getBool(3);
+                if (!id.id.empty()) model->restoreIdentity(id);
+            } while (stmt.step(error));
+            if (stmt.hasError()) {
+                if (error && error->empty()) *error = stmt.lastError();
+                return false;
+            }
+        }
+    }
+    {
+        auto stmt = db_.prepare(
+            "SELECT id, identity_id, display_name, address, trusted FROM comm_contacts;", error);
+        bool first = stmt.step(error);
+        if (!first && stmt.hasError()) {
+            if (error && error->empty()) *error = stmt.lastError();
+            return false;
+        }
+        if (first) {
+            do {
+                Contact c;
+                c.id = stmt.getText(0);
+                c.identityId = stmt.getText(1);
+                c.displayName = stmt.getText(2);
+                c.address = stmt.getText(3);
+                c.trusted = stmt.getBool(4);
+                if (!c.id.empty()) model->restoreContact(c);
+            } while (stmt.step(error));
+            if (stmt.hasError()) {
+                if (error && error->empty()) *error = stmt.lastError();
+                return false;
+            }
+        }
+    }
+    {
+        auto stmt = db_.prepare("SELECT id, contact_id FROM comm_conversations;", error);
+        bool first = stmt.step(error);
+        if (!first && stmt.hasError()) {
+            if (error && error->empty()) *error = stmt.lastError();
+            return false;
+        }
+        if (first) {
+            do {
+                Conversation c;
+                c.id = stmt.getText(0);
+                c.contactId = stmt.getText(1);
+                if (!c.id.empty()) model->restoreConversation(c);
+            } while (stmt.step(error));
+            if (stmt.hasError()) {
+                if (error && error->empty()) *error = stmt.lastError();
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+bool CommunicationStoreSqlite::save(const CommunicationModel &model, std::string *error) const {
+    if (!initialized_) {
+        if (error) *error = "store not initialized";
+        return false;
+    }
+    if (!db_.beginTransaction(error)) return false;
+    bool ok = db_.exec("DELETE FROM comm_conversations; DELETE FROM comm_contacts; "
+                       "DELETE FROM comm_identities;", error);
+    auto insertIdentity = [&](const Identity &id) {
+        if (!ok) return;
+        auto stmt = db_.prepare(
+            "INSERT INTO comm_identities(id, display_name, fingerprint, verified) "
+            "VALUES(?, ?, ?, ?);", error);
+        if (!stmt.bind(1, id.id) || !stmt.bind(2, id.displayName) ||
+            !stmt.bind(3, id.fingerprint) || !stmt.bind(4, id.verified ? 1 : 0)) {
+            ok = false;
+            return;
+        }
+        stmt.step(error);
+        if (!stmt.lastStepSuccess()) ok = false;
+    };
+    for (const auto &id : model.identities()) insertIdentity(id);
+    for (const auto &c : model.contacts()) {
+        if (!ok) break;
+        auto stmt = db_.prepare(
+            "INSERT INTO comm_contacts(id, identity_id, display_name, address, trusted) "
+            "VALUES(?, ?, ?, ?, ?);", error);
+        if (!stmt.bind(1, c.id) || !stmt.bind(2, c.identityId) ||
+            !stmt.bind(3, c.displayName) || !stmt.bind(4, c.address) ||
+            !stmt.bind(5, c.trusted ? 1 : 0)) {
+            ok = false;
+            break;
+        }
+        stmt.step(error);
+        if (!stmt.lastStepSuccess()) ok = false;
+    }
+    for (const auto &conv : model.conversations()) {
+        if (!ok) break;
+        auto stmt = db_.prepare(
+            "INSERT INTO comm_conversations(id, contact_id) VALUES(?, ?);", error);
+        if (!stmt.bind(1, conv.id) || !stmt.bind(2, conv.contactId)) {
+            ok = false;
+            break;
+        }
+        stmt.step(error);
+        if (!stmt.lastStepSuccess()) ok = false;
+    }
+    if (ok) {
+        if (!db_.commit(error)) ok = false;
+    } else {
+        db_.rollback(nullptr);
+    }
+    return ok;
+}
+
+} // namespace securitor::core

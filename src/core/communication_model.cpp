@@ -107,6 +107,38 @@ std::vector<Contact> CommunicationModel::contacts() const {
     return out;
 }
 
+bool CommunicationModel::restoreIdentity(const Identity &identity, std::string *error) {
+    if (identity.id.empty()) {
+        setErr(error, "identity id must not be empty");
+        return false;
+    }
+    identities_[identity.id] = identity;
+    return true;
+}
+
+bool CommunicationModel::restoreContact(const Contact &contact, std::string *error) {
+    if (contact.id.empty()) {
+        setErr(error, "contact id must not be empty");
+        return false;
+    }
+    contacts_[contact.id] = contact;
+    return true;
+}
+
+bool CommunicationModel::restoreConversation(const Conversation &conversation,
+                                             std::string *error) {
+    if (conversation.id.empty()) {
+        setErr(error, "conversation id must not be empty");
+        return false;
+    }
+    if (!contacts_.count(conversation.contactId)) {
+        setErr(error, "conversation contact not found");
+        return false;
+    }
+    conversations_[conversation.id] = conversation;
+    return true;
+}
+
 std::string CommunicationModel::openConversation(const std::string &contactId,
                                                  std::string *error) {
     if (!contacts_.count(contactId)) {

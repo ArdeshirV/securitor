@@ -38,6 +38,7 @@ private slots:
     void externalChangeRefusedWithoutForce();
     void workspaceMoveCopyFlow();
     void pairingCodeAndPinValidation();
+    void commMetadataPersistsAcrossRestart();
 };
 
 void ControllerTests::initTestCase() {
@@ -405,6 +406,37 @@ void ControllerTests::pairingCodeAndPinValidation() {
     QVERIFY(c.peerError().contains("invalid characters"));
     // Well-formed pin is accepted for queueing when secnet unavailable? skip when unavailable.
     if (!c.peerAvailable()) QSKIP("libsecnet not linked");
+}
+
+void ControllerTests::commMetadataPersistsAcrossRestart() {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QByteArray prev = qgetenv("SECURITOR_CONFIG_DIR");
+    qputenv("SECURITOR_CONFIG_DIR", dir.path().toUtf8());
+    QString id, contact, conv;
+    {
+        AppController c;
+        id = c.commCreateIdentity("Alice", "bd4f1122");
+        QVERIFY(!id.isEmpty());
+        QVERIFY(c.commVerifyIdentity(id));
+        contact = c.commCreateContact("Bob", id, "bob@example");
+        QVERIFY(!contact.isEmpty());
+        QVERIFY(c.commSetTrusted(contact, true));
+        conv = c.commOpenConversation(contact);
+        QVERIFY(!conv.isEmpty());
+    }
+    {
+        AppController c;
+        QCOMPARE(c.identities().size(), 1);
+        QCOMPARE(c.identities()[0].toMap()["name"].toString(), QStringLiteral("Alice"));
+        QCOMPARE(c.identities()[0].toMap()["verified"].toBool(), true);
+        QCOMPARE(c.contacts().size(), 1);
+        QCOMPARE(c.contacts()[0].toMap()["name"].toString(), QStringLiteral("Bob"));
+        QCOMPARE(c.contacts()[0].toMap()["trusted"].toBool(), true);
+        const QString reopened = c.commOpenConversation(contact);
+        QCOMPARE(reopened, conv); // same persisted conversation id
+    }
+    qputenv("SECURITOR_CONFIG_DIR", prev);
 }
 
 QTEST_GUILESS_MAIN(ControllerTests)

@@ -126,3 +126,7 @@ Result: PASS 2/2
 
 ## 2026-12-20 (workspace dialogs + comm compose)
 - Configs A/B/C: 0 warnings; smoke clean; tests 3/3, 3/3, 4/4.
+
+## 2026-12-20 (libsecnet 0.2.7 + comm persistence)
+- libsecnet `b5dae53` v0.2.7: build PASS, 15/15.
+- Config A/B/C: 0 warnings; 3/3, 3/3, 4/4; controller_unit 18 pass + 1 skip; core_unit 40 pass + 1 skip; smoke clean.

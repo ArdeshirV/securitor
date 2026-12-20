@@ -73,6 +73,11 @@ public:
     const Message *message(const std::string &id) const;
     std::vector<Message> messagesIn(const std::string &conversationId) const;
 
+    // Restore persisted metadata with stable ids (used by stores on load).
+    bool restoreIdentity(const Identity &identity, std::string *error = nullptr);
+    bool restoreContact(const Contact &contact, std::string *error = nullptr);
+    bool restoreConversation(const Conversation &conversation, std::string *error = nullptr);
+
     // Offline queue: outgoing queued messages awaiting transport.
     std::vector<std::string> pendingOutgoing() const;
     bool acknowledge(const std::string &messageId, bool delivered, std::string *error = nullptr);

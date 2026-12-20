@@ -52,7 +52,7 @@ Statuses: NOT_STARTED / READY / IN_PROGRESS / BLOCKED / COMPLETED / CANCELLED / 
 - [PARTIAL] T-022 TLS/session/transport integration: loopback TLS 1.3 verified (connect/listen/session/message/file), LAN discovery wired (loopback verified), relay wired (loopback TLS-over-relay verified). Real LAN/WAN not verified.
 
 ## Milestone 8-9 — Communication Core, P2P and File Transfer
-- [PARTIAL] T-023 Communication core: Qt-free `CommunicationModel` wired into `AppController` + CommunicationsPage (identities, contacts, conversations, messages). Transport messaging works separately; no encrypted persistence/end-to-end mapping yet (B-003); offline queue model exists.
+- [PARTIAL] T-023 Communication core: `CommunicationModel` wired into `AppController` + CommunicationsPage; identities/contacts/conversations metadata persisted in SQLite (unencrypted, documented); message bodies not persisted (B-003); transport messaging works separately.
 - [PARTIAL] T-024 P2P: loopback TLS session + messaging + file transfer verified; peer fingerprint shown + verification workflow + reconnect; LAN discovery + relay wired (loopback verified); LAN/WAN NOT TESTED.
 - [PARTIAL] T-025 SMS payload layer: Qt-free `SmsPayload` fragmentation/reassembly (header, sequence, CRC32, duplicate/missing/corruption detection) + tests. Encrypted .bct payload production blocked by B-003; OS SMS bridge not implemented.
 
