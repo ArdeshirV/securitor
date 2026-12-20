@@ -8,6 +8,7 @@ namespace securitor::core {
 
 class Database {
 public:
+    Database() = default;
     explicit Database(std::string path);
     ~Database();
 
@@ -17,6 +18,9 @@ public:
     Database& operator=(Database&&) noexcept;
 
     bool open(std::string *error = nullptr);
+    // In-memory database (no disk journal/WAL/temp files). Used for encrypted
+    // snapshot storage: state is serialized and encrypted by the caller.
+    bool openInMemory(std::string *error = nullptr);
     void close();
     bool isOpen() const { return db_ != nullptr; }
 
@@ -69,6 +73,10 @@ public:
 
     int64_t lastInsertRowId() const;
     int changes() const;
+
+    // Serialize the whole database to a byte image / restore from an image.
+    bool serialize(std::string *out, std::string *error = nullptr) const;
+    bool deserialize(const std::string &image, std::string *error = nullptr);
 
 private:
     sqlite3 *db_ = nullptr;

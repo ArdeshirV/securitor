@@ -14,6 +14,8 @@ namespace securitor::core {
 class CommunicationStoreSqlite {
 public:
     explicit CommunicationStoreSqlite(std::string dbPath);
+    // Shares an already-opened Database (e.g. an encrypted in-memory vault).
+    explicit CommunicationStoreSqlite(Database *shared);
     ~CommunicationStoreSqlite();
 
     bool initialize(std::string *error = nullptr);
@@ -21,7 +23,8 @@ public:
     bool save(const CommunicationModel &model, std::string *error = nullptr) const;
 
 private:
-    Database db_;
+    Database ownDb_;
+    mutable Database *db_ = nullptr;
     bool initialized_ = false;
 };
 

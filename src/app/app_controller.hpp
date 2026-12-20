@@ -9,6 +9,7 @@
 #include "securitor/core/workspace_model.hpp"
 #include "securitor/core/communication_model.hpp"
 #include "securitor/core/communication_store_sqlite.hpp"
+#include "securitor/core/secure_database.hpp"
 #include "securitor/infrastructure/secnet_transport.hpp"
 
 #include <QObject>
@@ -27,6 +28,7 @@ using securitor::core::WorkspaceModel;
 using securitor::core::TextEncoding;
 using securitor::core::CommunicationModel;
 using securitor::core::CommunicationStoreSqlite;
+using securitor::core::SecureDatabase;
 using securitor::infrastructure::SecnetTransport;
 
 class AppController : public QObject {
@@ -65,6 +67,8 @@ class AppController : public QObject {
     Q_PROPERTY(QString secnetStatus READ secnetStatus CONSTANT)
     Q_PROPERTY(QString secnetDetail READ secnetDetail CONSTANT)
     Q_PROPERTY(QString appVersion READ appVersion CONSTANT)
+    Q_PROPERTY(bool vaultLocked READ vaultLocked NOTIFY vaultChanged)
+    Q_PROPERTY(QString vaultError READ vaultError NOTIFY vaultChanged)
     Q_PROPERTY(QVariantList workspaceItems READ workspaceItems NOTIFY workspaceChanged)
     Q_PROPERTY(QVariantList workspaceBreadcrumb READ workspaceBreadcrumb NOTIFY workspaceChanged)
     Q_PROPERTY(QString workspaceError READ workspaceError NOTIFY workspaceChanged)
@@ -125,6 +129,10 @@ public:
     QString secnetDetail() const;
     QString appVersion() const;
 
+    Q_INVOKABLE bool unlockVault(const QString &password);
+    Q_INVOKABLE void lockVault();
+    bool vaultLocked() const { return !vault_.isOpen(); }
+    QString vaultError() const { return vaultError_; }
     Q_INVOKABLE bool saveSettings();
     Q_INVOKABLE bool openDocument(const QString &path);
     Q_INVOKABLE bool saveDocument();
@@ -233,16 +241,20 @@ signals:
     void workspaceChanged();
     void peerChanged();
     void commChanged();
+    void vaultChanged();
 
 private:
     void setStatus(const QString &msg);
     void resetTransientState();
     bool saveDocumentAsForcedImpl(const QString &path, bool force);
+    bool saveRecentFiles(std::string *error = nullptr);
+    bool saveCommMetadata(std::string *error = nullptr);
 
     Settings settings_;
-    SettingsStoreSqlite settingsStore_;
+    SecureDatabase vault_;
+    std::unique_ptr<SettingsStoreSqlite> settingsStore_;
     DocumentSession session_;
-    RecentFilesStoreSqlite recentFilesStore_;
+    std::unique_ptr<RecentFilesStoreSqlite> recentFilesStore_;
     RecentFiles recentFilesCache_;
     QString statusMessage_;
     int cursorLine_ = 1;
@@ -261,7 +273,8 @@ private:
     QVariantList peerMessages_;
     QString peerError_;
     CommunicationModel comm_;
-    CommunicationStoreSqlite commStore_;
+    std::unique_ptr<CommunicationStoreSqlite> commStore_;
+    QString vaultError_;
     std::string commActiveConversation_;
     bool commPolling_ = false;
     QTimer *peerTimer_ = nullptr;

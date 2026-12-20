@@ -6,13 +6,15 @@
 namespace securitor::core {
 
 SettingsStoreSqlite::SettingsStoreSqlite(std::string dbPath)
-    : db_(std::move(dbPath)) {}
+    : ownDb_(std::move(dbPath)), db_(&ownDb_) {}
+
+SettingsStoreSqlite::SettingsStoreSqlite(Database *shared) : db_(shared) {}
 
 SettingsStoreSqlite::~SettingsStoreSqlite() = default;
 
 bool SettingsStoreSqlite::initialize(std::string *error) {
     if (initialized_) return true;
-    if (!db_.open(error)) return false;
+    if (!db_->isOpen() && !db_->open(error)) return false;
 
     std::string schema = R"(
         CREATE TABLE IF NOT EXISTS settings (
@@ -20,7 +22,7 @@ bool SettingsStoreSqlite::initialize(std::string *error) {
             value TEXT NOT NULL
         );
     )";
-    if (!db_.exec(schema, error)) return false;
+    if (!db_->exec(schema, error)) return false;
 
     initialized_ = true;
     return true;
@@ -31,11 +33,11 @@ bool SettingsStoreSqlite::load(Settings *out, std::string *error) const {
         if (error) *error = "null output";
         return false;
     }
-    if (!initialized_) {
+    if (!initialized_ || !db_) {
         if (error) *error = "store not initialized";
         return false;
     }
-    auto stmt = db_.prepare("SELECT key, value FROM settings;", error);
+    auto stmt = db_->prepare("SELECT key, value FROM settings;", error);
     bool first = stmt.step(error);
     if (!first) {
         if (stmt.hasError()) {
@@ -78,16 +80,16 @@ bool SettingsStoreSqlite::load(Settings *out, std::string *error) const {
 
 bool SettingsStoreSqlite::save(const Settings &settings, std::string *error) const {
     if (!settings.validate(error)) return false;
-    if (!initialized_) {
+    if (!initialized_ || !db_) {
         if (error) *error = "store not initialized";
         return false;
     }
 
-    if (!db_.beginTransaction(error)) return false;
+    if (!db_->beginTransaction(error)) return false;
     bool ok = true;
     auto upsert = [&](const std::string &key, const std::string &value) {
         if (!ok) return;
-        auto stmt = db_.prepare(
+        auto stmt = db_->prepare(
             "INSERT INTO settings(key, value) VALUES(?, ?) "
             "ON CONFLICT(key) DO UPDATE SET value=excluded.value;", error);
         if (!stmt.bind(1, key) || !stmt.bind(2, value)) {
@@ -105,9 +107,9 @@ bool SettingsStoreSqlite::save(const Settings &settings, std::string *error) con
     upsert("clipboardClearSeconds", std::to_string(settings.clipboardClearSeconds));
 
     if (ok) {
-        if (!db_.commit(error)) ok = false;
+        if (!db_->commit(error)) ok = false;
     } else {
-        db_.rollback(nullptr);
+        db_->rollback(nullptr);
     }
     return ok;
 }

@@ -10,6 +10,8 @@ namespace securitor::core {
 class RecentFilesStoreSqlite {
 public:
     explicit RecentFilesStoreSqlite(std::string dbPath);
+    // Shares an already-opened Database (e.g. an encrypted in-memory vault).
+    explicit RecentFilesStoreSqlite(Database *shared);
     ~RecentFilesStoreSqlite();
 
     bool initialize(std::string *error = nullptr);
@@ -17,7 +19,8 @@ public:
     bool save(const RecentFiles &recent, std::string *error = nullptr) const;
 
 private:
-    Database db_;
+    Database ownDb_;
+    mutable Database *db_ = nullptr;
     bool initialized_ = false;
 };
 

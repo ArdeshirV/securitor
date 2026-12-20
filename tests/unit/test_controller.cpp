@@ -39,6 +39,7 @@ private slots:
     void workspaceMoveCopyFlow();
     void pairingCodeAndPinValidation();
     void commMetadataPersistsAcrossRestart();
+    void encryptedVaultStorage();
 };
 
 void ControllerTests::initTestCase() {
@@ -409,6 +410,10 @@ void ControllerTests::pairingCodeAndPinValidation() {
 }
 
 void ControllerTests::commMetadataPersistsAcrossRestart() {
+    if (infrastructure::BencAdapter::capabilities().memoryApi
+        != infrastructure::EncryptionAvailability::Available) {
+        QSKIP("BENC content encryption unavailable (not configured)");
+    }
     QTemporaryDir dir;
     QVERIFY(dir.isValid());
     const QByteArray prev = qgetenv("SECURITOR_CONFIG_DIR");
@@ -416,6 +421,7 @@ void ControllerTests::commMetadataPersistsAcrossRestart() {
     QString id, contact, conv;
     {
         AppController c;
+        QVERIFY2(c.unlockVault("test-vault-pw"), qPrintable(c.vaultError()));
         id = c.commCreateIdentity("Alice", "bd4f1122");
         QVERIFY(!id.isEmpty());
         QVERIFY(c.commVerifyIdentity(id));
@@ -427,6 +433,7 @@ void ControllerTests::commMetadataPersistsAcrossRestart() {
     }
     {
         AppController c;
+        QVERIFY2(c.unlockVault("test-vault-pw"), qPrintable(c.vaultError()));
         QCOMPARE(c.identities().size(), 1);
         QCOMPARE(c.identities()[0].toMap()["name"].toString(), QStringLiteral("Alice"));
         QCOMPARE(c.identities()[0].toMap()["verified"].toBool(), true);
@@ -435,6 +442,56 @@ void ControllerTests::commMetadataPersistsAcrossRestart() {
         QCOMPARE(c.contacts()[0].toMap()["trusted"].toBool(), true);
         const QString reopened = c.commOpenConversation(contact);
         QCOMPARE(reopened, conv); // same persisted conversation id
+    }
+    qputenv("SECURITOR_CONFIG_DIR", prev);
+}
+
+void ControllerTests::encryptedVaultStorage() {
+    if (infrastructure::BencAdapter::capabilities().memoryApi
+        != infrastructure::EncryptionAvailability::Available) {
+        QSKIP("BENC content encryption unavailable (not configured)");
+    }
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QByteArray prev = qgetenv("SECURITOR_CONFIG_DIR");
+    qputenv("SECURITOR_CONFIG_DIR", dir.path().toUtf8());
+    {
+        AppController c;
+        QVERIFY(c.vaultLocked());
+        QVERIFY2(c.unlockVault("correct-pw"), qPrintable(c.vaultError()));
+        QVERIFY(!c.vaultLocked());
+        c.setTheme("dark");
+        QVERIFY(c.saveSettings());
+        c.commCreateIdentity("SecretIdentityNameXYZ", "fp123");
+        c.lockVault();
+        QVERIFY(c.vaultLocked());
+    }
+    // Vault file must exist and must NOT contain recognizable plaintext.
+    const QString dbPath = dir.filePath("settings.conf.db");
+    QVERIFY(QFile::exists(dbPath));
+    QFile f(dbPath);
+    QVERIFY(f.open(QIODevice::ReadOnly));
+    const QByteArray blob = f.readAll();
+    f.close();
+    QVERIFY(blob.size() > 16);
+    QVERIFY(!blob.contains("SecretIdentityNameXYZ"));
+    QVERIFY(!blob.contains("dark"));
+    // Ordinary SQLite header must not be present.
+    QVERIFY(!blob.startsWith("SQLite format 3"));
+    // Wrong password fails safely.
+    {
+        AppController c;
+        QVERIFY(!c.unlockVault("wrong-pw"));
+        QVERIFY(c.vaultLocked());
+        QVERIFY(!c.vaultError().isEmpty());
+    }
+    // Correct password restores data.
+    {
+        AppController c;
+        QVERIFY2(c.unlockVault("correct-pw"), qPrintable(c.vaultError()));
+        QCOMPARE(c.theme(), QStringLiteral("dark"));
+        QCOMPARE(c.identities().size(), 1);
+        QCOMPARE(c.identities()[0].toMap()["name"].toString(), QStringLiteral("SecretIdentityNameXYZ"));
     }
     qputenv("SECURITOR_CONFIG_DIR", prev);
 }

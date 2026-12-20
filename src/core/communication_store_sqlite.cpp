@@ -3,13 +3,15 @@
 namespace securitor::core {
 
 CommunicationStoreSqlite::CommunicationStoreSqlite(std::string dbPath)
-    : db_(std::move(dbPath)) {}
+    : ownDb_(std::move(dbPath)), db_(&ownDb_) {}
+
+CommunicationStoreSqlite::CommunicationStoreSqlite(Database *shared) : db_(shared) {}
 
 CommunicationStoreSqlite::~CommunicationStoreSqlite() = default;
 
 bool CommunicationStoreSqlite::initialize(std::string *error) {
     if (initialized_) return true;
-    if (!db_.open(error)) return false;
+    if (!db_->isOpen() && !db_->open(error)) return false;
     const char *schema = R"(
         CREATE TABLE IF NOT EXISTS comm_identities (
             id TEXT PRIMARY KEY,
@@ -29,7 +31,7 @@ bool CommunicationStoreSqlite::initialize(std::string *error) {
             contact_id TEXT NOT NULL
         );
     )";
-    if (!db_.exec(schema, error)) return false;
+    if (!db_->exec(schema, error)) return false;
     initialized_ = true;
     return true;
 }
@@ -39,12 +41,12 @@ bool CommunicationStoreSqlite::load(CommunicationModel *model, std::string *erro
         if (error) *error = "null output";
         return false;
     }
-    if (!initialized_) {
+    if (!initialized_ || !db_) {
         if (error) *error = "store not initialized";
         return false;
     }
     {
-        auto stmt = db_.prepare(
+        auto stmt = db_->prepare(
             "SELECT id, display_name, fingerprint, verified FROM comm_identities;", error);
         bool first = stmt.step(error);
         if (!first && stmt.hasError()) {
@@ -67,7 +69,7 @@ bool CommunicationStoreSqlite::load(CommunicationModel *model, std::string *erro
         }
     }
     {
-        auto stmt = db_.prepare(
+        auto stmt = db_->prepare(
             "SELECT id, identity_id, display_name, address, trusted FROM comm_contacts;", error);
         bool first = stmt.step(error);
         if (!first && stmt.hasError()) {
@@ -91,7 +93,7 @@ bool CommunicationStoreSqlite::load(CommunicationModel *model, std::string *erro
         }
     }
     {
-        auto stmt = db_.prepare("SELECT id, contact_id FROM comm_conversations;", error);
+        auto stmt = db_->prepare("SELECT id, contact_id FROM comm_conversations;", error);
         bool first = stmt.step(error);
         if (!first && stmt.hasError()) {
             if (error && error->empty()) *error = stmt.lastError();
@@ -114,16 +116,16 @@ bool CommunicationStoreSqlite::load(CommunicationModel *model, std::string *erro
 }
 
 bool CommunicationStoreSqlite::save(const CommunicationModel &model, std::string *error) const {
-    if (!initialized_) {
+    if (!initialized_ || !db_) {
         if (error) *error = "store not initialized";
         return false;
     }
-    if (!db_.beginTransaction(error)) return false;
-    bool ok = db_.exec("DELETE FROM comm_conversations; DELETE FROM comm_contacts; "
+    if (!db_->beginTransaction(error)) return false;
+    bool ok = db_->exec("DELETE FROM comm_conversations; DELETE FROM comm_contacts; "
                        "DELETE FROM comm_identities;", error);
     auto insertIdentity = [&](const Identity &id) {
         if (!ok) return;
-        auto stmt = db_.prepare(
+        auto stmt = db_->prepare(
             "INSERT INTO comm_identities(id, display_name, fingerprint, verified) "
             "VALUES(?, ?, ?, ?);", error);
         if (!stmt.bind(1, id.id) || !stmt.bind(2, id.displayName) ||
@@ -137,7 +139,7 @@ bool CommunicationStoreSqlite::save(const CommunicationModel &model, std::string
     for (const auto &id : model.identities()) insertIdentity(id);
     for (const auto &c : model.contacts()) {
         if (!ok) break;
-        auto stmt = db_.prepare(
+        auto stmt = db_->prepare(
             "INSERT INTO comm_contacts(id, identity_id, display_name, address, trusted) "
             "VALUES(?, ?, ?, ?, ?);", error);
         if (!stmt.bind(1, c.id) || !stmt.bind(2, c.identityId) ||
@@ -151,7 +153,7 @@ bool CommunicationStoreSqlite::save(const CommunicationModel &model, std::string
     }
     for (const auto &conv : model.conversations()) {
         if (!ok) break;
-        auto stmt = db_.prepare(
+        auto stmt = db_->prepare(
             "INSERT INTO comm_conversations(id, contact_id) VALUES(?, ?);", error);
         if (!stmt.bind(1, conv.id) || !stmt.bind(2, conv.contactId)) {
             ok = false;
@@ -161,9 +163,9 @@ bool CommunicationStoreSqlite::save(const CommunicationModel &model, std::string
         if (!stmt.lastStepSuccess()) ok = false;
     }
     if (ok) {
-        if (!db_.commit(error)) ok = false;
+        if (!db_->commit(error)) ok = false;
     } else {
-        db_.rollback(nullptr);
+        db_->rollback(nullptr);
     }
     return ok;
 }

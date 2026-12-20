@@ -248,3 +248,10 @@
 - Probe passes: `BencAdapter::capabilities()` reports Available (v1.11.0); core 41/41, controller 18/19 (1 skip secnet), string round-trip verified.
 - B-003 closed. Noted: v1.10.0 private-format containers unrecoverable in v1.11.0; Securitor never persisted encrypted data (fail-closed), no migration needed.
 - Remaining BENC limits: no random-access/page API → SQLite encryption must use in-memory + encrypted snapshot (next task).
+
+## 2026-12-20 — P0: Full encrypted SQLite storage (in-memory SQLite + BENC-encrypted snapshot)
+- BENC 1.11.0 has whole-container memory encryption only (no page/random-access API). Implemented `SecureDatabase`: SQLite `:memory:` (temp_store=MEMORY, journal_mode=MEMORY, no WAL/SHM/journal/temp on disk) + serialize (sqlite3_serialize) → BENC encrypt → atomic write; open = BENC decrypt → sqlite3_deserialize. Wrong password/tamper fail closed; password zeroed on close; corrupt snapshot refused and preserved.
+- Legacy migration: plaintext SQLite file at the snapshot path (from earlier builds) is detected by SQLite header, imported into the vault, atomically replaced, and `-wal/-shm/-journal` sidecars removed.
+- Stores share the in-memory `Database` (`SettingsStoreSqlite`/`RecentFilesStoreSqlite`/`CommunicationStoreSqlite` gained `Database*` ctor). `AppController` holds `SecureDatabase vault_`; `unlockVault(password)` / `lockVault()`; all mutations persist the vault. Default state is locked (no plaintext read/write). Main.qml adds Unlock dialog (Unlock / Continue locked) and lock attempts persist first.
+- Test `encryptedVaultStorage`: file is not SQLite, contains no recognizable secrets, wrong password fails safely, correct password restores settings+identity; restart persistence test updated to unlock.
+- Config A (no deps): 3/3; Config B (BENC 1.11.0): 3/3 (core 41, controller 19 pass + 1 skip secnet); Config C (BENC 1.11.0 + secnet 0.2.7): 4/4; 0 warnings; smoke clean.

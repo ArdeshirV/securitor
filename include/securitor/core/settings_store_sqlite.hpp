@@ -11,6 +11,8 @@ namespace securitor::core {
 class SettingsStoreSqlite {
 public:
     explicit SettingsStoreSqlite(std::string dbPath);
+    // Shares an already-opened Database (e.g. an encrypted in-memory vault).
+    explicit SettingsStoreSqlite(Database *shared);
     ~SettingsStoreSqlite();
 
     bool initialize(std::string *error = nullptr);
@@ -18,7 +20,8 @@ public:
     bool save(const Settings &settings, std::string *error = nullptr) const;
 
 private:
-    mutable Database db_;
+    mutable Database ownDb_;
+    mutable Database *db_ = nullptr;
     bool initialized_ = false;
 };
 

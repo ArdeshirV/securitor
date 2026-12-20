@@ -1,6 +1,7 @@
 #include "securitor/core/database.hpp"
 
 #include <sqlite3.h>
+#include <cstring>
 #include <stdexcept>
 
 namespace securitor::core {
@@ -41,6 +42,56 @@ bool Database::open(std::string *error) {
     sqlite3_exec(db_, "PRAGMA journal_mode=WAL;", nullptr, nullptr, nullptr);
     sqlite3_exec(db_, "PRAGMA foreign_keys=ON;", nullptr, nullptr, nullptr);
     open_ = true;
+    return true;
+}
+
+bool Database::openInMemory(std::string *error) {
+    if (open_) return true;
+    int rc = sqlite3_open_v2(":memory:", &db_, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX, nullptr);
+    if (rc != SQLITE_OK) {
+        if (error) *error = sqlite3_errmsg(db_);
+        if (db_) sqlite3_close(db_);
+        db_ = nullptr;
+        return false;
+    }
+    // Ensure SQLite never spills sensitive pages to disk.
+    sqlite3_exec(db_, "PRAGMA temp_store=MEMORY;", nullptr, nullptr, nullptr);
+    sqlite3_exec(db_, "PRAGMA journal_mode=MEMORY;", nullptr, nullptr, nullptr);
+    sqlite3_exec(db_, "PRAGMA foreign_keys=ON;", nullptr, nullptr, nullptr);
+    open_ = true;
+    return true;
+}
+
+bool Database::serialize(std::string *out, std::string *error) const {
+    if (!out) { if (error) *error = "null output"; return false; }
+    if (!open_) { if (error) *error = "database not open"; return false; }
+    sqlite3_int64 size = 0;
+    unsigned char *image = sqlite3_serialize(db_, "main", &size, 0);
+    if (!image) {
+        if (error) *error = sqlite3_errmsg(db_);
+        return false;
+    }
+    out->assign(reinterpret_cast<const char *>(image), static_cast<size_t>(size));
+    sqlite3_free(image);
+    return true;
+}
+
+bool Database::deserialize(const std::string &image, std::string *error) {
+    if (!open_) { if (error) *error = "database not open"; return false; }
+    if (image.empty()) return true;
+    unsigned char *copy = static_cast<unsigned char *>(sqlite3_malloc(static_cast<int>(image.size())));
+    if (!copy) { if (error) *error = "out of memory"; return false; }
+    std::memcpy(copy, image.data(), image.size());
+    // SQLITE_DESERIALIZE_FREEONCLOSE transfers ownership to SQLite.
+    int rc = sqlite3_deserialize(db_, "main", copy,
+                                 static_cast<sqlite3_int64>(image.size()),
+                                 static_cast<sqlite3_int64>(image.size()),
+                                 SQLITE_DESERIALIZE_FREEONCLOSE | SQLITE_DESERIALIZE_RESIZEABLE);
+    if (rc != SQLITE_OK) {
+        if (error) *error = sqlite3_errmsg(db_);
+        sqlite3_free(copy);
+        return false;
+    }
     return true;
 }
 

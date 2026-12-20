@@ -134,3 +134,7 @@ Result: PASS 2/2
 ## 2026-12-20 (BENC 1.11.0)
 - BENC v1.11.0 temp export: build PASS; `make test` 109/109; probe diff=0; selftest OK.
 - Securitor Config B (BENC_PREFIX=/tmp/benc-111-inst): build 0 warnings; CTest 3/3; core_unit 41 passed 0 skipped; controller_unit 18 pass + 1 skip (secnet); string round-trip (Unicode) PASS.
+
+## 2026-12-20 (encrypted SQLite vault)
+- Config A: 3/3; Config B (BENC_PREFIX=/tmp/benc-111-inst): 3/3, core 41/41, controller 19 pass + 1 skip; Config C (+SECNET 0.2.7): 4/4; 0 warnings; smoke clean.
+- `encryptedVaultStorage`: on-disk blob is not SQLite, no `SQLite format 3` header, no plaintext secrets; wrong password rejected; correct password restores theme/identity.

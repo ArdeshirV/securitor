@@ -120,33 +120,11 @@ bool migrateSettingsIfNeeded(const QString &confPath, const std::string &dbPath,
 
 AppController::AppController(QObject *parent)
     : QObject(parent),
-      settingsStore_(core::SettingsStore::defaultPath() + ".db"),
-      recentFilesStore_(core::SettingsStore::defaultPath() + ".db"),
-      commStore_(core::SettingsStore::defaultPath() + ".db") {
-    std::string err;
+      vault_((core::SettingsStore::defaultPath() + ".db")) {
     core::Settings loaded;
-
-    // Migrate old settings file if needed
-    if (!migrateSettingsIfNeeded(settingsStorePath(), core::SettingsStore::defaultPath() + ".db", &err)) {
-        qWarning() << "Settings migration failed:" << QString::fromStdString(err);
-    }
-
-    if (!settingsStore_.initialize(&err) || !settingsStore_.load(&loaded, &err)) {
-        // Ignore errors, use defaults
-    }
+    // The vault is opened explicitly by the user (unlockVault) with a password.
+    // Defaults apply while locked; no plaintext is read or written to disk.
     settings_ = loaded;
-
-    // Migrate old recent files TSV if needed
-    if (!migrateRecentFilesIfNeeded(recentStorePath(), core::SettingsStore::defaultPath() + ".db", &err)) {
-        qWarning() << "Recent files migration failed:" << QString::fromStdString(err);
-    }
-
-    if (!recentFilesStore_.initialize(&err) || !recentFilesStore_.load(&recentFilesCache_, &err)) {
-        // Ignore errors
-    }
-    if (commStore_.initialize(&err)) {
-        commStore_.load(&comm_, &err);
-    }
     if (const auto *root = workspace_.root()) {
         workspaceFolderId_ = root->id;
     }
@@ -513,7 +491,7 @@ QString AppController::commCreateIdentity(const QString &name, const QString &fi
         peerError_ = QString::fromStdString(err);
     } else {
         std::string saveErr;
-        if (!commStore_.save(comm_, &saveErr)) qWarning() << "Comm metadata save failed:"
+        if (!saveCommMetadata(&saveErr)) qWarning() << "Comm metadata save failed:"
                                                           << QString::fromStdString(saveErr);
     }
     emit commChanged();
@@ -528,7 +506,7 @@ QString AppController::commCreateContact(const QString &name, const QString &ide
     if (id.empty()) peerError_ = QString::fromStdString(err);
     else {
         std::string saveErr;
-        if (!commStore_.save(comm_, &saveErr)) qWarning() << "Comm metadata save failed:"
+        if (!saveCommMetadata(&saveErr)) qWarning() << "Comm metadata save failed:"
                                                           << QString::fromStdString(saveErr);
     }
     emit commChanged();
@@ -539,7 +517,7 @@ bool AppController::commVerifyIdentity(const QString &id) {
     std::string err;
     const bool ok = comm_.verifyIdentity(id.toStdString(), &err);
     if (!ok) peerError_ = QString::fromStdString(err);
-    else { std::string saveErr; commStore_.save(comm_, &saveErr); }
+    else { std::string saveErr; saveCommMetadata(&saveErr); }
     emit commChanged();
     return ok;
 }
@@ -548,7 +526,7 @@ bool AppController::commSetTrusted(const QString &contactId, bool trusted) {
     std::string err;
     const bool ok = comm_.setContactTrusted(contactId.toStdString(), trusted, &err);
     if (!ok) peerError_ = QString::fromStdString(err);
-    else { std::string saveErr; commStore_.save(comm_, &saveErr); }
+    else { std::string saveErr; saveCommMetadata(&saveErr); }
     emit commChanged();
     return ok;
 }
@@ -560,7 +538,7 @@ QString AppController::commOpenConversation(const QString &contactId) {
     else {
         commActiveConversation_ = id;
         std::string saveErr;
-        commStore_.save(comm_, &saveErr);
+        saveCommMetadata(&saveErr);
     }
     emit commChanged();
     return QString::fromStdString(id);
@@ -827,10 +805,84 @@ void AppController::setStatus(const QString &msg) {
     emit statusMessageChanged();
 }
 
-bool AppController::saveSettings() {
+bool AppController::saveRecentFiles(std::string *error) {
+    if (!recentFilesStore_) return false;
+    if (!recentFilesStore_->save(recentFilesCache_, error)) return false;
+    return vault_.persist(error);
+}
+
+bool AppController::saveCommMetadata(std::string *error) {
+    if (!commStore_) return false;
+    if (!commStore_->save(comm_, error)) return false;
+    return vault_.persist(error);
+}
+
+bool AppController::unlockVault(const QString &password) {
+    if (vault_.isOpen()) { emit vaultChanged(); return true; }
     std::string err;
-    if (!settingsStore_.save(settings_, &err)) {
+    if (!vault_.open(password.toStdString(), &err)) {
+        vaultError_ = QString::fromStdString(err);
+        emit vaultChanged();
+        return false;
+    }
+    settingsStore_ = std::make_unique<SettingsStoreSqlite>(vault_.db());
+    recentFilesStore_ = std::make_unique<RecentFilesStoreSqlite>(vault_.db());
+    commStore_ = std::make_unique<CommunicationStoreSqlite>(vault_.db());
+    if (!settingsStore_->initialize(&err)) {
+        vaultError_ = QString::fromStdString(err);
+        lockVault();
+        return false;
+    }
+    core::Settings loaded;
+    if (settingsStore_->load(&loaded, &err)) settings_ = loaded;
+    recentFilesStore_->initialize(&err);
+    recentFilesStore_->load(&recentFilesCache_, &err);
+    commStore_->initialize(&err);
+    commStore_->load(&comm_, &err);
+    vaultError_.clear();
+    emit vaultChanged();
+    emit settingsChanged();
+    emit recentFilesChanged();
+    emit commChanged();
+    return true;
+}
+
+void AppController::lockVault() {
+    // Persist before closing (best effort; the user may have unpersisted state).
+    if (vault_.isOpen()) {
+        std::string err;
+        if (!vault_.persist(&err)) qWarning() << "Vault persist on lock failed:"
+                                               << QString::fromStdString(err);
+    }
+    settingsStore_.reset();
+    recentFilesStore_.reset();
+    commStore_.reset();
+    recentFilesCache_.clear();
+    comm_ = core::CommunicationModel();
+    settings_ = core::Settings{};
+    session_ = core::DocumentSession();
+    vault_.close();
+    vaultError_.clear();
+    emit vaultChanged();
+    emit settingsChanged();
+    emit recentFilesChanged();
+    emit commChanged();
+    emit documentChanged();
+    emit tabsChanged();
+}
+
+bool AppController::saveSettings() {
+    if (!settingsStore_) {
+        setStatus(tr("Vault is locked; unlock to save settings"));
+        return false;
+    }
+    std::string err;
+    if (!settingsStore_->save(settings_, &err)) {
         setStatus(tr("Failed to save settings: %1").arg(QString::fromStdString(err)));
+        return false;
+    }
+    if (!vault_.persist(&err)) {
+        setStatus(tr("Failed to persist encrypted vault: %1").arg(QString::fromStdString(err)));
         return false;
     }
     setStatus(tr("Settings saved"));
@@ -903,7 +955,7 @@ bool AppController::openDocument(const QString &path) {
     emit searchMatchChanged();
     recentFilesCache_.add(p, ext.toUpper().toStdString());
     std::string recentErr;
-    if (!recentFilesStore_.save(recentFilesCache_, &recentErr)) {
+    if (!saveRecentFiles(&recentErr)) {
         qWarning() << "Failed to save recent files:" << QString::fromStdString(recentErr);
     }
     setStatus(tr("Opened %1").arg(path));
@@ -1018,7 +1070,7 @@ bool AppController::saveDocumentAsForcedImpl(const QString &path, bool force) {
     const std::string extUpper = QFileInfo(path).suffix().toUpper().toStdString();
     recentFilesCache_.add(p, extUpper.empty() ? "TXT" : extUpper);
     std::string recentErr;
-    if (!recentFilesStore_.save(recentFilesCache_, &recentErr)) {
+    if (!saveRecentFiles(&recentErr)) {
         qWarning() << "Failed to save recent files:" << QString::fromStdString(recentErr);
     }
     setStatus(tr("Saved %1").arg(path));
@@ -1222,7 +1274,7 @@ int AppController::replaceAll() {
 void AppController::addRecentFile(const QString &path, const QString &type) {
     recentFilesCache_.add(path.toStdString(), type.toStdString());
     std::string err;
-    if (!recentFilesStore_.save(recentFilesCache_, &err)) {
+    if (!saveRecentFiles(&err)) {
         qWarning() << "Failed to save recent files:" << QString::fromStdString(err);
     }
     emit recentFilesChanged();
@@ -1231,7 +1283,7 @@ void AppController::addRecentFile(const QString &path, const QString &type) {
 void AppController::removeRecentFile(const QString &path) {
     recentFilesCache_.remove(path.toStdString());
     std::string err;
-    if (!recentFilesStore_.save(recentFilesCache_, &err)) {
+    if (!saveRecentFiles(&err)) {
         qWarning() << "Failed to save recent files:" << QString::fromStdString(err);
     }
     emit recentFilesChanged();
@@ -1242,7 +1294,7 @@ bool AppController::togglePinRecentFile(const QString &path) {
         if (f.path == path.toStdString()) {
             recentFilesCache_.setPinned(f.path, !f.pinned);
             std::string err;
-            if (!recentFilesStore_.save(recentFilesCache_, &err)) {
+            if (!saveRecentFiles(&err)) {
                 qWarning() << "Failed to save recent files:" << QString::fromStdString(err);
             }
             emit recentFilesChanged();
@@ -1255,7 +1307,7 @@ bool AppController::togglePinRecentFile(const QString &path) {
 void AppController::clearRecentFiles() {
     recentFilesCache_.clear();
     std::string err;
-    if (!recentFilesStore_.save(recentFilesCache_, &err)) {
+    if (!saveRecentFiles(&err)) {
         qWarning() << "Failed to save recent files:" << QString::fromStdString(err);
     }
     emit recentFilesChanged();

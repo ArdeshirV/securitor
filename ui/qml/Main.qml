@@ -124,4 +124,50 @@ ApplicationWindow {
             }
         }
     }
+
+    Dialog {
+        id: vaultDialog
+        title: "Unlock encrypted vault"
+        modal: true
+        closePolicy: Popup.NoAutoClose
+        standardButtons: Dialog.NoButton
+        ColumnLayout {
+            spacing: 8
+            Label {
+                text: "Enter the vault password to load your encrypted settings, recent files and contacts."
+                wrapMode: Text.WordWrap
+                Layout.preferredWidth: 320
+            }
+            TextField {
+                id: vaultPassword
+                echoMode: TextInput.Password
+                Layout.preferredWidth: 320
+                placeholderText: "Vault password"
+            }
+            Label {
+                visible: app.vaultError.length > 0
+                text: app.vaultError
+                color: "#c0392b"
+                wrapMode: Text.WordWrap
+                Layout.preferredWidth: 320
+            }
+            RowLayout {
+                spacing: 6
+                AppButton {
+                    text: "Unlock"
+                    onClicked: {
+                        if (app.unlockVault(vaultPassword.text)) {
+                            vaultPassword.text = ""
+                            vaultDialog.close()
+                        }
+                    }
+                }
+                AppButton { text: "Continue locked"; onClicked: vaultDialog.close() }
+            }
+        }
+    }
+
+    Component.onCompleted: {
+        if (app.vaultLocked) vaultDialog.open()
+    }
 }
