@@ -31,12 +31,16 @@ cmake -S . -B build \
 
 Optional libsecnet integration (requires OpenSSL 3.x):
 ```sh
+# Preferred: installed libsecnet CMake package (secnet::secnet)
+cmake -S . -B build \
+  -DCMAKE_PREFIX_PATH="/home/asohishn/Documents/Apps/Qt/6.12/6.12.1/gcc_64;/path/to/secnet/install"
+# or legacy checkout fallback
 cmake -S . -B build \
   -DCMAKE_PREFIX_PATH=/home/asohishn/Documents/Apps/Qt/6.12/6.12.1/gcc_64 \
   -DSECNET_ROOT=/path/to/readonly/secnet \
   -DSECNET_LIBRARY=/path/to/secnet/build/libsecnet.a
 ```
-`SECNET_ROOT` must contain `include/secnet/secnet.h`; `SECNET_LIBRARY` points to the built static library (OpenSSL SSL/Crypto linked automatically). Adds the `secnet_transport` CTest (loopback TLS 1.3 messaging + file transfer).
+`secnet::secnet` carries its OpenSSL dependency; the fallback links OpenSSL SSL/Crypto explicitly. Enabled builds add the `secnet_transport` CTest (loopback TLS 1.3 messaging, file transfer, LAN discovery, TLS-over-relay).
 
 Optional BENC adapter API (`src/infrastructure/benc_adapter.*`): `capabilities()`, `encryptMemory`, `decryptMemory`, `encryptString`, `decryptString`, `containerInfo`.
 
@@ -50,7 +54,7 @@ Optional BENC adapter API (`src/infrastructure/benc_adapter.*`): `capabilities()
 ## Current limitations
 - Content encryption is fail-closed: BENC v1.10.0 has an upstream ChaCha20 partial-block defect (B-003); the adapter integrity probe reports unavailable and encrypted workflows are disabled. No substitute crypto.
 - Workspace is in-memory only (no encrypted persistence until B-003 is fixed).
-- libsecnet discovery/relay APIs are not wired; networking is loopback-verified only.
+- libsecnet discovery and relay are wired and loopback-verified only; real LAN/WAN not verified.
 - Only Linux is built/tested; Android/iOS/Windows/macOS adapters and packaging are not implemented.
 
 ## License

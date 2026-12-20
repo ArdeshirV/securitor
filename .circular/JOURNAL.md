@@ -178,3 +178,6 @@
 - Built secnet-enabled config with `-fsanitize=address,undefined`: all tests PASS under ASan/UBSan (`core_unit` 39+1skip, `controller_unit` 11+1skip, `secnet_transport` 6, `gui_smoke` clean).
 - Fixed FilesPage QML `ReferenceError: pendingLines/pendingKind is not defined` (properties were nested inside ColumnLayout) by moving `fileKind/pendingKind/pendingLines` to Page root; smoke output now clean.
 - All configs: 3/3, 3/3, 4/4 PASS; 0 compiler warnings.
+
+## 2026-12-20 — CMake: official secnet::secnet package target
+- CMake now prefers `find_package(secnet CONFIG)` (`SECNET_PREFIX`), linking `secnet::secnet` (transitive OpenSSL); falls back to `SECNET_ROOT`/`SECNET_LIBRARY`+OpenSSL. Verified: package build 4/4 PASS (0 warnings), fallback build PASS, default build 3/3 PASS (0 warnings). README updated.
