@@ -8,6 +8,8 @@
 #include "securitor/core/settings.hpp"
 #include "securitor/core/text_document.hpp"
 #include "securitor/core/workspace_model.hpp"
+#include "securitor/core/communication_model.hpp"
+#include "securitor/core/sms_payload.hpp"
 #include "securitor/infrastructure/benc_adapter.hpp"
 #include "securitor/infrastructure/file_store.hpp"
 #include "securitor/infrastructure/secnet_adapter.hpp"
@@ -48,6 +50,8 @@ private slots:
     void rtfDestinationGroups();
     void sqliteNullErrorPointers();
     void sqliteSqlErrorPropagates();
+    void communicationModelBasics();
+    void smsPayloadFragmentation();
     void rtfUnicodeRoundTrip();
     void databaseBasic();
     void settingsStoreSqlite();
@@ -789,6 +793,109 @@ void CoreTests::sqliteSqlErrorPropagates() {
     std::string err;
     QVERIFY(!store.load(&loaded, &err));
     QVERIFY(!err.empty());
+}
+
+void CoreTests::communicationModelBasics() {
+    core::CommunicationModel m;
+    std::string err;
+    const auto idn = m.createIdentity("Alice", "bd4f1122", &err);
+    QVERIFY2(!idn.empty(), err.c_str());
+    QVERIFY(m.createIdentity("", "x", &err).empty());
+    QVERIFY(!m.verifyIdentity("missing", &err));
+    QVERIFY(m.verifyIdentity(idn, &err));
+    QVERIFY(m.identity(idn) && m.identity(idn)->verified);
+
+    const auto cid = m.createContact("Bob", idn, "bob@example", &err);
+    QVERIFY2(!cid.empty(), err.c_str());
+    QVERIFY(m.createContact("X", "no-such-id", "", &err).empty());
+    QVERIFY(m.setContactTrusted(cid, true, &err));
+    QVERIFY(m.contact(cid) && m.contact(cid)->trusted);
+
+    const auto conv = m.openConversation(cid, &err);
+    QVERIFY2(!conv.empty(), err.c_str());
+    // Same contact reuses conversation.
+    QCOMPARE(m.openConversation(cid, &err), conv);
+    QVERIFY(m.openConversation("missing", &err).empty());
+
+    const auto mid1 = m.appendMessage(conv, idn, "hello", true, 100, &err);
+    QVERIFY2(!mid1.empty(), err.c_str());
+    QVERIFY(m.appendMessage(conv, idn, "", true, 101, &err).empty());
+    const auto mid2 = m.appendMessage(conv, cid, "reply", false, 102, &err);
+    QVERIFY(!mid2.empty());
+
+    QCOMPARE(m.messagesIn(conv).size(), size_t(2));
+    QCOMPARE(m.messagesIn(conv)[0].body, std::string("hello"));
+    auto pending = m.pendingOutgoing();
+    QCOMPARE(pending.size(), size_t(1));
+    QCOMPARE(pending[0], mid1);
+
+    // Acknowledge delivery.
+    QVERIFY(m.acknowledge(mid1, true, &err));
+    QCOMPARE(m.message(mid1)->state, core::MessageState::Delivered);
+    QVERIFY(m.pendingOutgoing().empty());
+    // Cannot acknowledge incoming.
+    QVERIFY(!m.acknowledge(mid2, true, &err));
+    // Cannot cancel delivered.
+    QVERIFY(!m.cancel(mid1, &err));
+    // Failed path.
+    const auto mid3 = m.appendMessage(conv, idn, "later", true, 103, &err);
+    QVERIFY(m.acknowledge(mid3, false, &err));
+    QCOMPARE(m.message(mid3)->state, core::MessageState::Failed);
+    QCOMPARE(m.pendingOutgoing().size(), size_t(1));
+    QVERIFY(m.cancel(mid3, &err));
+
+    const auto att = m.appendMessage(conv, idn, "with file", true, 104, &err);
+    QVERIFY(m.setAttachment(att, "att-1", &err));
+    QCOMPARE(m.message(att)->attachmentId, std::string("att-1"));
+    QVERIFY(!m.setAttachment("missing", "a", &err));
+}
+
+void CoreTests::smsPayloadFragmentation() {
+    std::string payload(500, 'A');
+    for (size_t i = 0; i < payload.size(); ++i) payload[i] = static_cast<char>('a' + (i % 26));
+
+    std::vector<std::string> frags;
+    std::string err;
+    QVERIFY2(core::SmsPayload::fragment(payload, 160, &frags, &err), err.c_str());
+    QVERIFY(frags.size() >= 3);
+    for (const auto &f : frags) QVERIFY(f.size() <= 160);
+    for (const auto &f : frags) QVERIFY(core::SmsPayload::isFragment(f));
+
+    // Round-trip, including out-of-order reassembly.
+    std::vector<std::string> shuffled = frags;
+    std::reverse(shuffled.begin(), shuffled.end());
+    auto r = core::SmsPayload::reassemble(shuffled);
+    QVERIFY(r.ok);
+    QCOMPARE(r.payload, payload);
+
+    // Missing fragment detection.
+    std::vector<std::string> missing = frags;
+    missing.erase(missing.begin() + 1);
+    auto rm = core::SmsPayload::reassemble(missing);
+    QVERIFY(!rm.ok);
+    QVERIFY(rm.missing);
+
+    // Duplicate detection.
+    std::vector<std::string> dup = frags;
+    dup.push_back(frags.front());
+    auto rd = core::SmsPayload::reassemble(dup);
+    QVERIFY(!rd.ok);
+    QVERIFY(rd.duplicate);
+
+    // Corruption detection.
+    std::vector<std::string> corrupt = frags;
+    corrupt[0].push_back('!');
+    auto rc = core::SmsPayload::reassemble(corrupt);
+    QVERIFY(!rc.ok);
+    QVERIFY(rc.corrupt);
+
+    // Malformed fragments.
+    QVERIFY(!core::SmsPayload::reassemble({"not a fragment"}).ok);
+    QVERIFY(!core::SmsPayload::reassemble({}).ok);
+
+    // Validation.
+    QVERIFY(!core::SmsPayload::fragment("", 160, &frags, &err));
+    QVERIFY(!core::SmsPayload::fragment(payload, 10, &frags, &err));
 }
 
 QTEST_APPLESS_MAIN(CoreTests)

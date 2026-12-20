@@ -31,6 +31,8 @@ add_library(securitor_core STATIC
   src/core/settings_store_sqlite.cpp
   src/core/recent_files_store_sqlite.cpp
   src/core/workspace_model.cpp
+  src/core/communication_model.cpp
+  src/core/sms_payload.cpp
   src/core/rtf_converter.cpp
   src/core/recent_files.cpp
   src/infrastructure/benc_adapter.cpp

@@ -11,7 +11,7 @@ SecnetStatus SecnetAdapter::status() {
 #if defined(SECURITOR_HAVE_SECNET)
     s.compiled = true;
     s.version = secnet_version();
-    s.detail = "libsecnet linked; verified capabilities: core lifecycle, framing codec, TCP listen/connect/send/recv. TLS, discovery, sessions, transfer, relay unavailable (B-002).";
+    s.detail = "libsecnet linked (public API declares TLS, peer, session, discovery, transfer, file transfer and relay); Securitor runtime networking is not yet enabled. Dependency HEAD currently fails its own -Werror build (B-002).";
 #else
     s.compiled = false;
     s.version = "not linked";

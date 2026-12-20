@@ -46,3 +46,8 @@ Result: PASS 2/2
 - Patched temp copy (`/tmp/benc-patched`, adds block generation before tail loop): 20/20 round-trips pass; probe passes.
 - Securitor probe reports `Unavailable` (B-003); `bencEncryptDecryptRoundTrip` and `encryptDecryptFileWorkflow` skip with reason.
 - BENC's own test suite (`make test`) passes 109/109 because CLI uses text-format path through different code; `benc_selftest` returns unsupported.
+
+## 2026-12-20 verification
+- BENC_ROOT build: configure + build PASS; CTest 3/3 PASS (`core_unit` 39 passed + 1 skipped BENC defect, `controller_unit` 8 (7 pass + 1 skip), `gui_smoke`).
+- no-BENC build (fresh out-of-tree): configure + build PASS; CTest 3/3 PASS.
+- libsecnet HEAD `e6f86e4` temp export: default build FAIL (-Werror); wrapper-compiler build PASS; 7/12 tests PASS, 4 hang >15s.

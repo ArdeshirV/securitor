@@ -48,13 +48,13 @@ Statuses: NOT_STARTED / READY / IN_PROGRESS / BLOCKED / COMPLETED / CANCELLED / 
 - [NOT_STARTED] T-020 Encrypted save/recovery policy (depends T-013).
 
 ## Milestone 7 — libsecnet Integration
-- [PARTIAL] T-021 libsecnet adapter for verified available capabilities: `SecnetAdapter::status()` reports link state/version; optional build against committed libsecnet HEAD verified (temp out-of-tree build + tests PASS). Runtime networking use of TCP API not yet implemented.
-- [READY] T-022 TLS/session/transport integration (B-002 PARTIALLY RESOLVED: libsecnet now has TLS 1.3 and peer identity).
+- [PARTIAL] T-021 libsecnet adapter: `SecnetAdapter::status()` reports link state/version; dependency HEAD read-only audit: public API now declares TLS 1.3, peer, session, discovery, transfer, file transfer and relay; dependency own build fails under `-Werror=stringop-truncation` and its TCP/TLS/transfer tests hang on this host (B-002). Securitor runtime networking not wired.
+- [BLOCKED] T-022 TLS/session/transport integration (B-002: dependency HEAD build/tests not green on this host; APIs present).
 
 ## Milestone 8-9 — Communication Core, P2P and File Transfer
-- [READY] T-023 Contacts/identities/conversations/messages/offline queue (data model parts READY; networking parts depend B-002 PARTIAL - peer identity available, transfer/discovery pending).
+- [PARTIAL] T-023 Communication core: Qt-free `CommunicationModel` (identities, contacts, conversations, messages, delivery states, offline queue, acknowledgments, cancel, attachments) + unit tests. Transport and encrypted persistence not wired (B-002/B-003).
 - [PARTIAL] T-024 P2P discovery/pairing/auth/messaging/file transfer/resume/relay (peer auth READY; discovery/transfer/relay still blocked by B-002 PARTIAL).
-- [READY] T-025 SMS encrypted payload fragmentation/reassembly (B-001 RESOLVED: BENC payload crypto available).
+- [PARTIAL] T-025 SMS payload layer: Qt-free `SmsPayload` fragmentation/reassembly with header, sequence numbers, CRC32, duplicate/missing/corruption detection + tests. Encrypted .bct payload production blocked by B-003; SMS transport not implemented.
 
 ## Milestone 10 — Mobile Integration
 - [NOT_STARTED] T-026 Android adapter: Keystore, file access, clipboard, notifications, lifecycle, permissions.

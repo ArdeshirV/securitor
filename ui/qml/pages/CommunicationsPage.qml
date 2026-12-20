@@ -17,7 +17,7 @@ Page {
             font.pixelSize: app.fontSize + 4
         }
         Label {
-            text: "Contacts, identities, conversations, P2P messaging, file transfer, SMS workflows and relay are not implemented yet."
+            text: "Core data models exist for identities, contacts, conversations, messages, offline queue, and SMS fragment reassembly. Transport (libsecnet), encrypted persistence (BENC), and UI wiring are not yet enabled."
             wrapMode: Text.WordWrap
             Layout.fillWidth: true
         }

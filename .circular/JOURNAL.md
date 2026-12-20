@@ -109,3 +109,10 @@
 - Added deterministic integrity probe to `BencAdapter::capabilities()` (zero-plaintext ciphertext zero-byte count); reports `Unavailable` with reason so no corrupt encryption is offered. BENC round-trip and file encryption test skip when probe fails.
 - B-003 recorded in `.circular/BLOCKERS.md`.
 - Verification: build PASS; CTest 3/3 PASS (`core_unit` 37 + 1 skip, `controller_unit` 8 incl. skip, `gui_smoke`).
+
+## 2026-12-20 — Communication core models + SMS payload layer; libsecnet re-audit
+- Added Qt-free `CommunicationModel`: identities (verify via fingerprint), contacts (trusted, linked identity), conversations (one per contact), messages (queued/delivered/failed/read, timestamps, attachments), offline outgoing queue, acknowledge/cancel with state validation. Tests: `communicationModelBasics`.
+- Added Qt-free `SmsPayload`: `SC1|<id>|<index>|<total>|<crc32>|<data>` fragments bounded by requested size; reassembly handles out-of-order, detects missing/duplicate/corrupt/malformed/cross-message fragments. Tests: `smsPayloadFragmentation`.
+- Updated CommunicationsPage text to reflect data-model availability and un-wired transport/persistence.
+- libsecnet re-audit (HEAD `e6f86e4`, read-only temp export): 48 public APIs incl. TLS/mTLS, session, discovery, relay, transfer, file. Default build fails `-Werror=stringop-truncation` (`src/core/peer.c:197,201`); with `-Werror` stripped 7/12 tests pass, TCP/TLS/transfer tests hang >15s. B-002 updated.
+- Verification: build PASS (BENC_ROOT); core_unit 39 passed + 1 skipped; controller_unit 8; gui_smoke PASS.

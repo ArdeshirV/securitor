@@ -9,16 +9,18 @@
 - Impact: BENC integration (Milestone 4) is now UNBLOCKED. Encrypted workspace, file encryption, SMS/communication payload encryption can proceed.
 - Securitor action: Implement `src/infrastructure/benc_adapter.cpp` to wrap BENC public API behind Securitor-owned interface.
 
-## B-002 — PARTIALLY RESOLVED: libsecnet APIs have advanced, but committed HEAD fails to build
-- Affected dependency: libsecnet (`ArdeshirV/secnet`), committed HEAD `6541402` (Stage 4: File Transfer), re-inspected 2026-12-19.
-- Public API present at HEAD (read-only `git show HEAD:include/secnet/secnet.h`):
-  - TLS 1.3, peer identity, sessions (`secnet_session_create/establish/close`)
-  - Transfer (`secnet_transfer_create/destroy/send/recv/pause/resume/cancel`, `secnet_file_run`, `secnet_file_*`)
-  - LAN discovery (`secnet_discovery_config_init`, `secnet_discovery_start`)
-- Build verification (out-of-tree export of committed HEAD in `/tmp/secnet-head2`, never modifying the dependency):
-  - `cmake` configure OK; build FAILS: `src/core/peer.c:170,174` `-Werror=stringop-truncation` (dependency uses `-Werror`; overriding C flags does not remove it). All 9 tests Not Run.
-- Consequence: cannot yet verify libsecnet end-to-end from Securitor. This is a dependency-side build defect; do not modify secnet. Record for upstream.
-- Securitor status: `SecnetAdapter::status()` reports link state/version only; no runtime networking integration (T-021/T-022 still pending).
+## B-002 — PARTIALLY RESOLVED: libsecnet APIs advanced; committed HEAD not green on this host
+- Affected dependency: libsecnet (`ArdeshirV/secnet`), committed HEAD `e6f86e4`, re-inspected 2026-12-20. (Earlier: `6541402`, `298d968`, `27496ff`.)
+- Public API present at HEAD (read-only `git show HEAD:include/secnet/secnet.h`; 48 exported session/transfer/file/discovery/relay/peer/TLS symbols):
+  - TLS 1.3 / mTLS, peer identity, sessions (`secnet_session_create/establish/close`)
+  - Transfer (`secnet_transfer_*`), file transfer (`secnet_file_run`, `secnet_file_*`)
+  - LAN discovery (`secnet_discovery_*`), relay (`secnet_relay_*`)
+- Verification (out-of-tree `git archive HEAD` export in `/tmp/secnet-head3`; dependency never modified):
+  - Default build FAILS: `src/core/peer.c:197,201` `-Werror=stringop-truncation`. Dependency hard-codes `-Werror` for all targets.
+  - With `-Werror` stripped via wrapper compiler, build PASSES; library exports 48 expected symbols.
+  - Tests: `core_unit`, `peer_session_tests`, `discovery_tests`, `file_tests`, `relay_tests`, `mtls_tests`, `session_close_tests` PASS; `tcp_integration`, `async_framing`, `tls_integration`, `transfer_tests` produce no output and exceed 15 s (hang/timeout on this host).
+- Consequence: end-to-end libsecnet verification from Securitor not yet possible. Dependency-side defects; do not modify secnet. Report upstream.
+- Securitor status: `SecnetAdapter::status()` reports link state/version and honest "not wired" detail; runtime networking not enabled (T-021/T-022 blocked).
 
 
 ## B-003 — BENC ChaCha20 partial-block keystream defect (blocking T-013/T-015 file encryption)
