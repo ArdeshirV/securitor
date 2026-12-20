@@ -123,3 +123,8 @@
 - Test: `workspaceControllerFlow` (create/navigate/duplicate reject/active-folder delete refusal/up/delete/rename validation/search).
 - Verification: BENC and no-BENC builds PASS; `core_unit` 39+1 skip, `controller_unit` 8+1 skip, `gui_smoke` PASS; `git diff --check` clean.
 - Dependency re-check: BENC HEAD unchanged (`a5af239`, B-003 stands); libsecnet HEAD `c396160` still fails `-Werror=stringop-truncation` in `src/core/peer.c:197,201`.
+
+## 2026-12-20 — Full verification + push
+- Clean out-of-tree builds for no-BENC and BENC-linked configs: PASS, no warnings.
+- CTest 3/3 in both: core 39+1 skip, controller 8+1 skip, gui_smoke PASS.
+- Fixed misleading controller skip message; committed and pushed; remote verified at origin/main.

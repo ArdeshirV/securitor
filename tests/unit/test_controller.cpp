@@ -136,9 +136,9 @@ void ControllerTests::closeClearsSearchAndCursor() {
 }
 
 void ControllerTests::encryptDecryptFileWorkflow() {
-    if (infrastructure::BencAdapter::capabilities().memoryApi
-        != infrastructure::EncryptionAvailability::Available) {
-        QSKIP("BENC not configured in this build (set BENC_ROOT)");
+    auto caps = infrastructure::BencAdapter::capabilities();
+    if (caps.memoryApi != infrastructure::EncryptionAvailability::Available) {
+        QSKIP("BENC content encryption unavailable (not configured or integrity probe failed)");
     }
     QTemporaryDir dir;
     QVERIFY(dir.isValid());

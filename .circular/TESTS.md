@@ -56,3 +56,10 @@ Result: PASS 2/2
 - BENC_ROOT build PASS; no-BENC out-of-tree build PASS.
 - CTest 3/3 PASS both: `core_unit` 39 pass + 1 skip (BENC defect), `controller_unit` 8 pass + 1 skip (BENC defect), `gui_smoke` PASS.
 - `git diff --check` clean.
+
+## 2026-12-20 full verification (clean out-of-tree, both configs)
+- Config A (no BENC, `/tmp/verify-nobenc`): configure+build PASS, 0 warnings/errors; CTest 3/3 PASS —
+  `core_unit` 39 passed + 1 skipped (BENC not configured), `controller_unit` 8 passed + 1 skipped, `gui_smoke` PASS.
+- Config B (BENC_ROOT linked, `/tmp/verify-benc`): configure+build PASS, 0 warnings/errors; CTest 3/3 PASS —
+  `core_unit` 39 passed + 1 skipped (BENC integrity probe failed, B-003), `controller_unit` 8 passed + 1 skipped, `gui_smoke` PASS.
+- `git diff --check` clean; no untracked files; dependency repos untouched.
