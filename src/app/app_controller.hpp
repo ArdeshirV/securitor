@@ -75,6 +75,8 @@ class AppController : public QObject {
     Q_PROPERTY(QVariantList identities READ identities NOTIFY commChanged)
     Q_PROPERTY(QVariantList contacts READ contacts NOTIFY commChanged)
     Q_PROPERTY(QVariantList commMessages READ commMessages NOTIFY commChanged)
+    Q_PROPERTY(QVariantList discoveredPeers READ discoveredPeers NOTIFY peerChanged)
+    Q_PROPERTY(QString discoveryStatus READ discoveryStatus NOTIFY peerChanged)
 
 public:
     explicit AppController(QObject *parent = nullptr);
@@ -164,6 +166,10 @@ public:
     Q_INVOKABLE bool peerReceiveFile(const QString &dir);
     Q_INVOKABLE void peerDisconnect();
     Q_INVOKABLE void peerStop();
+    Q_INVOKABLE bool peerStartDiscovery(int discoveryPort, int servicePort, const QString &peerId);
+    Q_INVOKABLE void peerStopDiscovery();
+    QVariantList discoveredPeers() const;
+    QString discoveryStatus() const { return discoveryStatus_; }
     Q_INVOKABLE QString commCreateIdentity(const QString &name, const QString &fingerprint);
     Q_INVOKABLE QString commCreateContact(const QString &name, const QString &identityId,
                                           const QString &address);
@@ -232,4 +238,5 @@ private:
     std::string commActiveConversation_;
     bool commPolling_ = false;
     QTimer *peerTimer_ = nullptr;
+    QString discoveryStatus_;
 };

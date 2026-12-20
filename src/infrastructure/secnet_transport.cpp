@@ -39,8 +39,10 @@ struct SecnetTransport::Impl {
 
     bool established = false;
     std::string peerFingerprint;
+    secnet_discovery_t *discovery = nullptr;
+    std::vector<SecnetDiscoveredPeer> discoveredPeers;
 
-    enum class Cmd { Listen, Connect, SendMessage, ReceiveMessage, SendFile, RecvFile, Disconnect, Shutdown };
+    enum class Cmd { Listen, Connect, SendMessage, ReceiveMessage, SendFile, RecvFile, StartDiscovery, StopDiscovery, Disconnect, Shutdown };
     struct Command {
         Cmd kind = Cmd::Shutdown;
         uint16_t port = 0;
@@ -48,6 +50,9 @@ struct SecnetTransport::Impl {
         std::string text;
         SecnetTlsParams tlsParams;
         uint32_t timeoutMs = 5000;
+        uint16_t discoveryPort = 0;
+        uint16_t servicePort = 0;
+        bool enableBroadcast = true;
     };
 
     std::mutex mutex;
@@ -72,6 +77,75 @@ struct SecnetTransport::Impl {
     void setState(const std::string &s) {
         std::lock_guard<std::mutex> lock(mutex);
         stateText = s;
+    }
+
+    static void discoveryCb(void *ud, const secnet_discovered_peer_t *p, int isNew) {
+        Impl *self = static_cast<Impl *>(ud);
+        if (!self || !p) return;
+        {
+            std::lock_guard<std::mutex> lock(self->mutex);
+            bool found = false;
+            for (auto &e : self->discoveredPeers) {
+                if (e.peerId == p->peer_id) {
+                    e.host = p->endpoint.host;
+                    e.port = p->endpoint.port;
+                    e.lastSeenMs = p->last_seen_ms;
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) {
+                SecnetDiscoveredPeer e;
+                e.peerId = p->peer_id;
+                e.host = p->endpoint.host;
+                e.port = p->endpoint.port;
+                e.lastSeenMs = p->last_seen_ms;
+                self->discoveredPeers.push_back(e);
+            }
+        }
+        self->emitEvent(SecnetEvent::Type::PeerDiscovered, std::string(p->peer_id),
+                        std::string(p->endpoint.host) + ":" + std::to_string(p->endpoint.port),
+                        isNew ? 1 : 0);
+    }
+
+    void stopDiscoveryLocked() {
+        if (discovery) {
+            secnet_discovery_stop(discovery);
+            discovery = nullptr;
+        }
+    }
+
+    void runStartDiscovery(const Command &c, std::string *error) {
+        if (discovery) { secnet_discovery_stop(discovery); discovery = nullptr; }
+        secnet_discovery_config_t dc;
+        secnet_discovery_config_init(&dc);
+        dc.discovery_port = c.discoveryPort;
+        dc.service_port = c.servicePort;
+        dc.peer_id = c.text.c_str();
+        dc.enable_broadcast = c.enableBroadcast ? 1 : 0;
+        dc.announce_interval_ms = 500;
+        dc.peer_ttl_ms = 5000;
+        secnet_discovery_t *d = nullptr;
+        secnet_status_t st = secnet_discovery_start(ctx, &dc, &Impl::discoveryCb, this, &d);
+        if (st != SECNET_OK) {
+            if (error) *error = std::string("discovery: ") + secnet_status_string(st);
+            return;
+        }
+        discovery = d;
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            discoveredPeers.clear();
+        }
+        emitEvent(SecnetEvent::Type::State, "Discovering");
+    }
+
+    void runStopDiscovery() {
+        stopDiscoveryLocked();
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            discoveredPeers.clear();
+        }
+        emitEvent(SecnetEvent::Type::State, "DiscoveryStopped");
     }
 
     void closeHandles() {
@@ -309,6 +383,8 @@ struct SecnetTransport::Impl {
             case Cmd::ReceiveMessage: runReceiveMessage(c, &err); break;
             case Cmd::SendFile: runSendFile(c, &err); break;
             case Cmd::RecvFile: runRecvFile(c, &err); break;
+            case Cmd::StartDiscovery: runStartDiscovery(c, &err); break;
+            case Cmd::StopDiscovery: runStopDiscovery(); break;
             case Cmd::Disconnect:
                 closeHandles();
                 setState("Disconnected");
@@ -328,10 +404,14 @@ struct SecnetTransport::Impl {
         while (!stopRequested.load()) {
             processCommands();
             if (stopRequested.load()) break;
+            if (discovery) {
+                (void)secnet_discovery_poll(discovery, 0);
+            }
             std::unique_lock<std::mutex> lock(mutex);
             cv.wait_for(lock, std::chrono::milliseconds(10),
                         [this] { return stopRequested.load() || !commands.empty(); });
         }
+        stopDiscoveryLocked();
         closeHandles();
         if (ctx) {
             secnet_stop(ctx);
@@ -533,6 +613,46 @@ bool SecnetTransport::receiveFile(const std::string &destDir, uint32_t timeoutMs
     if (error) *error = unavailableReason();
     return false;
 #endif
+}
+
+bool SecnetTransport::startDiscovery(uint16_t discoveryPort, uint16_t servicePort,
+                                     const std::string &peerId, bool enableBroadcast,
+                                     std::string *error) {
+#if defined(SECURITOR_HAVE_SECNET)
+    if (!running()) { if (error) *error = "transport not started"; return false; }
+    Impl::Command c;
+    c.kind = Impl::Cmd::StartDiscovery;
+    c.discoveryPort = discoveryPort;
+    c.servicePort = servicePort;
+    c.text = peerId;
+    c.enableBroadcast = enableBroadcast;
+    { std::lock_guard<std::mutex> lock(impl_->mutex); impl_->commands.push_back(std::move(c)); }
+    impl_->cv.notify_all();
+    return true;
+#else
+    (void)discoveryPort; (void)servicePort; (void)peerId; (void)enableBroadcast;
+    if (error) *error = unavailableReason();
+    return false;
+#endif
+}
+
+void SecnetTransport::stopDiscovery() {
+#if defined(SECURITOR_HAVE_SECNET)
+    if (!running()) return;
+    Impl::Command c;
+    c.kind = Impl::Cmd::StopDiscovery;
+    { std::lock_guard<std::mutex> lock(impl_->mutex); impl_->commands.push_back(std::move(c)); }
+    impl_->cv.notify_all();
+#endif
+}
+
+std::vector<SecnetDiscoveredPeer> SecnetTransport::discoveredPeers() const {
+    std::vector<SecnetDiscoveredPeer> out;
+#if defined(SECURITOR_HAVE_SECNET)
+    std::lock_guard<std::mutex> lock(impl_->mutex);
+    out = impl_->discoveredPeers;
+#endif
+    return out;
 }
 
 void SecnetTransport::disconnect() {

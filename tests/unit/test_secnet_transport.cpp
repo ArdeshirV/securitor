@@ -49,6 +49,7 @@ class SecnetTransportTests : public QObject {
 private slots:
     void availability();
     void tlsMessageAndFileRoundTrip();
+    void lanDiscoveryLoopback();
 };
 
 void SecnetTransportTests::availability() {
@@ -148,6 +149,34 @@ void SecnetTransportTests::tlsMessageAndFileRoundTrip() {
     QTest::qWait(100);
     server.stop();
     client.stop();
+}
+
+void SecnetTransportTests::lanDiscoveryLoopback() {
+    if (!SecnetTransport::available()) QSKIP("libsecnet not linked (set SECNET_ROOT)");
+    SecnetTransport a;
+    SecnetTransport b;
+    std::string err;
+    QVERIFY2(a.start(&err), err.c_str());
+    QVERIFY2(b.start(&err), err.c_str());
+    const uint16_t discPort = static_cast<uint16_t>(48700 + (QCoreApplication::applicationPid() % 100));
+    QVERIFY2(a.startDiscovery(discPort, 5001, "sec-a", true, &err), err.c_str());
+    QVERIFY2(b.startDiscovery(discPort, 5002, "sec-b", true, &err), err.c_str());
+
+    bool aFound = false, bFound = false;
+    for (int i = 0; i < 50 && !(aFound && bFound); ++i) {
+        for (const auto &p : a.discoveredPeers()) if (p.peerId == "sec-b" && p.port == 5002) aFound = true;
+        for (const auto &p : b.discoveredPeers()) if (p.peerId == "sec-a" && p.port == 5001) bFound = true;
+        for (const auto &ev : a.pollEvents()) if (ev.type == SecnetEvent::Type::PeerDiscovered) aFound = true;
+        for (const auto &ev : b.pollEvents()) if (ev.type == SecnetEvent::Type::PeerDiscovered) bFound = true;
+        if (!(aFound && bFound)) QTest::qWait(100);
+    }
+    a.stopDiscovery();
+    b.stopDiscovery();
+    QTest::qWait(100);
+    a.stop();
+    b.stop();
+    QVERIFY2(aFound, "A did not discover B");
+    QVERIFY2(bFound, "B did not discover A");
 }
 
 QTEST_GUILESS_MAIN(SecnetTransportTests)

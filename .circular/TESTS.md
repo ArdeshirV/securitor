@@ -73,3 +73,7 @@ Result: PASS 2/2
 ## 2026-12-20 (libsecnet 0.1.1)
 - libsecnet HEAD `31dc9b7`: build PASS; CTest 13/13 PASS.
 - Securitor Config C (SECNET_ROOT=/tmp/sn6): build PASS, 0 warnings; CTest 4/4 PASS.
+
+## 2026-12-20 (discovery)
+- SECNET_ROOT=/tmp/sn7 build: 0 warnings; CTest 4/4 PASS (`secnet_transport` 5 cases incl. lanDiscoveryLoopback).
+- no-BENC 3/3 PASS; BENC 3/3 PASS.

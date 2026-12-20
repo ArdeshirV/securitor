@@ -152,3 +152,11 @@
 
 ## 2026-12-20 — libsecnet v0.1.1 verified
 - HEAD `31dc9b7` (v0.1.1): clean build, CTest 13/13 PASS. Securitor rebuilt against it: 0 warnings, CTest 4/4 PASS (secnet_transport loopback TLS 1.3 message+file).
+
+## 2026-12-20 — LAN discovery wired (libsecnet SNPD)
+- `SecnetTransport`: `startDiscovery/stopDiscovery/discoveredPeers` + `PeerDiscovered` events; discovery polled on worker thread; `secnet_discovery_announce` periodic via poll.
+- Controller: `peerStartDiscovery`, `peerStopDiscovery`, `discoveredPeers`, `discoveryStatus`.
+- CommunicationsPage: discovery form (ports/peer id), status, discovered peer list with "Use" fills host/port.
+- `SecnetAdapter`: discoveryAvailable now true when linked; detail updated.
+- Test `lanDiscoveryLoopback` (two transports on loopback UDP broadcast discover each other) — PASS.
+- Verified: no-deps 3/3, BENC 3/3, secnet 4/4 (5 cases incl. discovery), 0 warnings.

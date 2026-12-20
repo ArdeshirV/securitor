@@ -17,5 +17,5 @@
 - NOT_TESTED: GitHub Actions CI run, interactive GUI behavior beyond offscreen smoke, Windows/macOS/Android/iOS, file dialogs; libsecnet adapter only reports status (no runtime TCP use yet); libsecnet-enabled build not re-run after CMake SQLite change (dependency build state varies).
 - BLOCKED: B-003 (BENC ChaCha20 partial-block keystream defect - upstream; fail-closed, integrity probe reports unavailable).
 - RESOLVED: B-002 (libsecnet HEAD f284a9f builds and 12/12 tests pass; real TLS 1.3 transport/session/message/file transfer integrated and loopback verified).
-- New: binary-file guard in editor open; editor shortcuts/undo-redo; Circular derived record files; `SecnetTransport` (worker-thread libsecnet), `CommunicationsPage` peer connection + identity/contact/message UI, controller peer/comm commands; tests `secnet_transport` (4), controller comm flow.
+- New: LAN discovery wired (transport/controller/UI, loopback broadcast test); binary-file guard in editor open; editor shortcuts/undo-redo; Circular derived record files; `SecnetTransport` (worker-thread libsecnet), `CommunicationsPage` peer connection + identity/contact/message UI, controller peer/comm commands; tests `secnet_transport` (4), controller comm flow.
 - Next: workspace persistence foundation (T-010), security hardening (Milestone 11), packaging (Milestone 12).

@@ -162,6 +162,67 @@ Page {
 
         GroupBox {
             Layout.fillWidth: true
+            title: "LAN Discovery (libsecnet SNPD, not authentication)"
+            ColumnLayout {
+                anchors.fill: parent
+                spacing: 6
+                RowLayout {
+                    spacing: 6
+                    TextField {
+                        id: discPortField
+                        Layout.preferredWidth: 110
+                        placeholderText: "Discovery port"
+                        text: "47820"
+                        font.pixelSize: app.fontSize
+                    }
+                    TextField {
+                        id: svcPortField
+                        Layout.preferredWidth: 110
+                        placeholderText: "Service port"
+                        text: "47830"
+                        font.pixelSize: app.fontSize
+                    }
+                    TextField {
+                        id: peerIdField
+                        Layout.fillWidth: true
+                        placeholderText: "Local peer id"
+                        text: "securitor-peer"
+                        font.pixelSize: app.fontSize
+                    }
+                    AppButton {
+                        text: "Discover"
+                        enabled: app.peerAvailable
+                        onClicked: app.peerStartDiscovery(parseInt(discPortField.text), parseInt(svcPortField.text), peerIdField.text)
+                    }
+                    AppButton { text: "Stop"; onClicked: app.peerStopDiscovery() }
+                }
+                Label {
+                    text: "Status: " + (app.discoveryStatus.length > 0 ? app.discoveryStatus : "Idle")
+                    font.pixelSize: Math.max(10, app.fontSize - 2)
+                }
+                Repeater {
+                    model: app.discoveredPeers
+                    RowLayout {
+                        spacing: 6
+                        Label {
+                            Layout.fillWidth: true
+                            text: modelData.peerId + "  " + modelData.host + ":" + modelData.port
+                            font.pixelSize: app.fontSize
+                        }
+                        AppButton {
+                            text: "Use"
+                            onClicked: {
+                                hostField.text = modelData.host
+                                portField.text = modelData.port
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        GroupBox {
+            Layout.fillWidth: true
             title: "Identities & Messages (local application model)"
             ColumnLayout {
                 anchors.fill: parent

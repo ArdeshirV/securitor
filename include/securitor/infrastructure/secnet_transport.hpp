@@ -16,8 +16,15 @@ struct SecnetTlsParams {
     std::string pinnedFingerprint; // optional SHA-256 hex pin
 };
 
+struct SecnetDiscoveredPeer {
+    std::string peerId;
+    std::string host;
+    uint16_t port = 0;
+    uint64_t lastSeenMs = 0;
+};
+
 struct SecnetEvent {
-    enum class Type { State, Message, FileReceived, Error };
+    enum class Type { State, Message, FileReceived, Error, PeerDiscovered };
     Type type = Type::State;
     std::string message;      // state name, received text, or error text
     std::string detail;       // e.g. peer fingerprint
@@ -57,6 +64,12 @@ public:
                   std::string *error = nullptr);
     bool receiveFile(const std::string &destDir, uint32_t timeoutMs = 30000,
                      std::string *error = nullptr);
+
+    // LAN discovery (IPv4 UDP broadcast). Discovery is not authentication.
+    bool startDiscovery(uint16_t discoveryPort, uint16_t servicePort, const std::string &peerId,
+                        bool enableBroadcast = true, std::string *error = nullptr);
+    void stopDiscovery();
+    std::vector<SecnetDiscoveredPeer> discoveredPeers() const;
 
     void disconnect();
 

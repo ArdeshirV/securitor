@@ -49,11 +49,11 @@ Statuses: NOT_STARTED / READY / IN_PROGRESS / BLOCKED / COMPLETED / CANCELLED / 
 
 ## Milestone 7 — libsecnet Integration
 - [COMPLETED] T-021 libsecnet adapter: `SecnetAdapter::status()` reports linked capabilities; `SecnetTransport` implements real libsecnet usage (context lifecycle, TLS 1.3, session, framed messages, framed file transfer) on a worker thread with UI-thread event queue. Loopback verified.
-- [PARTIAL] T-022 TLS/session/transport integration: loopback TLS 1.3 verified (connect/listen/session/message/file). Real LAN/WAN not verified; discovery/relay not wired; UI wiring in CommunicationsPage.
+- [PARTIAL] T-022 TLS/session/transport integration: loopback TLS 1.3 verified (connect/listen/session/message/file) + LAN discovery wired (loopback broadcast verified). Real LAN/WAN not verified; relay not wired.
 
 ## Milestone 8-9 — Communication Core, P2P and File Transfer
 - [PARTIAL] T-023 Communication core: Qt-free `CommunicationModel` wired into `AppController` + CommunicationsPage (identities, contacts, conversations, messages). Transport messaging works separately; no encrypted persistence/end-to-end mapping yet (B-003); offline queue model exists.
-- [PARTIAL] T-024 P2P: loopback TLS session + messaging + file transfer verified via libsecnet; peer fingerprint shown; discovery/relay API present upstream but not wired; pairing UI minimal; no resume beyond secnet file resume; LAN/WAN NOT TESTED.
+- [PARTIAL] T-024 P2P: loopback TLS session + messaging + file transfer verified; peer fingerprint shown; LAN discovery wired (loopback verified); relay API not wired; pairing UI minimal; LAN/WAN NOT TESTED.
 - [PARTIAL] T-025 SMS payload layer: Qt-free `SmsPayload` fragmentation/reassembly (header, sequence, CRC32, duplicate/missing/corruption detection) + tests. Encrypted .bct payload production blocked by B-003; OS SMS bridge not implemented.
 
 ## Milestone 10 — Mobile Integration

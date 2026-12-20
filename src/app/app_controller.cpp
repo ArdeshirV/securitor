@@ -170,6 +170,10 @@ AppController::AppController(QObject *parent)
         }
         const QString st = QString::fromStdString(transport_.state());
         const QString fp = QString::fromStdString(transport_.fingerprint());
+        if (st == "Discovering" && discoveryStatus_ != "Discovering") {
+            discoveryStatus_ = "Discovering";
+            emit peerChanged();
+        }
         if (st != peerState_ || fp != peerFingerprint_) {
             peerState_ = st;
             peerFingerprint_ = fp;
@@ -291,7 +295,52 @@ void AppController::peerStop() {
     if (peerTimer_) peerTimer_->stop();
     transport_.stop();
     peerState_ = QString::fromStdString(transport_.state());
+    discoveryStatus_.clear();
     emit peerChanged();
+}
+
+bool AppController::peerStartDiscovery(int discoveryPort, int servicePort, const QString &peerId) {
+    if (!SecnetTransport::available()) {
+        peerError_ = QString::fromStdString(SecnetTransport::unavailableReason());
+        emit peerChanged();
+        return false;
+    }
+    std::string err;
+    if (!transport_.running() && !transport_.start(&err)) {
+        peerError_ = QString::fromStdString(err);
+        emit peerChanged();
+        return false;
+    }
+    if (!transport_.startDiscovery(static_cast<uint16_t>(discoveryPort),
+                                   static_cast<uint16_t>(servicePort),
+                                   peerId.toStdString(), true, &err)) {
+        peerError_ = QString::fromStdString(err);
+        emit peerChanged();
+        return false;
+    }
+    discoveryStatus_ = "Discovering";
+    peerError_.clear();
+    if (peerTimer_) peerTimer_->start();
+    emit peerChanged();
+    return true;
+}
+
+void AppController::peerStopDiscovery() {
+    transport_.stopDiscovery();
+    discoveryStatus_ = "Stopped";
+    emit peerChanged();
+}
+
+QVariantList AppController::discoveredPeers() const {
+    QVariantList out;
+    for (const auto &p : transport_.discoveredPeers()) {
+        QVariantMap m;
+        m["peerId"] = QString::fromStdString(p.peerId);
+        m["host"] = QString::fromStdString(p.host);
+        m["port"] = p.port;
+        out.append(m);
+    }
+    return out;
 }
 
 QString AppController::commCreateIdentity(const QString &name, const QString &fingerprint) {
