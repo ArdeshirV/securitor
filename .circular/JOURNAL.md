@@ -200,3 +200,8 @@
 - Added `packaging/linux/securitor.desktop`, `packaging/linux/securitor.svg`, install rules for desktop/icon, CPack config (TGZ + DEB on Debian-like).
 - Verified: `cpack` generated `securitor-0.1.0-Linux.tar.gz` and `securitor-0.1.0-Linux.deb`; extracted package binary runs `--smoke` clean; .deb Depends generated (Qt6/sqlite3/libc).
 - libsecnet HEAD remains 0.2.0 (`9a58f7f`); BENC unchanged (`a5af239`, B-003 open).
+
+## 2026-12-20 — External modification guard + recent-file open button
+- `TextDocument` records `diskStamp` (file size + mtime) on open/save; `saveDocumentAs` refuses to overwrite a file changed on disk since load/save (status explains), `saveDocumentAsForced` is the explicit override. `FilesPage` recent list gets an "Open" button.
+- Test `externalChangeRefusedWithoutForce` (controller 15 pass + 1 skip).
+- libsecnet HEAD `6bdfb9d`: build PASS, 15/15 tests. Config A/B/C: 0 warnings, 3/3/3/4 tests, smoke clean.

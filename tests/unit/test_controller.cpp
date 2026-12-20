@@ -35,6 +35,7 @@ private slots:
     void encodingDetectedAndPreserved();
     void fingerprintVerificationState();
     void tabSwitchResetsTransientState();
+    void externalChangeRefusedWithoutForce();
 };
 
 void ControllerTests::initTestCase() {
@@ -334,6 +335,29 @@ void ControllerTests::tabSwitchResetsTransientState() {
     QCOMPARE(c.searchMatchStart(), -1);
     QCOMPARE(c.cursorColumn(), 1);
     QCOMPARE(c.cursorLine(), 1);
+}
+
+void ControllerTests::externalChangeRefusedWithoutForce() {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.filePath("doc.txt");
+    { QFile f(path); QVERIFY(f.open(QIODevice::WriteOnly)); f.write("v1"); }
+    AppController c;
+    QVERIFY(c.openDocument(path));
+    QVERIFY(c.saveDocument());                 // stamp refreshed
+    QFile f(path);
+    QVERIFY(f.open(QIODevice::ReadWrite));
+    f.seek(0);
+    f.write("v2-external");                    // change on disk + size/mtime
+    f.close();
+    c.setDocumentText("my edits");
+    QVERIFY(!c.saveDocument());                // refused, not silently overwriting
+    QVERIFY(c.statusMessage().contains("changed on disk"));
+    // Forced save overwrites intentionally.
+    QVERIFY(c.saveDocumentAsForced(path));
+    std::string raw, err;
+    QVERIFY(infrastructure::FileStore::readText(path.toStdString(), &raw, &err));
+    QCOMPARE(raw, std::string("my edits"));
 }
 
 QTEST_GUILESS_MAIN(ControllerTests)

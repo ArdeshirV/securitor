@@ -820,6 +820,7 @@ bool AppController::openDocument(const QString &path) {
     }
     session_.openDocument(p, content);
     session_.setActiveEncoding(extStr == "rtf" ? core::TextEncoding::Utf8 : detectedEncoding);
+    if (auto *opened = session_.active()) opened->setDiskStamp(core::TextDocument::statStamp(p));
     searchMatchStart_ = -1;
     searchMatchLength_ = 0;
     emit searchMatchChanged();
@@ -849,6 +850,14 @@ bool AppController::saveDocument() {
 }
 
 bool AppController::saveDocumentAs(const QString &path) {
+    return saveDocumentAsForcedImpl(path, false);
+}
+
+bool AppController::saveDocumentAsForced(const QString &path) {
+    return saveDocumentAsForcedImpl(path, true);
+}
+
+bool AppController::saveDocumentAsForcedImpl(const QString &path, bool force) {
     auto *doc = session_.active();
     if (!doc) {
         setStatus(tr("No active document"));
@@ -857,6 +866,15 @@ bool AppController::saveDocumentAs(const QString &path) {
     if (path.isEmpty()) {
         setStatus(tr("No output path"));
         return false;
+    }
+    // External-modification guard: if the file on disk changed since we loaded or
+    // last saved it, refuse to silently overwrite unless the user explicitly forces.
+    if (!force && !doc->path().empty() && path.toStdString() == doc->path()) {
+        const uint64_t current = core::TextDocument::statStamp(doc->path());
+        if (doc->diskStamp() != 0 && current != doc->diskStamp()) {
+            setStatus(tr("File changed on disk since it was opened; reopen it or save to a new path"));
+            return false;
+        }
     }
     const int idx = session_.activeIndex();
     const std::string extStr = QFileInfo(path).suffix().toLower().toStdString();
@@ -917,6 +935,7 @@ bool AppController::saveDocumentAs(const QString &path) {
         } else {
             target->setEncoding(TextEncoding::Utf8);
         }
+        target->setDiskStamp(core::TextDocument::statStamp(p));
         target->markSaved();
     }
     const std::string extUpper = QFileInfo(path).suffix().toUpper().toStdString();

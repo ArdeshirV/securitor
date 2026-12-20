@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <string>
 
 #include "securitor/core/text_codec.hpp"
@@ -34,6 +35,10 @@ public:
     void setContent(std::string content);
     // Returns content converted back to the document's detected line ending.
     std::string contentForDisk() const;
+    // Fingerprint of the file on disk when last loaded/saved (0 if not tracked).
+    uint64_t diskStamp() const { return diskStamp_; }
+    void setDiskStamp(uint64_t stamp) { diskStamp_ = stamp; }
+    static uint64_t statStamp(const std::string &path);
     void markSaving();
     void markSaved();
     void markError(std::string error);
@@ -57,6 +62,7 @@ private:
     std::string error_;
     LineEnding lineEnding_ = LineEnding::LF;
     TextEncoding encoding_ = TextEncoding::Utf8;
+    uint64_t diskStamp_ = 0;
 };
 
 } // namespace securitor::core

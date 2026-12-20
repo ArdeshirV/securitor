@@ -172,6 +172,10 @@ Page {
                             font.pixelSize: app.fontSize
                         }
                         AppButton {
+                            text: "Open"
+                            onClicked: app.openDocument(modelData.path)
+                        }
+                        AppButton {
                             text: modelData.pinned ? "Unpin" : "Pin"
                             onClicked: app.togglePinRecentFile(modelData.path)
                         }

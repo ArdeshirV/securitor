@@ -3,6 +3,8 @@
 #include <cctype>
 #include <fstream>
 #include <sstream>
+#include <filesystem>
+#include <chrono>
 
 namespace securitor::core {
 
@@ -50,6 +52,16 @@ std::string TextDocument::convertFromLf(const std::string &text, LineEnding endi
         else out += c;
     }
     return out;
+}
+
+uint64_t TextDocument::statStamp(const std::string &path) {
+    std::error_code ec;
+    const auto sz = std::filesystem::file_size(path, ec);
+    if (ec) return 0;
+    const auto mt = std::filesystem::last_write_time(path, ec);
+    if (ec) return 0;
+    const auto secs = std::chrono::duration_cast<std::chrono::seconds>(mt.time_since_epoch()).count();
+    return (static_cast<uint64_t>(secs) << 20) ^ static_cast<uint64_t>(sz);
 }
 
 void TextDocument::markSaving() {

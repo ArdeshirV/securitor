@@ -102,3 +102,7 @@ Result: PASS 2/2
 ## 2026-12-20 (packaging)
 - `cpack` (no-deps config, tests off): TGZ + DEB generated; extracted `bin/securitor --smoke` exit 0 from installed layout.
 - `controller_unit` 14 pass + 1 skip after tab-state reset fix.
+
+## 2026-12-20 (external change guard)
+- libsecnet `6bdfb9d`: build PASS, 15/15.
+- Config A/B/C: 0 warnings; CTest 3/3, 3/3, 4/4; controller_unit 15 pass + 1 skip; smoke clean.

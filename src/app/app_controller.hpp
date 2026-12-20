@@ -126,6 +126,7 @@ public:
     Q_INVOKABLE bool openDocument(const QString &path);
     Q_INVOKABLE bool saveDocument();
     Q_INVOKABLE bool saveDocumentAs(const QString &path);
+    Q_INVOKABLE bool saveDocumentAsForced(const QString &path);
     Q_INVOKABLE void newDocument();
     Q_INVOKABLE void selectTab(int index);
     Q_INVOKABLE void closeTab(int index);
@@ -225,6 +226,7 @@ signals:
 private:
     void setStatus(const QString &msg);
     void resetTransientState();
+    bool saveDocumentAsForcedImpl(const QString &path, bool force);
 
     Settings settings_;
     SettingsStoreSqlite settingsStore_;
