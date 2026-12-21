@@ -11,12 +11,48 @@
 #include <QDir>
 #include <QFile>
 #include <QGuiApplication>
+#include <QProcess>
 #include <QTemporaryDir>
 #include <QtTest>
 
 #include <vector>
 
 using namespace securitor;
+
+namespace {
+
+bool runCertTool(const QString &program, const QStringList &args, const QString &cwd) {
+    QProcess p;
+    p.setWorkingDirectory(cwd);
+    p.start(program, args);
+    if (!p.waitForFinished(20000)) return false;
+    return p.exitStatus() == QProcess::NormalExit && p.exitCode() == 0;
+}
+
+bool generateLoopbackCerts(const QString &dir, QString *ca, QString *cert, QString *key) {
+    if (!runCertTool("openssl", {"req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout",
+                                 "ca.key", "-out", "ca.pem", "-days", "2", "-subj",
+                                 "/CN=Securitor Test CA"}, dir))
+        return false;
+    if (!runCertTool("openssl", {"req", "-newkey", "rsa:2048", "-nodes", "-keyout",
+                                 "server.key", "-out", "server.csr", "-subj", "/CN=localhost"},
+                     dir))
+        return false;
+    QFile f(QDir(dir).filePath("san.cnf"));
+    if (!f.open(QIODevice::WriteOnly)) return false;
+    f.write("subjectAltName=DNS:localhost,IP:127.0.0.1\n");
+    f.close();
+    if (!runCertTool("openssl", {"x509", "-req", "-in", "server.csr", "-CA", "ca.pem",
+                                 "-CAkey", "ca.key", "-CAcreateserial", "-out", "server.pem",
+                                 "-days", "2", "-extfile", "san.cnf"}, dir))
+        return false;
+    *ca = QDir(dir).filePath("ca.pem");
+    *cert = QDir(dir).filePath("server.pem");
+    *key = QDir(dir).filePath("server.key");
+    return true;
+}
+
+} // namespace
 
 class ControllerTests : public QObject {
     Q_OBJECT
@@ -52,6 +88,7 @@ private slots:
     void workspaceFailureInjectionMorePaths();
     void commTransportMessageIntegration();
     void clipboardOwnershipTracking();
+    void liveTransportMessagingLoopback();
 };
 
 void ControllerTests::initTestCase() {
@@ -957,6 +994,93 @@ void ControllerTests::clipboardOwnershipTracking() {
     QTest::qWait(1400);
     QVERIFY(cb->text().isEmpty());
     QVERIFY(!c.clipboardOwned());
+}
+
+void ControllerTests::liveTransportMessagingLoopback() {
+    if (infrastructure::BencAdapter::capabilities().memoryApi
+        != infrastructure::EncryptionAvailability::Available) {
+        QSKIP("BENC content encryption unavailable (not configured)");
+    }
+    if (!SecnetTransport::available()) QSKIP("libsecnet not linked");
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    QString ca, cert, key;
+    QVERIFY2(generateLoopbackCerts(dir.path(), &ca, &cert, &key), "openssl cert generation failed");
+    QVERIFY(QDir().mkpath(dir.filePath("srv")));
+    QVERIFY(QDir().mkpath(dir.filePath("cli")));
+    const QByteArray prev = qgetenv("SECURITOR_CONFIG_DIR");
+    const int port = 49700 + static_cast<int>(QCoreApplication::applicationPid() % 200);
+
+    AppController server;
+    qputenv("SECURITOR_CONFIG_DIR", dir.filePath("srv").toUtf8());
+    QVERIFY2(server.unlockVault("srv-pw"), qPrintable(server.vaultError()));
+    QVERIFY(!server.commCreateIdentity("Server", "srv-fp").isEmpty());
+    const QString sContact = server.commCreateContact("Client", "", "");
+    QVERIFY(!sContact.isEmpty());
+    QVERIFY(!server.commOpenConversation(sContact).isEmpty());
+
+    AppController client;
+    qputenv("SECURITOR_CONFIG_DIR", dir.filePath("cli").toUtf8());
+    QVERIFY2(client.unlockVault("cli-pw"), qPrintable(client.vaultError()));
+    QVERIFY(!client.commCreateIdentity("Client", "cli-fp").isEmpty());
+    const QString cContact = client.commCreateContact("Server", "", "");
+    QVERIFY(!cContact.isEmpty());
+    const QString cConv = client.commOpenConversation(cContact);
+    QVERIFY(!cConv.isEmpty());
+
+    bool connected = false;
+    for (int attempt = 0; attempt < 3 && !connected; ++attempt) {
+        server.peerStop();
+        client.peerStop();
+        QTest::qWait(150);
+        if (!server.peerStartListen(port, cert, key)) {
+            QTest::qWait(150);
+            continue;
+        }
+        QTest::qWait(200);
+        if (client.peerConnect("127.0.0.1", port, ca, "localhost")) {
+            for (int i = 0; i < 400; ++i) {
+                if (server.peerState() == QStringLiteral("Connected") &&
+                    client.peerState() == QStringLiteral("Connected")) {
+                    connected = true;
+                    break;
+                }
+                if (server.peerState() == QStringLiteral("Error") ||
+                    client.peerState() == QStringLiteral("Error")) {
+                    break;
+                }
+                QTest::qWait(20);
+            }
+        }
+    }
+    QVERIFY2(connected, qPrintable(client.peerError() + " / " + server.peerError()));
+
+    // Server arms a receive; client sends through the connected transport.
+    QVERIFY(server.peerReceiveMessage());
+    const QString msgId = client.commSendMessage(cConv, "live-hello");
+    QVERIFY(!msgId.isEmpty());
+    QTRY_VERIFY_WITH_TIMEOUT(server.commMessages().size() >= 1, 8000);
+    const auto smsgs = server.commMessages();
+    QCOMPARE(smsgs[0].toMap()["body"].toString(), QStringLiteral("live-hello"));
+    QCOMPARE(smsgs[0].toMap()["outgoing"].toBool(), false);
+    QCOMPARE(smsgs[0].toMap()["state"].toInt(),
+             static_cast<int>(core::MessageState::Delivered));
+
+    // Client side recorded the outgoing message; it was sent while connected.
+    const auto cmsgs = client.commMessages();
+    QCOMPARE(cmsgs.size(), 1);
+    QCOMPARE(cmsgs[0].toMap()["state"].toInt(), static_cast<int>(core::MessageState::Sent));
+
+    // Inbound message survived encrypted persistence.
+    server.peerDisconnect();
+    client.peerDisconnect();
+    server.lockVault();
+    QVERIFY2(server.unlockVault("srv-pw"), qPrintable(server.vaultError()));
+    QVERIFY(!server.commOpenConversation(sContact).isEmpty());
+    const auto restored = server.commMessages();
+    QCOMPARE(restored.size(), 1);
+    QCOMPARE(restored[0].toMap()["body"].toString(), QStringLiteral("live-hello"));
+    qputenv("SECURITOR_CONFIG_DIR", prev);
 }
 
 QTEST_MAIN(ControllerTests)
