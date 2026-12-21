@@ -179,7 +179,14 @@ if(SECURITOR_BUILD_TESTS)
     src/app/keyring.hpp
   )
   target_include_directories(securitor_controller_tests PRIVATE src)
-  target_link_libraries(securitor_controller_tests PRIVATE securitor_core Qt6::Test ${SECURITOR_DBUS_LIBS} Qt6::Gui)
+  if(WIN32)
+    set(_keyring_libs advapi32)
+  elseif(APPLE)
+    set(_keyring_libs "-framework Security" "-framework CoreFoundation")
+  else()
+    set(_keyring_libs "")
+  endif()
+  target_link_libraries(securitor_controller_tests PRIVATE securitor_core Qt6::Test ${SECURITOR_DBUS_LIBS} Qt6::Gui ${_keyring_libs})
   add_test(NAME controller_unit COMMAND securitor_controller_tests)
   set_tests_properties(controller_unit PROPERTIES
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
@@ -195,6 +202,13 @@ endif()
 
 # --- Qt Quick application ---
 if(SECURITOR_BUILD_GUI)
+  if(WIN32)
+    set(_keyring_libs advapi32)
+  elseif(APPLE)
+    set(_keyring_libs "-framework Security" "-framework CoreFoundation")
+  else()
+    set(_keyring_libs "")
+  endif()
   find_package(Qt6 6.5 REQUIRED COMPONENTS Quick QuickControls2 QuickDialogs2)
   if(UNIX AND NOT APPLE AND NOT ANDROID)
     find_package(Qt6 REQUIRED COMPONENTS DBus)
@@ -212,6 +226,7 @@ if(SECURITOR_BUILD_GUI)
     Qt6::QuickControls2
     Qt6::QuickDialogs2
     ${SECURITOR_DBUS_LIBS}
+    ${_keyring_libs}
   )
   if(MSVC)
     set_target_properties(securitor PROPERTIES WIN32_EXECUTABLE TRUE)

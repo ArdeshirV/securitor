@@ -2,8 +2,14 @@
 
 #include <QtGlobal>
 
-#if defined(Q_OS_LINUX) || defined(Q_OS_UNIX) && !defined(Q_OS_MACOS) && !defined(Q_OS_ANDROID)
+#if defined(Q_OS_WIN)
+#define SECURITOR_KEYRING_WIN 1
+#elif defined(Q_OS_MACOS) || defined(Q_OS_IOS)
+#define SECURITOR_KEYRING_APPLE 1
+#elif defined(Q_OS_LINUX) || defined(Q_OS_UNIX)
+#if !defined(Q_OS_ANDROID)
 #define SECURITOR_KEYRING_LINUX 1
+#endif
 #endif
 
 #if defined(SECURITOR_KEYRING_LINUX)
@@ -211,24 +217,206 @@ bool Keyring::clear(const QString &service, const QString &account, QString *err
     return ok;
 }
 
-#else // non-Linux: no Secret Service / D-Bus keyring
+#elif defined(SECURITOR_KEYRING_WIN)
+
+#include <windows.h>
+#include <wincred.h>
+
+namespace {
+QString targetName(const QString &service, const QString &account) {
+    return QStringLiteral("Securitor:") + service + QLatin1Char('/') + account;
+}
+QString errText(const QString &what, DWORD code) {
+    return QStringLiteral("%1 failed (Windows error %2)").arg(what).arg(static_cast<int>(code));
+}
+} // namespace
+
+bool Keyring::available() { return true; }
+
+bool Keyring::store(const QString &service, const QString &account, const QString &secret,
+                    QString *error) {
+    const QString target = targetName(service, account);
+    const QByteArray targetBytes = target.toUtf8();
+    const QByteArray secretBytes = secret.toUtf8();
+    CREDENTIALW cred;
+    ZeroMemory(&cred, sizeof(cred));
+    cred.Type = CRED_TYPE_GENERIC;
+    cred.TargetName = reinterpret_cast<LPWSTR>(const_cast<wchar_t *>(
+        reinterpret_cast<const wchar_t *>(target.utf16())));
+    cred.CredentialBlobSize = static_cast<DWORD>(secretBytes.size());
+    cred.CredentialBlob = reinterpret_cast<LPBYTE>(const_cast<char *>(secretBytes.constData()));
+    cred.Persist = CRED_PERSIST_LOCAL_MACHINE;
+    cred.UserName = reinterpret_cast<LPWSTR>(const_cast<wchar_t *>(
+        reinterpret_cast<const wchar_t *>(account.utf16())));
+    if (!CredWriteW(&cred, 0)) {
+        if (error) *error = errText(QStringLiteral("CredWrite"), GetLastError());
+        return false;
+    }
+    return true;
+}
+
+bool Keyring::lookup(const QString &service, const QString &account, QString *secret,
+                     QString *error) {
+    const QString target = targetName(service, account);
+    PCREDENTIALW cred = nullptr;
+    if (!CredReadW(reinterpret_cast<LPCWSTR>(target.utf16()), CRED_TYPE_GENERIC, 0, &cred)) {
+        if (error) *error = errText(QStringLiteral("CredRead"), GetLastError());
+        return false;
+    }
+    if (secret) {
+        *secret = QString::fromUtf8(reinterpret_cast<const char *>(cred->CredentialBlob),
+                                    static_cast<int>(cred->CredentialBlobSize));
+    }
+    SecureZeroMemory(cred->CredentialBlob, cred->CredentialBlobSize);
+    CredFree(cred);
+    return true;
+}
+
+bool Keyring::clear(const QString &service, const QString &account, QString *error) {
+    const QString target = targetName(service, account);
+    if (!CredDeleteW(reinterpret_cast<LPCWSTR>(target.utf16()), CRED_TYPE_GENERIC, 0)) {
+        const DWORD code = GetLastError();
+        if (code == ERROR_NOT_FOUND) return true;
+        if (error) *error = errText(QStringLiteral("CredDelete"), code);
+        return false;
+    }
+    return true;
+}
+
+#elif defined(SECURITOR_KEYRING_APPLE)
+
+#include <Security/Security.h>
+
+namespace {
+QByteArray cfData(const QString &s) { return s.toUtf8(); }
+} // namespace
+
+bool Keyring::available() { return true; }
+
+bool Keyring::store(const QString &service, const QString &account, const QString &secret,
+                    QString *error) {
+    // Delete any existing item first so the write is deterministic.
+    QString ignored;
+    clear(service, account, &ignored);
+    const QByteArray svc = service.toUtf8();
+    const QByteArray acct = account.toUtf8();
+    const QByteArray value = secret.toUtf8();
+    CFMutableDictionaryRef query = CFDictionaryCreateMutable(
+        kCFAllocatorDefault, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    if (!query) {
+        if (error) *error = "cannot allocate keychain query";
+        return false;
+    }
+    CFDataRef svcData = CFDataCreate(kCFAllocatorDefault,
+                                     reinterpret_cast<const UInt8 *>(svc.constData()),
+                                     svc.size());
+    CFDataRef acctData = CFDataCreate(kCFAllocatorDefault,
+                                      reinterpret_cast<const UInt8 *>(acct.constData()),
+                                      acct.size());
+    CFDataRef valData = CFDataCreate(kCFAllocatorDefault,
+                                     reinterpret_cast<const UInt8 *>(value.constData()),
+                                     value.size());
+    CFDictionarySetValue(query, kSecClass, kSecClassGenericPassword);
+    CFDictionarySetValue(query, kSecAttrService, svcData);
+    CFDictionarySetValue(query, kSecAttrAccount, acctData);
+    CFDictionarySetValue(query, kSecValueData, valData);
+    OSStatus st = SecItemAdd(query, nullptr);
+    CFRelease(query);
+    CFRelease(svcData);
+    CFRelease(acctData);
+    CFRelease(valData);
+    if (st != errSecSuccess) {
+        if (error) *error = QStringLiteral("Keychain SecItemAdd failed (OSStatus %1)").arg(static_cast<int>(st));
+        return false;
+    }
+    return true;
+}
+
+bool Keyring::lookup(const QString &service, const QString &account, QString *secret,
+                     QString *error) {
+    const QByteArray svc = service.toUtf8();
+    const QByteArray acct = account.toUtf8();
+    CFMutableDictionaryRef query = CFDictionaryCreateMutable(
+        kCFAllocatorDefault, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    if (!query) {
+        if (error) *error = "cannot allocate keychain query";
+        return false;
+    }
+    CFDataRef svcData = CFDataCreate(kCFAllocatorDefault,
+                                     reinterpret_cast<const UInt8 *>(svc.constData()),
+                                     svc.size());
+    CFDataRef acctData = CFDataCreate(kCFAllocatorDefault,
+                                      reinterpret_cast<const UInt8 *>(acct.constData()),
+                                      acct.size());
+    CFDictionarySetValue(query, kSecClass, kSecClassGenericPassword);
+    CFDictionarySetValue(query, kSecAttrService, svcData);
+    CFDictionarySetValue(query, kSecAttrAccount, acctData);
+    CFDictionarySetValue(query, kSecReturnData, kCFBooleanTrue);
+    CFDictionarySetValue(query, kSecMatchLimit, kSecMatchLimitOne);
+    CFTypeRef result = nullptr;
+    OSStatus st = SecItemCopyMatching(query, &result);
+    CFRelease(query);
+    CFRelease(svcData);
+    CFRelease(acctData);
+    if (st != errSecSuccess || !result) {
+        if (error) *error = QStringLiteral("Keychain SecItemCopyMatching failed (OSStatus %1)").arg(static_cast<int>(st));
+        if (result) CFRelease(result);
+        return false;
+    }
+    const CFDataRef data = static_cast<const CFDataRef>(result);
+    const CFIndex len = CFDataGetLength(data);
+    const UInt8 *bytes = CFDataGetBytePtr(data);
+    if (secret) *secret = QString::fromUtf8(reinterpret_cast<const char *>(bytes),
+                                            static_cast<int>(len));
+    CFRelease(result);
+    return true;
+}
+
+bool Keyring::clear(const QString &service, const QString &account, QString *error) {
+    const QByteArray svc = service.toUtf8();
+    const QByteArray acct = account.toUtf8();
+    CFMutableDictionaryRef query = CFDictionaryCreateMutable(
+        kCFAllocatorDefault, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    if (!query) {
+        if (error) *error = "cannot allocate keychain query";
+        return false;
+    }
+    CFDataRef svcData = CFDataCreate(kCFAllocatorDefault,
+                                     reinterpret_cast<const UInt8 *>(svc.constData()),
+                                     svc.size());
+    CFDataRef acctData = CFDataCreate(kCFAllocatorDefault,
+                                      reinterpret_cast<const UInt8 *>(acct.constData()),
+                                      acct.size());
+    CFDictionarySetValue(query, kSecClass, kSecClassGenericPassword);
+    CFDictionarySetValue(query, kSecAttrService, svcData);
+    CFDictionarySetValue(query, kSecAttrAccount, acctData);
+    OSStatus st = SecItemDelete(query);
+    CFRelease(query);
+    CFRelease(svcData);
+    CFRelease(acctData);
+    if (st == errSecSuccess || st == errSecItemNotFound) return true;
+    if (error) *error = QStringLiteral("Keychain SecItemDelete failed (OSStatus %1)").arg(static_cast<int>(st));
+    return false;
+}
+
+#else // Android / other: no platform keychain adapter
 
 bool Keyring::available() { return false; }
 
 bool Keyring::store(const QString &, const QString &, const QString &,
                     QString *error) {
-    if (error) *error = "system keyring (Linux Secret Service) not available on this platform";
+    if (error) *error = "system keyring not available on this platform (manual password only)";
     return false;
 }
 
 bool Keyring::lookup(const QString &, const QString &, QString *,
                      QString *error) {
-    if (error) *error = "system keyring (Linux Secret Service) not available on this platform";
+    if (error) *error = "system keyring not available on this platform (manual password only)";
     return false;
 }
 
 bool Keyring::clear(const QString &, const QString &, QString *error) {
-    if (error) *error = "system keyring (Linux Secret Service) not available on this platform";
+    if (error) *error = "system keyring not available on this platform (manual password only)";
     return false;
 }
 

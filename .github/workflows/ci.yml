@@ -11,6 +11,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
       - name: Install SQLite and OpenSSL dev
         run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev libssl-dev
       - uses: jurplel/install-qt-action@v4
@@ -33,6 +35,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
       - name: Install build deps
         run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev libssl-dev libopencv-dev
       - uses: jurplel/install-qt-action@v4
@@ -82,6 +86,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
       - name: Install deps
         run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev libssl-dev
       - uses: jurplel/install-qt-action@v4
