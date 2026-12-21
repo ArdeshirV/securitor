@@ -323,3 +323,8 @@
 
 ## 2026-12-21 — Live two-controller loopback messaging (Stage E)
 - Test `liveTransportMessagingLoopback`: real TLS listener server controller + client controller (openssl loopback certs, ephemeral port), `peerReceiveMessage` armed on server, `commSendMessage` on client sends over live session → client message Sent, server inbound message Delivered + persisted, restored after lock/unlock. Handshake retried (re-listen/connect) for scheduling races; 3 consecutive Config C runs stable (31 controller tests).
+
+## 2026-12-21 — Message retry/resend + state UI (Stage E)
+- `commRetryMessage(conversationId, messageId)`: only Failed/Queued outgoing messages; requires Connected; sends via `transport_.sendMessage`, marks Sent (or Failed + peerError), persists state; refuses already-sent/non-outgoing/unknown ids and offline retry (stays Queued, honest error).
+- CommunicationsPage shows per-message state text and a Retry button for queued/failed outgoing messages.
+- Tests: offline retry refused (stays Queued), unknown id refused; live loopback: queued message sent via retry -> Sent, no duplicate resend, fresh send -> Sent; persistence across lock/unlock. Config A 4/4, B 3/3, C 4/4, controller 31, 0 warnings.

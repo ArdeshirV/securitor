@@ -181,3 +181,8 @@ Result: PASS 2/2
 ## 2026-12-21 (live two-controller loopback messaging)
 - `liveTransportMessagingLoopback`: PASS — real TLS handshake (loopback), client `commSendMessage` -> client state Sent; server receives inbound via transport timer path -> Delivered, persisted and restored after lock/unlock. Retry loop for handshake scheduling races.
 - Config C: CTest 4/4, controller_unit 31 passed 0 failed 0 skipped; secnet_transport 8/8; 0 warnings; 3 consecutive runs stable.
+
+## 2026-12-21 (message retry/resend + state UI)
+- `commTransportMessageIntegration` extended: offline `commRetryMessage` refused (stays Queued), unknown id refused.
+- `liveTransportMessagingLoopback` extended: queued message retried over live session -> Sent; already-sent retry refused; second send -> Sent; server receives both (Delivered) restored after lock/unlock.
+- Config A 4/4; B 3/3; C 4/4; controller_unit 31 passed; secnet_transport 8/8; 0 warnings.
