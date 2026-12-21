@@ -177,3 +177,7 @@ Result: PASS 2/2
 - `clipboardOwnershipTracking`: PASS — external clipboard replacement releases ownership and cancels auto-clear (content survives); owned content auto-cleared after timeout; controller tests run under `QTEST_MAIN` with `QT_QPA_PLATFORM=offscreen`.
 - `commTransportMessageIntegration`: deterministic after `CommunicationStoreSqlite::load` orders by `timestamp, rowid`.
 - Config C (BENC v1.11.1 export + secnet 0.2.26): 0 warnings; CTest 4/4; controller_unit 30 passed, 0 failed, 0 skipped; secnet_transport 8/8; smoke PASS.
+
+## 2026-12-21 (live two-controller loopback messaging)
+- `liveTransportMessagingLoopback`: PASS — real TLS handshake (loopback), client `commSendMessage` -> client state Sent; server receives inbound via transport timer path -> Delivered, persisted and restored after lock/unlock. Retry loop for handshake scheduling races.
+- Config C: CTest 4/4, controller_unit 31 passed 0 failed 0 skipped; secnet_transport 8/8; 0 warnings; 3 consecutive runs stable.

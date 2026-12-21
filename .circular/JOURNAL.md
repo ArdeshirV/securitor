@@ -320,3 +320,6 @@
 - Test `clipboardOwnershipTracking` (controller tests now `QTEST_MAIN` + `QT_QPA_PLATFORM=offscreen` on CTest): external replacement cancels auto-clear; re-copy then timeout clears and releases ownership.
 - `CommunicationStoreSqlite::load` orders messages by `timestamp, rowid` (deterministic insertion order on reload instead of random opaque id tie-break).
 - `818f29b` pushed and synced; Config C 4/4 (controller 30/30, secnet 8/8), 0 warnings, repeated runs stable.
+
+## 2026-12-21 — Live two-controller loopback messaging (Stage E)
+- Test `liveTransportMessagingLoopback`: real TLS listener server controller + client controller (openssl loopback certs, ephemeral port), `peerReceiveMessage` armed on server, `commSendMessage` on client sends over live session → client message Sent, server inbound message Delivered + persisted, restored after lock/unlock. Handshake retried (re-listen/connect) for scheduling races; 3 consecutive Config C runs stable (31 controller tests).

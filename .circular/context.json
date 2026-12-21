@@ -1,7 +1,7 @@
 {
   "repository": "ArdeshirV/securitor",
   "branch": "main",
-  "verified_head": "818f29b",
+  "verified_head": "a052013",
   "remote_synced": true,
   "dependencies": {
     "BENC": {
@@ -17,7 +17,7 @@
     }
   },
   "configs": {
-    "C_benc_secnet": "build PASS 0 warnings; CTest 4/4 (controller 30, secnet 8, smoke)"
+    "C_benc_secnet": "build PASS 0 warnings; CTest 4/4 (controller 31, secnet 8, smoke)"
   },
   "implemented": [
     "encrypted vault (in-memory SQLite + BENC snapshot)",
@@ -29,7 +29,7 @@
     "auto-lock C++",
     "clipboard safe clear guard",
     "libsecnet transport: TLS/session/message/file/discovery/auth relay/pinning",
-    "message transport<->conversation model integration (inbound persisted, outbound via transport when Connected, offline queue otherwise)"
+    "message transport<->conversation model integration (inbound persisted, outbound via transport when Connected, offline queue otherwise; live two-controller loopback verified)"
   ],
   "blockers": [
     "B-004 BENC FIPS 203 ML-KEM unavailable upstream",
@@ -38,5 +38,5 @@
     "platform adapters Windows/Android/macOS/iOS",
     "BENC streaming/file API for >16MiB workspace files"
   ],
-  "next": "B-004 remains open (no verified BENC ML-KEM release). Next: messaging transport->model integration, peer trust/discovery UI, clipboard ownership improvements, platform adapters."
+  "next": "B-004 remains open (no verified BENC ML-KEM release). Next: message retry/resend UI, peer trust/discovery UI, platform adapters."
 }
