@@ -1,8 +1,12 @@
 # Backlog (derived from PLAN.md)
 
 Open:
-- [BLOCKED B-003] T-013/T-014/T-015 encrypted workflows; T-016/T-017 encrypted workspace; T-020 encrypted recovery; T-025 `.bct` payload.
-- [PARTIAL] T-022/T-024 P2P: loopback TLS/session/message/file done; discovery/relay wiring, LAN/WAN, resume UI pending.
-- [PARTIAL] T-023 communication core wired to controller/UI; encrypted persistence/transport-to-model mapping pending.
-- [NOT_STARTED] T-026/T-027 Android/iOS adapters; T-028 security review/static analysis; T-029 locking/clipboard; T-030 packaging.
-Completed: see PLAN.md (T-001..T-012, T-018/T-019, T-021, F-001..F-008, B-001/B-002 resolution).
+- [BLOCKED B-006] Large-file streaming: BENC 2.0.0 public API has no file/stream API (whole-buffer memory API, progress callback not invoked). Workspace import capped 16 MiB; File Encryption capped 64 MiB; libsecnet file transfer streams (100 MiB loopback verified).
+- [BLOCKED B-007] Real two-device LAN validation (no second physical device/network); procedure in `docs/TWO_DEVICE_VALIDATION.md`.
+- [PARTIAL] T-028: threat model doc added (`docs/THREAT_MODEL.md`), owner-only permissions, ASan/UBSan Config C pass; fuzzing/formal audit pending.
+- [NOT_STARTED] T-026/T-027 platform adapters (Android/iOS/Windows/macOS) — keyring Linux-guarded, unavailability honest (`docs/PLATFORM_SUPPORT.md`).
+- [PARTIAL] T-030 packaging: Linux CPack TGZ/DEB verified; other platforms not done.
+- [NOT_STARTED] SMS encrypted `.bct` payload production + OS SMS bridge.
+- [PARTIAL] T-020 automatic encrypted crash recovery not implemented (explicit vault save only).
+- [NOT_STARTED] Remote GitHub Actions run (workflow config updated; not executed).
+Completed: see PLAN.md (BENC 2.0.0 + ML-KEM + key workflow, encrypted vault/workspace/documents/messages, messaging transport/retry, clipboard ownership, auto-lock, keyring, QR pairing, live loopback, large-file evidence, CI, sanitizers).
