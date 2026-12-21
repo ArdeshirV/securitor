@@ -74,6 +74,14 @@ bool Logger::init(const std::string &filePath, LogLevel minLevel, std::string *e
         if (error) *error = "cannot open log file";
         return false;
     }
+    out.close();
+    {
+        std::error_code permEc;
+        std::filesystem::permissions(
+            filePath,
+            std::filesystem::perms::owner_read | std::filesystem::perms::owner_write,
+            std::filesystem::perm_options::replace, permEc);
+    }
     g_path = filePath;
     g_min = minLevel;
     g_enabled = true;

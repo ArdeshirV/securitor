@@ -20,6 +20,7 @@
 #include "securitor/core/database.hpp"
 
 #include <QtTest>
+#include <filesystem>
 
 using namespace securitor;
 
@@ -67,6 +68,7 @@ private slots:
     void workspaceFoldersAndFiles();
     void workspaceValidationAndMoves();
     void workspaceCopyRemoveAndSearch();
+    void atomicWriteAndLogPermissions();
 };
 
 void CoreTests::settingsValidate() {
@@ -984,6 +986,31 @@ void CoreTests::clipboardGuardOwnership() {
     QVERIFY(!g.owned());
     g.remember("");
     QVERIFY(!g.owned());
+}
+
+void CoreTests::atomicWriteAndLogPermissions() {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const std::string path = (dir.path() + "/vault-like.bin").toStdString();
+    std::string err;
+    QVERIFY2(core::writeFileAtomic(path, "ciphertext", &err), err.c_str());
+    std::error_code ec;
+    const auto p = std::filesystem::status(path, ec).permissions();
+    QVERIFY(!ec);
+#ifndef _WIN32
+    QCOMPARE(p & std::filesystem::perms::group_all, std::filesystem::perms::none);
+    QCOMPARE(p & std::filesystem::perms::others_all, std::filesystem::perms::none);
+#endif
+    const std::string logPath = (dir.path() + "/securitor.log").toStdString();
+    QVERIFY2(core::Logger::init(logPath, core::LogLevel::Info, &err), err.c_str());
+    core::Logger::log(core::LogLevel::Info, "hello");
+    core::Logger::shutdown();
+    const auto lp = std::filesystem::status(logPath, ec).permissions();
+    QVERIFY(!ec);
+#ifndef _WIN32
+    QCOMPARE(lp & std::filesystem::perms::group_all, std::filesystem::perms::none);
+    QCOMPARE(lp & std::filesystem::perms::others_all, std::filesystem::perms::none);
+#endif
 }
 
 QTEST_APPLESS_MAIN(CoreTests)

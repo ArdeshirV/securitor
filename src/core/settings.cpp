@@ -177,6 +177,14 @@ bool writeFileAtomic(const std::string &path, const std::string &data, std::stri
             return false;
         }
     }
+    // Vault snapshots, sealed containers and settings are owner-only data.
+    {
+        std::error_code permEc;
+        std::filesystem::permissions(
+            temp,
+            std::filesystem::perms::owner_read | std::filesystem::perms::owner_write,
+            std::filesystem::perm_options::replace, permEc);
+    }
     std::error_code ec;
     std::filesystem::rename(temp, target, ec);
     if (ec) {
