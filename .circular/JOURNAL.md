@@ -333,3 +333,6 @@
 - `writeFileAtomic` (vault snapshot `settings.conf.db`, sealed containers, settings) and `Logger::init` now force owner read/write permissions (temp file before rename, log file after open) so sensitive files are not group/world readable under permissive umask.
 - Reviewed logging: app logs contain error context only (no passwords, keys, message bodies, or document content); password buffers zeroed on vault close/lock; keyring password zeroed on lock; clipboard buffer zeroed on forget; legacy plaintext SQLite sidecars removed on migration.
 - Test `atomicWriteAndLogPermissions` asserts group/other bits cleared; core_unit 44 passed; Config A 4/4, B 3/3, C 4/4; 0 warnings.
+
+## 2026-12-21 — T-028 SECURITY.md refresh
+- Rewrote SECURITY.md to match verified current state: cryptography boundary (BENC only, no ML-KEM claim), encrypted vault design and fail-closed behavior, owner-only file permissions, logging no-secret rule, keyring/auto-lock, clipboard ownership/non-erasure rule, transport trust/pinning/relay auth, and an explicit implemented vs NOT verified list.

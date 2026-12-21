@@ -6,21 +6,46 @@
 - No plaintext autosave or crash recovery.
 - No passwords, private keys, or document content in logs or recent-file history.
 - Explicit plaintext export with visible user-facing confirmation.
-- Auto-lock and lock-now are required product features; not yet implemented (see PLAN).
+- Auto-lock and lock-now are required product features and are implemented (inactivity timer + lifecycle lock).
 - Secure erasure cannot be guaranteed on SSDs, flash, or cloud-synced storage; never claim it.
 
 ## Cryptography boundary
-- BENC: content encryption/decryption and container handling. Currently integration BLOCKED (see BLOCKERS.md).
-- libsecnet: transport networking. Must not duplicate content encryption.
-- Encryption does not authenticate sender. KEM is not a digital signature.
+- BENC: content encryption/decryption and container handling (`BencAdapter` verified memory API). FIPS 203 ML-KEM is NOT available in the released BENC version used (B-004); no ML-KEM claims are made. Vault and per-object content sealing use BENC authenticated containers.
+- libsecnet: transport networking (`SecnetTransport`, TLS 1.3 sessions, framing, discovery, authenticated relay, certificate pinning). Securitor does not implement a duplicate network stack.
+- Encryption does not authenticate the sender; KEM is not a digital signature. Peer certificate fingerprints are shown and must be verified by the user (TOFU-style trust state).
 - Do not claim Forward Secrecy without a verified session protocol.
 
-## Clipboard
-- Explicit encrypt/decrypt clipboard workflows; optional timed plaintext clear; clear indication of OS clipboard limitations.
+## Storage
+- Encrypted vault: SQLite in memory (`:memory:`, temp_store/journal MEMORY, no WAL/SHM/journal/temp files) serialized and sealed as a single BENC container, written atomically (temp file + owner-only permissions + rename). Wrong password or tampering fails closed and preserves the file.
+- The vault holds settings (non-secret), recent files, communication metadata and message bodies, workspace hierarchy and BENC-sealed workspace file contents, and saved documents.
+- Workspace files over 16 MiB are refused (no BENC streaming API); never truncated.
+- Legacy plaintext SQLite snapshots are migrated once into the encrypted vault; legacy `-wal`/`-shm`/`-journal` sidecars are removed.
+- Vault snapshot, sealed container, settings and log files are written with owner-only permissions (0600-style); directory permissions are left to the OS/user.
+- Legacy plaintext settings TSV is migrated to the encrypted store and renamed `.bak` (removes plaintext secret-free settings file; backup remains until user deletes it).
+
+## Logging
+- Application log (`securitor.log`, owner-only) records status/error context only: no passwords, keys, message bodies, document contents or clipboard content.
+- Log lines are newline-sanitized and size-bounded.
+- `qWarning` diagnostics from the controller include error strings only (no secret material).
 
 ## Locking and key storage
-- Platform-specific secure storage adapters: Keystore (Android), Keychain (Apple), Windows credential/DPAPI facilities, Linux Secret Service or justified fallback.
-- Guarantees differ by platform; document differences.
+- Vault unlock requires a non-empty password; password buffer zeroed on close/lock.
+- Optional Linux Secret Service keyring integration for remembering the vault password; in-memory copy zeroed on lock. Manual password remains available. Fallback is honest about unavailability.
+- Auto-lock: inactivity timer (configurable minutes, reset on user activity) and immediate lock when the application leaves the active state.
+- Platform-specific secure storage adapters (Android Keystore, Apple Keychain, Windows credential/DPAPI) are NOT_IMPLEMENTED (Linux-only verification).
+
+## Clipboard
+- Copy/Cut in the editor and `copySecureText` place content on the OS clipboard and track ownership via `ClipboardGuard` (exact-content compare).
+- Any external clipboard change notification releases ownership and cancels the auto-clear timer; identical text placed by another actor is treated as external. Securitor never clears clipboard content it cannot prove it owns.
+- Timed plaintext clear (`clipboardClearSeconds`, 0 disables); clipboard state is cleared on vault lock.
+- Clipboard content encryption workflow is NOT_IMPLEMENTED (only plaintext-with-auto-clear). OS clipboard managers/history may retain copies; clear indication of OS clipboard limitations is shown in settings.
+- When no GUI application exists, controller reports clipboard unavailability honestly.
+
+## Communication
+- Message bodies are persisted encrypted inside the vault. Outbound messages are sent through libsecnet only when a session is established; otherwise they remain Queued. Transport send failure marks Failed. Inbound frames are associated with the active conversation and persisted.
+- Peer identity: certificate fingerprint display, verify workflow, pinned-connection mismatch rejection, authenticated relay (wrong secret rejected). Self-signed test PKI used in loopback tests; production PKI provisioning is pending.
+- SMS payload layer (`SmsPayload`) handles fragmentation/CRC/duplicate/missing/corruption detection; encrypted payload production and OS SMS bridge are NOT_IMPLEMENTED.
 
 ## Current state
-Security-relevant features are NOT_IMPLEMENTED except settings (no secrets) and honest unavailability reporting.
+Security-relevant features implemented and tested on Linux: encrypted vault, BENC-sealed workspace content, keyring, auto-lock, clipboard ownership + auto-clear, TLS transport with pinning/relay auth, owner-only file permissions, encrypted message/document persistence with failure-injection rollback.
+NOT verified or unavailable: FIPS 203 ML-KEM (B-004), real LAN/WAN multi-device deployment, QR pairing, Windows/Android/macOS/iOS platform adapters and packaging, BENC streaming for >16 MiB files, formal threat model / fuzzing / sanitizer pass.
