@@ -2,12 +2,12 @@
 
 - Version: 0.1.0 (unreleased)
 - Branch: main
-- Last verified HEAD: `d2c798a` (origin/main synced)
+- Last verified code HEAD: `424d8c5` (later commits are circular records only)
 - Platform: Linux x86_64 (Qt 6.12.1 at `/home/asohishn/Documents/Apps/Qt/6.12/6.12.1/gcc_64`); other platforms not built/runtime-tested.
 
 ## Dependencies (current)
 - BENC **v2.0.0** (tag `v2.0.0`, commit `bc7f688`) — FIPS 203 ML-KEM-512/768/1024, container v7. Built from read-only `git archive HEAD` export to `/tmp/benc-200-inst`; CMake `find_package(benc 2.0.0 CONFIG)` via `BENC_PREFIX`. Legacy Kyber v5/v6 rejected as unsupported. B-004/B-005 RESOLVED.
-- libsecnet **v0.2.26** (tag `v0.2.26`, commit `8e44e22`) — installed `/tmp/kilo/inst26`, `secnet::secnet` package; 8/8 transport tests, controller live loopback.
+- libsecnet **v0.3.2** (tag `v0.3.2`, commit `e167b04`) — installed `/tmp/sn32-inst`, `secnet::secnet` package; 22/22 upstream tests; 12/12 Securitor transport tests (async transfer progress/pause/resume/cancel, IPv6 transport, dual-stack discovery), controller live loopback with envelope/ACK. CMake pins >= 0.3.2.
 
 ## Implemented and verified (Linux)
 - Encrypted vault: in-memory SQLite (`:memory:`, no disk WAL/SHM/journal), BENC-sealed v7 snapshot written atomically with owner-only permissions; wrong password/tamper fail closed. Holds settings, recent files, comm metadata + message bodies, workspace hierarchy + sealed file content, vault documents.
@@ -24,7 +24,7 @@
 ## Verification (current HEAD with BENC 2.0.0 + secnet 0.2.26)
 - Config A (no deps): build PASS 0 warnings; CTest 3/3.
 - Config B (BENC 2.0.0): build PASS 0 warnings; CTest 3/3.
-- Config C (BENC 2.0.0 + secnet 0.2.26): build PASS 0 warnings; CTest 4/4 (core_unit 45, controller_unit 31, secnet_transport 8, gui_smoke).
+- Config C (BENC 2.0.0 + secnet 0.3.2 + OpenCV 4.10): build PASS 0 warnings; CTest 4/4 (core_unit 48, controller_unit 35, secnet_transport 12, gui_smoke); ASan/UBSan 4/4; CPack TGZ/DEB + installed smoke PASS.
 - Run notes: exports `LD_LIBRARY_PATH=<Qt>/lib`; tests use `QT_QPA_PLATFORM=offscreen`.
 
 ## Blockers / not done
