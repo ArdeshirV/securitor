@@ -180,6 +180,16 @@ AppController::AppController(QObject *parent)
                 emit peerChanged();
             }
         }
+        {
+            const auto tp = transport_.transferProgress();
+            if (tp.state != lastTransferState_ || tp.active != lastTransferActive_ ||
+                tp.transferred != lastTransferTransferred_) {
+                lastTransferState_ = tp.state;
+                lastTransferActive_ = tp.active;
+                lastTransferTransferred_ = tp.transferred;
+                emit peerChanged();
+            }
+        }
         const QString st = QString::fromStdString(transport_.state());
         const QString fp = QString::fromStdString(transport_.fingerprint());
         if (st == "Discovering" && discoveryStatus_ != "Discovering") {
@@ -606,6 +616,77 @@ bool AppController::peerReceiveFile(const QString &dir) {
         return false;
     }
     return true;
+}
+
+bool AppController::peerSendFileAsync(const QString &path) {
+    std::string err;
+    if (!transport_.sendFileAsync(path.toStdString(), 300000, &err)) {
+        peerError_ = QString::fromStdString(err);
+        emit peerChanged();
+        return false;
+    }
+    peerError_.clear();
+    emit peerChanged();
+    return true;
+}
+
+bool AppController::peerReceiveFileAsync(const QString &dir) {
+    std::string err;
+    if (!transport_.receiveFileAsync(dir.toStdString(), 300000, &err)) {
+        peerError_ = QString::fromStdString(err);
+        emit peerChanged();
+        return false;
+    }
+    peerError_.clear();
+    emit peerChanged();
+    return true;
+}
+
+bool AppController::peerPauseTransfer() {
+    std::string err;
+    if (!transport_.pauseTransfer(&err)) {
+        peerError_ = QString::fromStdString(err);
+        emit peerChanged();
+        return false;
+    }
+    emit peerChanged();
+    return true;
+}
+
+bool AppController::peerResumeTransfer() {
+    std::string err;
+    if (!transport_.resumeTransfer(&err)) {
+        peerError_ = QString::fromStdString(err);
+        emit peerChanged();
+        return false;
+    }
+    emit peerChanged();
+    return true;
+}
+
+bool AppController::peerCancelTransfer() {
+    std::string err;
+    if (!transport_.cancelTransfer(&err)) {
+        peerError_ = QString::fromStdString(err);
+        emit peerChanged();
+        return false;
+    }
+    emit peerChanged();
+    return true;
+}
+
+bool AppController::peerTransferActive() const {
+    return transport_.transferActive();
+}
+
+double AppController::peerTransferProgress() const {
+    const auto p = transport_.transferProgress();
+    if (p.total == 0) return 0.0;
+    return static_cast<double>(p.transferred) / static_cast<double>(p.total);
+}
+
+QString AppController::peerTransferState() const {
+    return QString::fromStdString(transport_.transferProgress().state);
 }
 
 bool AppController::verifyPeerFingerprint(const QString &expected) {

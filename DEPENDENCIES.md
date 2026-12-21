@@ -21,7 +21,9 @@ Build dependency artifacts from a read-only `git archive HEAD` export into a tem
 
 ## libsecnet (`ArdeshirV/secnet`)
 - Local checkout: `/home/asohishn/Documents/Projects/C-C++/Plain C++/secnet` (read-only use)
-- Consumed version: **v0.2.26** (tag `v0.2.26`, commit `8e44e22`); installed prefix used for verification `/tmp/kilo/inst26` (`secnet::secnet` CMake package, 72 exported `SECNET_API` symbols, static + shared).
+- Consumed version: **v0.3.2** (tag `v0.3.2`, commit `e167b04`); installed prefix used for verification `/tmp/sn32-inst` (`secnet::secnet` CMake package, ABI 2, 77 exported `SECNET_API` symbols, static + shared; upstream 22/22 tests PASS from read-only `git archive v0.3.2` export).
+- New in v0.3.2 used by Securitor: async file transfer (`secnet_file_start_async/poll_async/pause_async/resume_async/async_state_of`) driven on the worker thread with progress callback and pause/resume/cancel; IPv6 UDP transport + dual-stack discovery (`::1` / `ff02::1` multicast, link-local zone suffix preserved via `getaddrinfo`).
+- CMake pins `find_package(secnet 0.3.2 CONFIG)`; fallback `SECNET_ROOT` rejects headers older than 0.3.2. Runtime check in `secnet_transport` asserts `secnet_version() == "0.3.2"`.
 - Public API used by `SecnetTransport`: `secnet_create/start/stop/destroy`, `secnet_listen`, `secnet_listener_accept`, `secnet_connect`, `secnet_peer_create/set_connection/set_tls_context/get_info`, `secnet_session_create/establish/destroy`, `secnet_tls_config_init/tls_context_create/tls_context_destroy`, `secnet_connection_send_frame/recv_frame`, `secnet_file_config_init/file_create/file_run/get_info/destroy`, `secnet_context_poll`, `secnet_connection_close`, `secnet_status_string`, `secnet_version`, discovery and authenticated relay APIs.
 - Verification: upstream 72/72 exported symbols; Securitor `secnet_transport` 8/8 (availability, TLS message+file round trip, LAN discovery loopback, relay TLS message round trip, relay wrong-secret rejection, pinned fingerprint mismatch rejection) plus controller live two-controller loopback test. Linux x86_64 loopback only; real LAN/WAN and physical device validation pending.
 

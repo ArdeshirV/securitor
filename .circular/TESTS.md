@@ -226,3 +226,9 @@ Result: PASS 2/2
 
 ## 2026-12-21 (full ASan/UBSan)
 - Config C (BENC 2.0.0 + secnet 0.2.26) Debug ASan/UBSan: build PASS; CTest 4/4; no sanitizer reports.
+
+## 2026-12-21 (Stage B libsecnet v0.3.2)
+- libsecnet v0.3.2 (tag v0.3.2, commit e167b04) built/installed from read-only export `/tmp/sn32-inst`; upstream CTest 22/22 PASS.
+- Config C (BENC 2.0.0 + libsecnet 0.3.2 + OpenCV 4.10): configure finds `libsecnet 0.3.2` and `benc 2.0.0`; build 0 warnings; CTest 4/4.
+  - `secnet_transport`: 12 passed (availability runtime version 0.3.2 assertion, TLS message/file, LAN discovery, relay/auth, pin mismatch, 100 MiB transfer, async pause/resume/cancel, IPv6 connect/listen, IPv6 discovery + dedupe).
+  - `controller_unit`: 34 passed; `core_unit`: 47 passed; `gui_smoke`: PASS.

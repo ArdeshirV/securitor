@@ -112,6 +112,9 @@ class AppController : public QObject {
     Q_PROPERTY(QVariantList pairedDevices READ pairedDevices NOTIFY peerChanged)
     Q_PROPERTY(bool qrAvailable READ qrAvailable CONSTANT)
     Q_PROPERTY(QString discoveryStatus READ discoveryStatus NOTIFY peerChanged)
+    Q_PROPERTY(bool peerTransferActive READ peerTransferActive NOTIFY peerChanged)
+    Q_PROPERTY(double peerTransferProgress READ peerTransferProgress NOTIFY peerChanged)
+    Q_PROPERTY(QString peerTransferState READ peerTransferState NOTIFY peerChanged)
 
 public:
     explicit AppController(QObject *parent = nullptr);
@@ -260,6 +263,14 @@ public:
     void handleInboundPeerMessage(const QString &text);
     Q_INVOKABLE bool peerSendFile(const QString &path);
     Q_INVOKABLE bool peerReceiveFile(const QString &dir);
+    Q_INVOKABLE bool peerSendFileAsync(const QString &path);
+    Q_INVOKABLE bool peerReceiveFileAsync(const QString &dir);
+    Q_INVOKABLE bool peerPauseTransfer();
+    Q_INVOKABLE bool peerResumeTransfer();
+    Q_INVOKABLE bool peerCancelTransfer();
+    bool peerTransferActive() const;
+    double peerTransferProgress() const;
+    QString peerTransferState() const;
     Q_INVOKABLE void peerDisconnect();
     Q_INVOKABLE bool verifyPeerFingerprint(const QString &expected);
     Q_INVOKABLE bool reconnectToLastPeer();
@@ -377,5 +388,8 @@ private:
     std::unique_ptr<PairingStoreSqlite> pairingStore_;
     std::vector<PairedDevice> pairedDevices_;
     QString pairingError_;
+    std::string lastTransferState_;
+    bool lastTransferActive_ = false;
+    uint64_t lastTransferTransferred_ = 0;
     void savePairingDevices();
 };

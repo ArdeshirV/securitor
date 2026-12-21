@@ -43,7 +43,15 @@ struct SecnetTransport::Impl {
     secnet_relay_t *relay = nullptr;
     std::vector<SecnetDiscoveredPeer> discoveredPeers;
 
-    enum class Cmd { Listen, Connect, ConnectRelay, SendMessage, ReceiveMessage, SendFile, RecvFile, StartDiscovery, StopDiscovery, StartRelay, StopRelay, Disconnect, Shutdown };
+    // Async file transfer state (libsecnet 0.3.2 non-blocking API).
+    secnet_file_transfer_t *ft = nullptr;
+    std::atomic<bool> transferActive{false};
+    std::atomic<bool> pauseRequested{false};
+    std::atomic<bool> resumeRequested{false};
+    std::atomic<bool> cancelRequested{false};
+    SecnetTransferProgress progress;
+
+    enum class Cmd { Listen, Connect, ConnectRelay, SendMessage, ReceiveMessage, SendFile, RecvFile, SendFileAsync, RecvFileAsync, StartDiscovery, StopDiscovery, StartRelay, StopRelay, Disconnect, Shutdown };
     struct Command {
         Cmd kind = Cmd::Shutdown;
         uint16_t port = 0;
@@ -285,7 +293,7 @@ struct SecnetTransport::Impl {
     void runListen(const Command &c, std::string *error) {
         secnet_endpoint_t ep;
         std::memset(&ep, 0, sizeof ep);
-        std::snprintf(ep.host, sizeof ep.host, "%s", "0.0.0.0");
+        std::snprintf(ep.host, sizeof ep.host, "%s", c.host.empty() ? "0.0.0.0" : c.host.c_str());
         ep.port = c.port;
         secnet_status_t st = secnet_listen(ctx, &ep, 8, &listener);
         if (st != SECNET_OK) {
@@ -425,6 +433,157 @@ struct SecnetTransport::Impl {
         emitEvent(SecnetEvent::Type::FileReceived, info.name, info.sha256);
     }
 
+    static const char *asyncStateName(secnet_file_async_state_t s) {
+        switch (s) {
+        case SECNET_FILE_ASYNC_CREATED: return "Created";
+        case SECNET_FILE_ASYNC_NEGOTIATING: return "Negotiating";
+        case SECNET_FILE_ASYNC_ACTIVE: return "Active";
+        case SECNET_FILE_ASYNC_PAUSED: return "Paused";
+        case SECNET_FILE_ASYNC_VERIFYING: return "Verifying";
+        case SECNET_FILE_ASYNC_COMPLETED: return "Completed";
+        case SECNET_FILE_ASYNC_CANCELLED: return "Cancelled";
+        case SECNET_FILE_ASYNC_FAILED: return "Failed";
+        }
+        return "Unknown";
+    }
+
+    static void fileProgressCb(void *ud, uint64_t transferred, uint64_t total) {
+        Impl *self = static_cast<Impl *>(ud);
+        if (!self) return;
+        std::lock_guard<std::mutex> lock(self->mutex);
+        self->progress.transferred = transferred;
+        self->progress.total = total;
+    }
+
+    void setProgressState(secnet_file_transfer_t *f, bool active) {
+        std::lock_guard<std::mutex> lock(mutex);
+        progress.state = asyncStateName(secnet_file_async_state_of(f));
+        progress.active = active;
+    }
+
+    void runAsyncFile(const Command &c, bool sender, std::string *error) {
+        if (!established || !session) {
+            if (error) *error = "not connected";
+            return;
+        }
+        secnet_file_config_t fc;
+        secnet_file_config_init(&fc);
+        fc.role = sender ? SECNET_FILE_SENDER : SECNET_FILE_RECEIVER;
+        fc.path = c.text.c_str();
+        fc.timeout_ms = c.timeoutMs;
+        fc.progress_cb = &Impl::fileProgressCb;
+        fc.user_data = this;
+        secnet_file_transfer_t *f = nullptr;
+        secnet_status_t st = secnet_file_create(ctx, session, &fc, &f);
+        if (st != SECNET_OK) {
+            if (error) *error = std::string("file create: ") + secnet_status_string(st);
+            return;
+        }
+        ft = f;
+        pauseRequested = false;
+        resumeRequested = false;
+        cancelRequested = false;
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            progress = SecnetTransferProgress{};
+            progress.state = "Created";
+            progress.active = true;
+        }
+        transferActive = true;
+        st = secnet_file_start_async(f);
+        if (st != SECNET_OK) {
+            if (error) *error = std::string("file start async: ") + secnet_status_string(st);
+            transferActive = false;
+            ft = nullptr;
+            secnet_file_destroy(f);
+            {
+                std::lock_guard<std::mutex> lock(mutex);
+                progress.state = "Failed";
+                progress.active = false;
+            }
+            return;
+        }
+        const auto deadline = std::chrono::steady_clock::now() +
+                              std::chrono::milliseconds(c.timeoutMs);
+        for (;;) {
+            if (stopRequested.load()) {
+                (void)secnet_file_cancel(f);
+            }
+            if (cancelRequested.exchange(false)) {
+                (void)secnet_file_cancel(f);
+            }
+            if (pauseRequested.exchange(false)) {
+                (void)secnet_file_pause_async(f);
+            }
+            if (resumeRequested.exchange(false)) {
+                (void)secnet_file_resume_async(f);
+            }
+            st = secnet_file_poll_async(f, 5);
+            const secnet_file_async_state_t as = secnet_file_async_state_of(f);
+            setProgressState(f, true);
+            if (as == SECNET_FILE_ASYNC_COMPLETED) {
+                secnet_file_info_t info;
+                std::memset(&info, 0, sizeof info);
+                secnet_file_get_info(f, &info);
+                std::lock_guard<std::mutex> lock(mutex);
+                progress.transferred = info.transferred;
+                progress.total = info.total_size;
+                progress.state = "Completed";
+                progress.active = false;
+                const std::string msg = std::string(sender ? "sent:" : "") + info.name;
+                const std::string sha = info.sha256;
+                secnet_file_destroy(f);
+                ft = nullptr;
+                transferActive = false;
+                events.push_back(SecnetEvent{SecnetEvent::Type::FileReceived, msg, sha, 0});
+                return;
+            }
+            if (as == SECNET_FILE_ASYNC_CANCELLED ||
+                as == SECNET_FILE_ASYNC_FAILED) {
+                const bool cancelled = as == SECNET_FILE_ASYNC_CANCELLED;
+                secnet_file_destroy(f);
+                ft = nullptr;
+                transferActive = false;
+                {
+                    std::lock_guard<std::mutex> lock(mutex);
+                    progress.state = cancelled ? "Cancelled" : "Failed";
+                    progress.active = false;
+                }
+                if (!cancelled) {
+                    if (error) *error = std::string("file async: ") +
+                        (st != SECNET_OK ? secnet_status_string(st) : "transfer failed");
+                }
+                return;
+            }
+            if (std::chrono::steady_clock::now() >= deadline) {
+                (void)secnet_file_cancel(f);
+                secnet_file_destroy(f);
+                ft = nullptr;
+                transferActive = false;
+                {
+                    std::lock_guard<std::mutex> lock(mutex);
+                    progress.state = "Failed";
+                    progress.active = false;
+                }
+                if (error) *error = "file async: timeout";
+                return;
+            }
+            if (!established) {
+                (void)secnet_file_cancel(f);
+                secnet_file_destroy(f);
+                ft = nullptr;
+                transferActive = false;
+                {
+                    std::lock_guard<std::mutex> lock(mutex);
+                    progress.state = "Failed";
+                    progress.active = false;
+                }
+                if (error) *error = "file async: connection lost";
+                return;
+            }
+        }
+    }
+
     void processCommands() {
         for (;;) {
             Command c;
@@ -446,6 +605,8 @@ struct SecnetTransport::Impl {
             case Cmd::ReceiveMessage: runReceiveMessage(c, &err); break;
             case Cmd::SendFile: runSendFile(c, &err); break;
             case Cmd::RecvFile: runRecvFile(c, &err); break;
+            case Cmd::SendFileAsync: runAsyncFile(c, true, &err); break;
+            case Cmd::RecvFileAsync: runAsyncFile(c, false, &err); break;
             case Cmd::StartDiscovery: runStartDiscovery(c, &err); break;
             case Cmd::StopDiscovery: runStopDiscovery(); break;
             case Cmd::StartRelay: runStartRelay(c, &err); break;
@@ -566,15 +727,17 @@ bool SecnetTransport::running() const {
 #endif
 }
 
-bool SecnetTransport::listen(uint16_t port, const SecnetTlsParams &tls, std::string *error) {
+bool SecnetTransport::listen(uint16_t port, const SecnetTlsParams &tls, std::string *error,
+                              const std::string &bindHost) {
 #if !defined(SECURITOR_HAVE_SECNET)
-    (void)port; (void)tls;
+    (void)port; (void)tls; (void)bindHost;
 #endif
 #if defined(SECURITOR_HAVE_SECNET)
     if (!running()) { if (error) *error = "transport not started"; return false; }
     Impl::Command c;
     c.kind = Impl::Cmd::Listen;
     c.port = port;
+    c.host = bindHost;
     c.tlsParams = tls;
     c.timeoutMs = 10000;
     { std::lock_guard<std::mutex> lock(impl_->mutex); impl_->commands.push_back(std::move(c)); }
@@ -685,6 +848,104 @@ bool SecnetTransport::receiveFile(const std::string &destDir, uint32_t timeoutMs
 #endif
 }
 
+bool SecnetTransport::sendFileAsync(const std::string &path, uint32_t timeoutMs, std::string *error) {
+#if !defined(SECURITOR_HAVE_SECNET)
+    (void)path; (void)timeoutMs;
+#endif
+#if defined(SECURITOR_HAVE_SECNET)
+    if (!running()) { if (error) *error = "transport not started"; return false; }
+    Impl::Command c;
+    c.kind = Impl::Cmd::SendFileAsync;
+    c.text = path;
+    c.timeoutMs = timeoutMs;
+    { std::lock_guard<std::mutex> lock(impl_->mutex); impl_->commands.push_back(std::move(c)); }
+    impl_->cv.notify_all();
+    return true;
+#else
+    if (error) *error = unavailableReason();
+    return false;
+#endif
+}
+
+bool SecnetTransport::receiveFileAsync(const std::string &destDir, uint32_t timeoutMs,
+                                       std::string *error) {
+#if !defined(SECURITOR_HAVE_SECNET)
+    (void)destDir; (void)timeoutMs;
+#endif
+#if defined(SECURITOR_HAVE_SECNET)
+    if (!running()) { if (error) *error = "transport not started"; return false; }
+    Impl::Command c;
+    c.kind = Impl::Cmd::RecvFileAsync;
+    c.text = destDir;
+    c.timeoutMs = timeoutMs;
+    { std::lock_guard<std::mutex> lock(impl_->mutex); impl_->commands.push_back(std::move(c)); }
+    impl_->cv.notify_all();
+    return true;
+#else
+    if (error) *error = unavailableReason();
+    return false;
+#endif
+}
+
+bool SecnetTransport::pauseTransfer(std::string *error) {
+#if defined(SECURITOR_HAVE_SECNET)
+    if (!impl_->transferActive.load()) {
+        if (error) *error = "no active transfer";
+        return false;
+    }
+    impl_->pauseRequested = true;
+    return true;
+#else
+    (void)error;
+    return false;
+#endif
+}
+
+bool SecnetTransport::resumeTransfer(std::string *error) {
+#if defined(SECURITOR_HAVE_SECNET)
+    if (!impl_->transferActive.load()) {
+        if (error) *error = "no active transfer";
+        return false;
+    }
+    impl_->resumeRequested = true;
+    return true;
+#else
+    (void)error;
+    return false;
+#endif
+}
+
+bool SecnetTransport::cancelTransfer(std::string *error) {
+#if defined(SECURITOR_HAVE_SECNET)
+    if (!impl_->transferActive.load()) {
+        if (error) *error = "no active transfer";
+        return false;
+    }
+    impl_->cancelRequested = true;
+    return true;
+#else
+    (void)error;
+    return false;
+#endif
+}
+
+SecnetTransferProgress SecnetTransport::transferProgress() const {
+#if defined(SECURITOR_HAVE_SECNET)
+    std::lock_guard<std::mutex> lock(impl_->mutex);
+    return impl_->progress;
+#else
+    return {};
+#endif
+}
+
+bool SecnetTransport::transferActive() const {
+#if defined(SECURITOR_HAVE_SECNET)
+    return impl_->transferActive.load();
+#else
+    return false;
+#endif
+}
+
 bool SecnetTransport::startDiscovery(uint16_t discoveryPort, uint16_t servicePort,
                                      const std::string &peerId, bool enableBroadcast,
                                      std::string *error) {
@@ -782,6 +1043,7 @@ bool SecnetTransport::connectRelay(const std::string &relayHost, uint16_t relayP
 void SecnetTransport::disconnect() {
 #if defined(SECURITOR_HAVE_SECNET)
     if (!running()) return;
+    impl_->cancelRequested = true;
     Impl::Command c;
     c.kind = Impl::Cmd::Disconnect;
     { std::lock_guard<std::mutex> lock(impl_->mutex); impl_->commands.push_back(std::move(c)); }

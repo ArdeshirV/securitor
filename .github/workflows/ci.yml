@@ -50,11 +50,11 @@ jobs:
             -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/benc-inst"
           cmake --build deps/benc-build -j
           cmake --install deps/benc-build
-      - name: Build libsecnet v0.2.26 (pinned release tag)
+      - name: Build libsecnet v0.3.2 (pinned release tag)
         uses: actions/checkout@v4
         with:
           repository: ArdeshirV/secnet
-          ref: v0.2.26
+          ref: v0.3.2
           path: deps/secnet
       - name: Configure/build/install libsecnet
         run: |
@@ -62,7 +62,7 @@ jobs:
             -DSECNET_BUILD_TESTS=OFF -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/secnet-inst"
           cmake --build deps/secnet-build -j
           cmake --install deps/secnet-build
-      - name: Configure Securitor (BENC v2.0.0 + libsecnet v0.2.26)
+      - name: Configure Securitor (BENC v2.0.0 + libsecnet v0.3.2)
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
             -DBENC_PREFIX="$RUNNER_TEMP/benc-inst" \

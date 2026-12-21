@@ -11,16 +11,16 @@
       "status": "export built to /tmp/benc-200-inst (read-only git archive); FIPS 203 ML-KEM-512/768/1024 integrated (BencAdapter keygen/hybrid/keys), container v7 verified, legacy v5/v6 rejected (B-004/B-005 RESOLVED). No public streaming/file API (B-006 open)"
     },
     "libsecnet": {
-      "version": "0.2.26",
-      "commit": "8e44e22",
-      "tag": "v0.2.26",
+      "version": "0.3.2",
+      "commit": "e167b04",
+      "tag": "v0.3.2",
       "status": "verified 72/72 exported symbols; Securitor-side integration 8/8 (TLS message+file, discovery, relay auth, wrong-secret reject, pin mismatch reject)"
     }
   },
   "configs": {
     "A_no_deps": "build PASS 0 warnings; CTest 3/3",
     "B_benc_2.0.0": "build PASS 0 warnings; CTest 3/3",
-    "C_benc_2.0.0_secnet": "build PASS 0 warnings; CTest 4/4 (core 47, controller 34, secnet 9, smoke); ASan/UBSan full Config C PASS 4/4; CPack TGZ+DEB PASS"
+    "C_benc_2.0.0_secnet_0.3.2": "build PASS 0 warnings; CTest 4/4 (core 47, controller 34, secnet 12, smoke); secnet 0.3.2 async transfer + IPv6 transport/discovery verified loopback"
   },
   "implemented": [
     "encrypted vault (in-memory SQLite + BENC snapshot)",

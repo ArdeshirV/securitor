@@ -385,3 +385,11 @@
 
 ## 2026-12-21 — Full sanitizer verification (BENC 2.0.0 + libsecnet 0.2.26)
 - Debug ASan/UBSan build with `-DBENC_PREFIX=/tmp/benc-200-inst -DSECNET_PREFIX=/tmp/sn26-inst`: build PASS; CTest 4/4 (core_unit 47, controller_unit 34, secnet_transport 9, gui_smoke) with no sanitizer reports (`ASAN_OPTIONS=detect_leaks=0`).
+
+## 2026-12-21 — Stage B: libsecnet v0.3.2 migration
+- Exported v0.3.2 (commit e167b04) via read-only `git archive` to `/tmp/sn32-src`, built/tested (22/22 upstream) and installed to `/tmp/sn32-inst`.
+- CMake: `find_package(secnet 0.3.2 CONFIG)`; `SECNET_PREFIX` warning when <0.3.2; fallback `SECNET_ROOT` header version check (rejects <0.3 via `SECNET_VERSION_MINOR`). Runtime check in `secnet_transport` availability test asserts `secnet_version() == "0.3.2"` and ABI >= 2.
+- `SecnetTransport`: async file transfer (`sendFileAsync`/`receiveFileAsync`/`pauseTransfer`/`resumeTransfer`/`cancelTransfer`/`transferProgress`/`transferActive`) driven via `secnet_file_start_async`/`poll_async`/`pause_async`/`resume_async`/`async_state_of` on the worker thread with progress callback; completion event emitted only on libsecnet `COMPLETED` (SHA-256 verified); timeout/connection-loss/cancel handled; `listen(..., bindHost)` for IPv6 bind (default `0.0.0.0`).
+- Controller: `peerSendFileAsync`/`peerReceiveFileAsync`/`peerPauseTransfer`/`peerResumeTransfer`/`peerCancelTransfer`, `peerTransferActive`/`peerTransferProgress`/`peerTransferState` properties; transfer state changes emit `peerChanged`. CommunicationsPage: async send/recv, progress bar, Pause/Resume/Cancel.
+- Adapter status detail updated; README en/fa, DEPENDENCIES, CI pinned to v0.3.2.
+- Tests: `asyncFileTransferProgressPauseCancel` (8 MiB async transfer, paused state observed, resume, completion + SHA-256, cancellation terminal state + no published file), `ipv6ConnectListens` (IPv6 `::1` bind/connect/TLS/message), `discoveryIpv6AndDedupe` (dual-stack discovery, peer dedupe, IPv6 host observed). secnet_transport 12 passed; controller 34; core 47; Config A/B need re-verify.

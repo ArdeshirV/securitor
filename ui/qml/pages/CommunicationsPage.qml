@@ -163,8 +163,8 @@ Page {
                     }
                     AppButton {
                         text: "Send File"
-                        enabled: app.peerState === "Connected"
-                        onClicked: app.peerSendFile(filePathField.text)
+                        enabled: app.peerState === "Connected" && !app.peerTransferActive
+                        onClicked: app.peerSendFileAsync(filePathField.text)
                     }
                     TextField {
                         id: recvDirField
@@ -174,8 +174,37 @@ Page {
                     }
                     AppButton {
                         text: "Recv File"
-                        enabled: app.peerState === "Connected"
-                        onClicked: app.peerReceiveFile(recvDirField.text)
+                        enabled: app.peerState === "Connected" && !app.peerTransferActive
+                        onClicked: app.peerReceiveFileAsync(recvDirField.text)
+                    }
+                }
+                RowLayout {
+                    spacing: 6
+                    visible: app.peerTransferActive || app.peerTransferState.length > 0
+                    Label {
+                        text: "Transfer: " + (app.peerTransferState.length > 0 ? app.peerTransferState : "Idle")
+                              + " " + Math.round(app.peerTransferProgress * 100) + "%"
+                        font.pixelSize: app.fontSize
+                    }
+                    ProgressBar {
+                        Layout.fillWidth: true
+                        from: 0; to: 1
+                        value: app.peerTransferProgress
+                    }
+                    AppButton {
+                        text: "Pause"
+                        enabled: app.peerTransferActive && app.peerTransferState === "Active"
+                        onClicked: app.peerPauseTransfer()
+                    }
+                    AppButton {
+                        text: "Resume"
+                        enabled: app.peerTransferActive && app.peerTransferState === "Paused"
+                        onClicked: app.peerResumeTransfer()
+                    }
+                    AppButton {
+                        text: "Cancel"
+                        enabled: app.peerTransferActive
+                        onClicked: app.peerCancelTransfer()
                     }
                 }
 
