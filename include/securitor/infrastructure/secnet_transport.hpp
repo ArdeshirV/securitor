@@ -14,6 +14,7 @@ struct SecnetTlsParams {
     std::string keyFile;      // server (or mTLS client) private key
     std::string serverName;   // optional SNI / expected host name
     std::string pinnedFingerprint; // optional SHA-256 hex pin
+    bool requireClientCert = false; // server: require and verify a client certificate
 };
 
 struct SecnetDiscoveredPeer {

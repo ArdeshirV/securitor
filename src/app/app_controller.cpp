@@ -400,6 +400,79 @@ bool AppController::peerStartListen(int port, const QString &certFile, const QSt
     return true;
 }
 
+bool AppController::peerStartListenMtls(int port, const QString &certFile,
+                                        const QString &keyFile, const QString &caFile) {
+    if (!SecnetTransport::available()) {
+        peerError_ = QString::fromStdString(SecnetTransport::unavailableReason());
+        emit peerChanged();
+        return false;
+    }
+    if (caFile.isEmpty()) {
+        peerError_ = tr("mTLS listener requires a CA file to verify client certificates");
+        emit peerChanged();
+        return false;
+    }
+    std::string err;
+    if (!transport_.running() && !transport_.start(&err)) {
+        peerError_ = QString::fromStdString(err);
+        emit peerChanged();
+        return false;
+    }
+    SecnetTlsParams p;
+    p.certFile = certFile.toStdString();
+    p.keyFile = keyFile.toStdString();
+    p.caFile = caFile.toStdString();
+    p.requireClientCert = true;
+    if (!transport_.listen(static_cast<uint16_t>(port), p, &err)) {
+        peerError_ = QString::fromStdString(err);
+        emit peerChanged();
+        return false;
+    }
+    peerError_.clear();
+    if (peerTimer_) peerTimer_->start();
+    emit peerChanged();
+    return true;
+}
+
+bool AppController::peerConnectMtls(const QString &host, int port, const QString &caFile,
+                                    const QString &serverName, const QString &clientCertFile,
+                                    const QString &clientKeyFile) {
+    if (!SecnetTransport::available()) {
+        peerError_ = QString::fromStdString(SecnetTransport::unavailableReason());
+        emit peerChanged();
+        return false;
+    }
+    if (clientCertFile.isEmpty() || clientKeyFile.isEmpty()) {
+        peerError_ = tr("mTLS client requires a client certificate and key");
+        emit peerChanged();
+        return false;
+    }
+    std::string err;
+    if (!transport_.running() && !transport_.start(&err)) {
+        peerError_ = QString::fromStdString(err);
+        emit peerChanged();
+        return false;
+    }
+    SecnetTlsParams p;
+    p.caFile = caFile.toStdString();
+    p.serverName = serverName.toStdString();
+    p.certFile = clientCertFile.toStdString();
+    p.keyFile = clientKeyFile.toStdString();
+    lastConnectHost_ = host;
+    lastConnectPort_ = static_cast<uint16_t>(port);
+    lastConnectTls_ = p;
+    hadLastConnect_ = true;
+    if (!transport_.connect(host.toStdString(), static_cast<uint16_t>(port), p, 5000, &err)) {
+        peerError_ = QString::fromStdString(err);
+        emit peerChanged();
+        return false;
+    }
+    peerError_.clear();
+    if (peerTimer_) peerTimer_->start();
+    emit peerChanged();
+    return true;
+}
+
 bool AppController::peerConnect(const QString &host, int port, const QString &caFile,
                                 const QString &serverName) {
     if (!SecnetTransport::available()) {
@@ -595,15 +668,25 @@ QVariantList AppController::pairedDevices() const {
 }
 
 bool AppController::revokePairedDevice(const QString &id) {
-    const auto it = std::remove_if(pairedDevices_.begin(), pairedDevices_.end(),
-        [&](const PairedDevice &p) { return p.id == id.toStdString(); });
+    auto matches = [&](const PairedDevice &p) { return p.id == id.toStdString(); };
+    auto it = std::find_if(pairedDevices_.begin(), pairedDevices_.end(), matches);
     if (it == pairedDevices_.end()) {
         pairingError_ = tr("Paired device not found");
         emit peerChanged();
         return false;
     }
+    const std::string revokedFp = it->fingerprint;
     pairedDevices_.erase(it, pairedDevices_.end());
     savePairingDevices();
+    // Authorization is withdrawn with trust: if the revoked device is the
+    // currently connected peer, drop the session and block sending until the
+    // user re-verifies/re-pairs. Stale persisted state cannot keep access.
+    auto norm = [](QString s) { s.remove(':'); s.remove(' '); return s.toLower(); };
+    if (!revokedFp.empty() && norm(peerFingerprint_) == norm(QString::fromStdString(revokedFp))) {
+        transport_.disconnect();
+        peerTrust_ = QStringLiteral("revoked");
+        peerError_ = tr("Peer device was revoked; verify the fingerprint and re-pair before messaging");
+    }
     pairingError_.clear();
     emit peerChanged();
     return true;
@@ -980,6 +1063,11 @@ void AppController::persistCommQuiet() {
 }
 
 QString AppController::commSendMessage(const QString &conversationId, const QString &body) {
+    if (peerTrust_ == QStringLiteral("revoked")) {
+        peerError_ = tr("Peer device was revoked; verify the fingerprint and re-pair before messaging");
+        emit commChanged();
+        return {};
+    }
     std::string err;
     const auto id = comm_.appendMessage(conversationId.toStdString(), "local",
                                         body.toStdString(), true, 0, &err);
@@ -1015,6 +1103,11 @@ bool AppController::commRetryMessage(const QString &conversationId, const QStrin
     }
     if (!found || !found->outgoing) {
         peerError_ = tr("Message cannot be retried");
+        emit commChanged();
+        return false;
+    }
+    if (peerTrust_ == QStringLiteral("revoked")) {
+        peerError_ = tr("Peer device was revoked; verify the fingerprint and re-pair before messaging");
         emit commChanged();
         return false;
     }
@@ -1352,6 +1445,25 @@ bool AppController::unlockVault(const QString &password) {
     recentFilesStore_->load(&recentFilesCache_, &err);
     commStore_->initialize(&err);
     commStore_->load(&comm_, &err);
+    // Messages left in Sending were interrupted by a crash/restart or a lost
+    // session; their envelope id is stable so they are safe to queue again.
+    {
+        bool changed = false;
+        for (const auto &conv : comm_.conversations()) {
+            for (const auto &m : comm_.messagesIn(conv.id)) {
+                if (m.outgoing && m.state == core::MessageState::Sending) {
+                    comm_.setMessageState(m.id, core::MessageState::Queued, nullptr);
+                    changed = true;
+                }
+            }
+        }
+        if (changed) {
+            std::string saveErr;
+            if (!commStore_->save(comm_, &saveErr))
+                qWarning() << "Interrupted send recovery save failed:"
+                           << QString::fromStdString(saveErr);
+        }
+    }
     workspaceStore_->initialize(&err);
     documentStore_->initialize(&err);
     pairingStore_->initialize(&err);
@@ -1398,6 +1510,22 @@ void AppController::setUnsealFailureForTest(bool fail) {
 
 void AppController::setWorkspaceWriteFailureForTest() {
     if (workspaceStore_) workspaceStore_->setFailNextWriteForTest();
+}
+
+bool AppController::setMessageStateForTest(const QString &conversationId,
+                                           const QString &messageId, int state) {
+    if (state < static_cast<int>(core::MessageState::Draft) ||
+        state > static_cast<int>(core::MessageState::Failed)) return false;
+    bool inConv = false;
+    for (const auto &m : comm_.messagesIn(conversationId.toStdString())) {
+        if (m.id == messageId.toStdString()) { inConv = true; break; }
+    }
+    if (!inConv) return false;
+    if (!comm_.setMessageState(messageId.toStdString(),
+                               static_cast<core::MessageState>(state), nullptr)) return false;
+    persistCommQuiet();
+    emit commChanged();
+    return true;
 }
 
 void AppController::setAutoLockOverrideMs(int ms) {

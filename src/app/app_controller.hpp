@@ -177,6 +177,8 @@ public:
     Q_INVOKABLE void setSealFailureForTest(bool fail);
     Q_INVOKABLE void setUnsealFailureForTest(bool fail);
     Q_INVOKABLE void setWorkspaceWriteFailureForTest();
+    Q_INVOKABLE bool setMessageStateForTest(const QString &conversationId,
+                                           const QString &messageId, int state);
     bool vaultLocked() const { return !vault_.isOpen(); }
     QString vaultError() const { return vaultError_; }
     Q_INVOKABLE QString saveDocumentToVault(const QString &name);
@@ -247,6 +249,11 @@ public:
     QVariantList workspaceFolders() const;
     Q_INVOKABLE void workspaceSetSort(const QString &key, bool ascending);
     Q_INVOKABLE bool peerStartListen(int port, const QString &certFile, const QString &keyFile);
+    Q_INVOKABLE bool peerStartListenMtls(int port, const QString &certFile,
+                                         const QString &keyFile, const QString &caFile);
+    Q_INVOKABLE bool peerConnectMtls(const QString &host, int port, const QString &caFile,
+                                    const QString &serverName, const QString &clientCertFile,
+                                    const QString &clientKeyFile);
     Q_INVOKABLE bool peerConnect(const QString &host, int port, const QString &caFile,
                                  const QString &serverName);
     Q_INVOKABLE bool peerConnectPinned(const QString &host, int port, const QString &caFile,

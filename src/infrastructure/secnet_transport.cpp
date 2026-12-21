@@ -233,6 +233,7 @@ struct SecnetTransport::Impl {
         if (!p.keyFile.empty()) cfg.key_file = p.keyFile.c_str();
         if (!p.serverName.empty()) cfg.server_name = p.serverName.c_str();
         if (!p.pinnedFingerprint.empty()) cfg.pinned_fingerprint = p.pinnedFingerprint.c_str();
+        if (p.requireClientCert) cfg.require_client_cert = 1;
         cfg.handshake_timeout_ms = 5000;
         cfg.shutdown_timeout_ms = 2000;
         secnet_tls_context_t *raw = nullptr;

@@ -48,6 +48,14 @@ bool generateLoopbackCerts(const QString &dir, QString *ca, QString *cert, QStri
                                  "-CAkey", "ca.key", "-CAcreateserial", "-out", "server.pem",
                                  "-days", "2", "-extfile", "san.cnf"}, dir))
         return false;
+    if (!runCertTool("openssl", {"req", "-newkey", "rsa:2048", "-nodes", "-keyout",
+                                 "client.key", "-out", "client.csr", "-subj",
+                                 "/CN=securitor-client"}, dir))
+        return false;
+    if (!runCertTool("openssl", {"x509", "-req", "-in", "client.csr", "-CA", "ca.pem",
+                                 "-CAkey", "ca.key", "-CAcreateserial", "-out", "client.pem",
+                                 "-days", "2"}, dir))
+        return false;
     *ca = QDir(dir).filePath("ca.pem");
     *cert = QDir(dir).filePath("server.pem");
     *key = QDir(dir).filePath("server.key");
@@ -95,6 +103,8 @@ private slots:
     void fileEncryptionOver16MiB();
     void pairingControllerWorkflow();
     void smsBctPayloadWorkflow();
+    void interruptedSendRecovery();
+    void revokedDeviceBlocksSending();
 };
 
 void ControllerTests::initTestCase() {
@@ -1396,6 +1406,133 @@ void ControllerTests::smsBctPayloadWorkflow() {
     QVERIFY(c.smsEncryptToFragments("x", "").isEmpty());
     QVERIFY(c.smsDecryptFragments({}, "pw").isEmpty());
     QVERIFY(c.smsDecryptFragments(frags, "").isEmpty());
+}
+
+void ControllerTests::interruptedSendRecovery() {
+    if (infrastructure::BencAdapter::capabilities().memoryApi
+        != infrastructure::EncryptionAvailability::Available) {
+        QSKIP("BENC content encryption unavailable (not configured)");
+    }
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QByteArray prev = qgetenv("SECURITOR_CONFIG_DIR");
+    qputenv("SECURITOR_CONFIG_DIR", dir.path().toUtf8());
+    QString conv;
+    {
+        AppController c;
+        QVERIFY2(c.unlockVault("recover-pw"), qPrintable(c.vaultError()));
+        QVERIFY(!c.commCreateIdentity("Me", "fp").isEmpty());
+        const QString contact = c.commCreateContact("Peer", "", "");
+        QVERIFY(!contact.isEmpty());
+        conv = c.commOpenConversation(contact);
+        QVERIFY(!conv.isEmpty());
+        const QString id = c.commSendMessage(conv, "stuck-sending");
+        QVERIFY(!id.isEmpty());
+        QCOMPARE(c.commMessages()[0].toMap()["state"].toInt(),
+                 static_cast<int>(core::MessageState::Queued));
+        // Simulate a process killed while the envelope was in flight.
+        QVERIFY(c.setMessageStateForTest(conv, id, static_cast<int>(core::MessageState::Sending)));
+        QCOMPARE(c.commMessages()[0].toMap()["state"].toInt(),
+                 static_cast<int>(core::MessageState::Sending));
+        c.lockVault();
+    }
+    {
+        AppController c;
+        QVERIFY2(c.unlockVault("recover-pw"), qPrintable(c.vaultError()));
+        QVERIFY(!c.commOpenConversation(c.contacts()[0].toMap()["id"].toString()).isEmpty());
+        const auto msgs = c.commMessages();
+        QCOMPARE(msgs.size(), 1);
+        // Interrupted Sending recovered to Queued so retry is possible.
+        QCOMPARE(msgs[0].toMap()["state"].toInt(),
+                 static_cast<int>(core::MessageState::Queued));
+        QCOMPARE(msgs[0].toMap()["body"].toString(), QStringLiteral("stuck-sending"));
+        c.lockVault();
+    }
+    qputenv("SECURITOR_CONFIG_DIR", prev);
+}
+
+void ControllerTests::revokedDeviceBlocksSending() {
+    if (infrastructure::BencAdapter::capabilities().memoryApi
+        != infrastructure::EncryptionAvailability::Available) {
+        QSKIP("BENC content encryption unavailable (not configured)");
+    }
+    if (!SecnetTransport::available()) QSKIP("libsecnet not linked");
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    QString ca, cert, key;
+    QVERIFY2(generateLoopbackCerts(dir.path(), &ca, &cert, &key), "openssl cert generation failed");
+    QVERIFY(QDir().mkpath(dir.filePath("srv")));
+    QVERIFY(QDir().mkpath(dir.filePath("cli")));
+    const QByteArray prev = qgetenv("SECURITOR_CONFIG_DIR");
+    const int port = 50700 + static_cast<int>(QCoreApplication::applicationPid() % 200);
+
+    AppController server;
+    qputenv("SECURITOR_CONFIG_DIR", dir.filePath("srv").toUtf8());
+    QVERIFY2(server.unlockVault("srv-pw"), qPrintable(server.vaultError()));
+    QVERIFY(!server.commCreateIdentity("Server", "srv-fp").isEmpty());
+    const QString sContact = server.commCreateContact("Client", "", "");
+    QVERIFY(!server.commOpenConversation(sContact).isEmpty());
+
+    AppController client;
+    qputenv("SECURITOR_CONFIG_DIR", dir.filePath("cli").toUtf8());
+    QVERIFY2(client.unlockVault("cli-pw"), qPrintable(client.vaultError()));
+    QVERIFY(!client.commCreateIdentity("Client", "cli-fp").isEmpty());
+    const QString cContact = client.commCreateContact("Server", "", "");
+    const QString cConv = client.commOpenConversation(cContact);
+    QVERIFY(!cConv.isEmpty());
+
+    const QString clientCert = QDir(dir.path()).filePath("client.pem");
+    const QString clientKey = QDir(dir.path()).filePath("client.key");
+    bool connected = false;
+    for (int attempt = 0; attempt < 3 && !connected; ++attempt) {
+        server.peerStop();
+        client.peerStop();
+        QTest::qWait(150);
+        if (!server.peerStartListenMtls(port, cert, key, ca)) { QTest::qWait(150); continue; }
+        QTest::qWait(200);
+        if (client.peerConnectMtls("127.0.0.1", port, ca, "localhost", clientCert, clientKey)) {
+            for (int i = 0; i < 400; ++i) {
+                if (server.peerState() == QStringLiteral("Connected") &&
+                    client.peerState() == QStringLiteral("Connected")) {
+                    connected = true;
+                    break;
+                }
+                if (server.peerState() == QStringLiteral("Error") ||
+                    client.peerState() == QStringLiteral("Error")) break;
+                QTest::qWait(20);
+            }
+        }
+    }
+    QVERIFY2(connected, qPrintable(client.peerError() + " / " + server.peerError()));
+    const QString serverFp = server.peerFingerprint();
+    QVERIFY(!serverFp.isEmpty());
+
+    // Server creates an offer; client imports and sends hello over live TLS.
+    const QString payload = server.pairingStartOffer(port, "127.0.0.1");
+    QVERIFY(!payload.isEmpty());
+    QVERIFY2(client.pairingAcceptPayload(payload), qPrintable(client.pairingError()));
+    QVERIFY(server.peerReceiveMessage());
+    QVERIFY(client.pairingSendHello());
+    QTRY_COMPARE_WITH_TIMEOUT(server.pairingState(), QStringLiteral("Paired"), 8000);
+    QCOMPARE(server.pairedDevices().size(), 1);
+    QCOMPARE(server.pairedDevices()[0].toMap()["fingerprint"].toString(), serverFp);
+
+    // Server revokes the device: current peer session is dropped and sending
+    // is blocked until re-verification/re-pairing.
+    const QString pairedId = server.pairedDevices()[0].toMap()["id"].toString();
+    QVERIFY(server.revokePairedDevice(pairedId));
+    QVERIFY(server.pairedDevices().isEmpty());
+    QCOMPARE(server.peerTrust(), QStringLiteral("revoked"));
+    QVERIFY(server.commSendMessage(server.commOpenConversation(sContact), "blocked").isEmpty());
+    QVERIFY(server.peerError().contains("revoked"));
+    // Re-verifying the fingerprint clears the revoked block (reachable after reconnect).
+    QVERIFY(server.verifyPeerFingerprint(serverFp));
+    QVERIFY(server.peerTrust() != QStringLiteral("revoked"));
+    server.peerDisconnect();
+    client.peerDisconnect();
+    server.lockVault();
+    client.lockVault();
+    qputenv("SECURITOR_CONFIG_DIR", prev);
 }
 
 QTEST_MAIN(ControllerTests)
