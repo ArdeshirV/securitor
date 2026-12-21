@@ -32,7 +32,7 @@
 - Vault unlock requires a non-empty password; password buffer zeroed on close/lock.
 - Optional Linux Secret Service keyring integration for remembering the vault password; in-memory copy zeroed on lock. Manual password remains available. Fallback is honest about unavailability.
 - Auto-lock: inactivity timer (configurable minutes, reset on user activity) and immediate lock when the application leaves the active state.
-- Platform-specific secure storage adapters (Android Keystore, Apple Keychain, Windows credential/DPAPI) are NOT_IMPLEMENTED (Linux-only verification).
+- Platform-specific secure storage: Linux Secret Service runtime-verified; Windows Credential Manager and Apple Keychain adapters exist in source (not compiled/linked/runtime-tested here); Android Keystore NOT_IMPLEMENTED. Linux-only verification.
 
 ## Clipboard
 - Copy/Cut in the editor and `copySecureText` place content on the OS clipboard and track ownership via `ClipboardGuard` (exact-content compare).

@@ -6,7 +6,7 @@ code paths (`secnet_transport`, `liveTransportMessagingLoopback`,
 `pairingControllerWorkflow`) but do not prove real LAN interoperability.
 
 ## Prerequisites (both devices)
-- Securitor built with `BENC_PREFIX` (BENC 2.0.0) and `SECNET_PREFIX` (libsecnet 0.2.26).
+- Securitor built with `BENC_PREFIX` (BENC 2.0.0) and `SECNET_PREFIX` (libsecnet 1.0.0).
 - Devices on the same LAN (first run), then on two different networks (second run, see "Across networks").
 - TLS certificate/key for the listener (self-signed or local CA) and the CA certificate available on the client.
 - Peer SHA-256 fingerprint exchanged out-of-band (e.g. read aloud / printed) for verification.

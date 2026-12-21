@@ -1,7 +1,7 @@
 # Threat Model (focused review, 2026-12-21)
 
 Scope: Securitor Linux implementation against currently verified dependencies
-(BENC v2.0.0, libsecnet v0.2.26, Qt 6.12.1). Not a formal certification.
+(BENC v2.0.0, libsecnet v1.0.0, Qt 6.12.1). Not a formal certification.
 
 ## Assets
 - Plaintext documents and workspace files; message bodies; vault password; ML-KEM key files; TLS private keys; pairing tokens; clipboard contents.
@@ -35,7 +35,7 @@ Scope: Securitor Linux implementation against currently verified dependencies
 - Memory zeroization of plaintext `std::string`/`std::vector` in file encryption is best-effort (pages may persist); secure erasure cannot be guaranteed on SSDs/flash (never claimed).
 - `benc_encrypt` memory API is whole-buffer: 64 MiB cap for File Encryption, 16 MiB for workspace; no streaming (B-006).
 - Clipboard content encryption workflow not implemented (only auto-clear); OS clipboard managers may retain copies.
-- Platform secure storage adapters (Windows/Android/Apple) not implemented; Linux only runtime-verified.
+- Secure storage: Linux Secret Service runtime-verified; Windows Credential Manager and Apple Keychain adapters exist in source (syntax-checked only for Windows; not compiled/linked/runtime-tested on Windows/macOS/iOS); Android Keystore not implemented. Only Linux runtime-verified.
 - Real two-device LAN/WAN validation pending (B-007); loopback only.
 - Progress reporting/cancellation for BENC memory encryption unavailable via public memory API (progress callback not invoked).
 - Auto-lock timer is an in-process QTimer; a blocked UI thread delays lock.
