@@ -354,3 +354,11 @@
 - New `largeFileTransferLoopback` (secnet_transport): 100 MiB file loopback TLS transfer, chunked write/hash, SHA-256 equal (source, destination, reported detail), max RSS 20,088 KB, 2.6 s. secnet timeout raised to 300 s.
 - New `fileEncryptionOver16MiB` (controller): 20 MiB password + hybrid ML-KEM encrypt/decrypt round-trip SHA-256 equal, max RSS 64,940 KB, 1.8 s; 65 MiB refused with no output.
 - Docs/records updated (README en/fa, BLOCKERS B-006 evidence, context).
+
+## 2026-12-21 — Stage 3: secure QR device pairing
+- Core `PairingManager`: payload `SECURITOR-PAIR|v1|host|port|token|expiry` (validated host/port/token/expiry, size cap), one-time random 128-bit token, default 120 s TTL, constant-time compare, wrong token does not consume offer, replay rejected after pairing, cancel/reject clear token, expiry state, parse rejects malformed/unknown scheme/version.
+- `PairingStoreSqlite` persists paired devices in the encrypted vault; revoke supported; cleared on lock.
+- Controller: `pairingStartOffer`, `pairingCancelOffer`, `pairingOfferPayload`, `pairingSaveQr`/`pairingImportQr` (OpenCV QR via `QrCode`), `pairingAcceptPayload`, `pairingSendHello`, `pairedDevices`, `revokePairedDevice`, `pairingState`, `pairingError`, `qrAvailable`; inbound `SECURITOR-PAIR-*` frames intercepted in `handleInboundPeerMessage` (hello/token accept->ACK/reject; ACK->paired; REJECT->rejected; malformed ignored, never chat text).
+- UI: CommunicationsPage "Device Pairing (QR / one-time token)" group (offer, payload display, QR save/import, paste payload, send hello, paired devices + revoke).
+- `QrCode` optional OpenCV (4.10 found): PNG encode with quiet zone, decode; honest unavailable fallback (text payload still works).
+- Tests: `pairingStateMachine` (core), `qrCodeRoundTrip` (core), `pairingControllerWorkflow` (controller: offer/TTL/wrong token/malformed ignore/one-time accept/replay/ACK import/persist/revoke). core_unit 47; controller_unit 34; Config A/B/C green; 0 warnings.

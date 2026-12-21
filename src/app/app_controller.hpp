@@ -12,6 +12,8 @@
 #include "securitor/core/workspace_store_sqlite.hpp"
 #include "securitor/core/document_store_sqlite.hpp"
 #include "securitor/core/clipboard_guard.hpp"
+#include "securitor/core/pairing.hpp"
+#include "securitor/core/pairing_store_sqlite.hpp"
 #include "securitor/core/secure_database.hpp"
 #include "securitor/infrastructure/secnet_transport.hpp"
 
@@ -23,6 +25,7 @@
 #include "keyring.hpp"
 #include <QString>
 #include <QVariantList>
+#include <vector>
 #include <memory>
 
 using securitor::core::Settings;
@@ -38,6 +41,9 @@ using securitor::core::CommunicationStoreSqlite;
 using securitor::core::WorkspaceStoreSqlite;
 using securitor::core::DocumentStoreSqlite;
 using securitor::core::ClipboardGuard;
+using securitor::core::PairingManager;
+using securitor::core::PairedDevice;
+using securitor::core::PairingStoreSqlite;
 using securitor::core::SecureDatabase;
 using securitor::infrastructure::SecnetTransport;
 
@@ -231,6 +237,19 @@ public:
     Q_INVOKABLE bool peerConnectPinned(const QString &host, int port, const QString &caFile,
                                        const QString &serverName, const QString &pinnedFingerprint);
     Q_INVOKABLE QString pairingCode() const;
+    // Secure QR pairing (short-lived one-time token over TLS; no long-term secrets in payload).
+    Q_INVOKABLE QString pairingStartOffer(int port, const QString &hostOverride);
+    Q_INVOKABLE void pairingCancelOffer();
+    Q_INVOKABLE QString pairingOfferPayload() const { return QString::fromStdString(pairing_.payload()); }
+    Q_INVOKABLE bool pairingSaveQr(const QString &imagePath);
+    Q_INVOKABLE bool pairingImportQr(const QString &imagePath);
+    Q_INVOKABLE bool pairingAcceptPayload(const QString &payload);
+    Q_INVOKABLE bool pairingSendHello();
+    Q_INVOKABLE QVariantList pairedDevices() const;
+    Q_INVOKABLE bool revokePairedDevice(const QString &id);
+    Q_INVOKABLE QString pairingState() const;
+    QString pairingError() const { return pairingError_; }
+    bool qrAvailable() const;
     Q_INVOKABLE bool peerSend(const QString &text);
     Q_INVOKABLE bool peerReceiveMessage();
     void handleInboundPeerMessage(const QString &text);
@@ -349,4 +368,9 @@ private:
     uint16_t lastConnectPort_ = 0;
     securitor::infrastructure::SecnetTlsParams lastConnectTls_;
     bool hadLastConnect_ = false;
+    PairingManager pairing_;
+    std::unique_ptr<PairingStoreSqlite> pairingStore_;
+    std::vector<PairedDevice> pairedDevices_;
+    QString pairingError_;
+    void savePairingDevices();
 };

@@ -93,6 +93,7 @@ private slots:
     void liveTransportMessagingLoopback();
     void mlkemKeyFileHybridWorkflow();
     void fileEncryptionOver16MiB();
+    void pairingControllerWorkflow();
 };
 
 void ControllerTests::initTestCase() {
@@ -1250,6 +1251,97 @@ void ControllerTests::fileEncryptionOver16MiB() {
     const QString refused = dir.filePath("too-big.bcb");
     QVERIFY(!c.encryptFileTo(tooBig, refused, "large-pw", false));
     QVERIFY(!QFile::exists(refused));
+}
+
+void ControllerTests::pairingControllerWorkflow() {
+    if (infrastructure::BencAdapter::capabilities().memoryApi
+        != infrastructure::EncryptionAvailability::Available) {
+        QSKIP("BENC content encryption unavailable (not configured)");
+    }
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QByteArray prev = qgetenv("SECURITOR_CONFIG_DIR");
+    qputenv("SECURITOR_CONFIG_DIR", dir.filePath("host").toUtf8());
+    QVERIFY(QDir().mkpath(dir.filePath("host")));
+    QVERIFY(QDir().mkpath(dir.filePath("guest")));
+    QString payload;
+    {
+        AppController host;
+        QVERIFY2(host.unlockVault("host-pw"), qPrintable(host.vaultError()));
+        // QR save requires an offer payload.
+        QVERIFY(!host.pairingSaveQr(dir.filePath("none.png")));
+        payload = host.pairingStartOffer(47888, "192.168.1.20");
+        QVERIFY(!payload.isEmpty());
+        QCOMPARE(host.pairingState(), QStringLiteral("OfferActive"));
+        QVERIFY(!payload.contains("password", Qt::CaseInsensitive));
+        const QString token = payload.section('|', 4, 4);
+        QCOMPARE(token.size(), 32);
+        // Expiry encoded 120s ahead.
+        const qint64 now = QDateTime::currentSecsSinceEpoch();
+        const qint64 exp = payload.section('|', 5, 5).toLongLong();
+        QVERIFY(exp >= now + 100 && exp <= now + 125);
+
+        // QR encode/decode round-trip (when OpenCV QR is available).
+        if (host.qrAvailable()) {
+            const QString qrPath = dir.filePath("pair.png");
+            QVERIFY2(host.pairingSaveQr(qrPath), qPrintable(host.pairingError()));
+            QVERIFY(QFile::exists(qrPath));
+            AppController guest;
+            QVERIFY2(guest.pairingImportQr(qrPath), qPrintable(guest.pairingError()));
+            QCOMPARE(guest.pairingState(), QStringLiteral("Imported"));
+            QCOMPARE(guest.pairingOfferPayload(), payload);
+        }
+
+        // Wrong token rejected and does not consume the offer.
+        host.peerInjectMessageForTest(QStringLiteral("SECURITOR-PAIR-HELLO|v1|ffffffffffffffffffffffffffffffff"));
+        QCOMPARE(host.pairingState(), QStringLiteral("OfferActive"));
+        // Host ignores malformed pairing frames without chat injection.
+        const int before = host.peerMessages().size();
+        host.peerInjectMessageForTest(QStringLiteral("SECURITOR-PAIR-BOGUS|v1|whatever"));
+        QCOMPARE(host.peerMessages().size(), before);
+
+        // Correct token accepted once -> paired device persisted.
+        host.peerInjectMessageForTest(QStringLiteral("SECURITOR-PAIR-HELLO|v1|") + token);
+        QCOMPARE(host.pairingState(), QStringLiteral("Paired"));
+        QCOMPARE(host.pairedDevices().size(), 1);
+        QCOMPARE(host.pairedDevices()[0].toMap()["endpoint"].toString(),
+                 QStringLiteral("192.168.1.20:47888"));
+        // Replay of the same hello after pairing is ignored (no duplicate device).
+        host.peerInjectMessageForTest(QStringLiteral("SECURITOR-PAIR-HELLO|v1|") + token);
+        QCOMPARE(host.pairedDevices().size(), 1);
+        host.lockVault();
+    }
+    // Paired device persists in the encrypted vault.
+    qputenv("SECURITOR_CONFIG_DIR", dir.filePath("guest").toUtf8());
+    {
+        AppController guest;
+        QVERIFY2(guest.unlockVault("guest-pw"), qPrintable(guest.vaultError()));
+        QVERIFY2(guest.pairingAcceptPayload(payload), qPrintable(guest.pairingError()));
+        QCOMPARE(guest.pairingState(), QStringLiteral("Imported"));
+        guest.peerInjectMessageForTest(QStringLiteral("SECURITOR-PAIR-ACK|v1"));
+        QCOMPARE(guest.pairingState(), QStringLiteral("Paired"));
+        QCOMPARE(guest.pairedDevices().size(), 1);
+        // Revoke removes the paired device.
+        const QString id = guest.pairedDevices()[0].toMap()["id"].toString();
+        QVERIFY(guest.revokePairedDevice(id));
+        QVERIFY(guest.pairedDevices().isEmpty());
+        QVERIFY(!guest.revokePairedDevice(id));
+        // Peer direct reject of unknown payload.
+        QVERIFY(!guest.pairingAcceptPayload("garbage"));
+        QCOMPARE(guest.pairingState(), QStringLiteral("Rejected"));
+        guest.lockVault();
+    }
+    qputenv("SECURITOR_CONFIG_DIR", dir.filePath("host").toUtf8());
+    {
+        AppController host;
+        QVERIFY2(host.unlockVault("host-pw"), qPrintable(host.vaultError()));
+        QCOMPARE(host.pairedDevices().size(), 1);
+        const QString id = host.pairedDevices()[0].toMap()["id"].toString();
+        QVERIFY(host.revokePairedDevice(id));
+        QVERIFY(host.pairedDevices().isEmpty());
+        host.lockVault();
+    }
+    qputenv("SECURITOR_CONFIG_DIR", prev);
 }
 
 QTEST_MAIN(ControllerTests)

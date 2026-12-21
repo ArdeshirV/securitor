@@ -12,6 +12,6 @@
 | I-06 | P2 | Clipboard ownership tracking: editor Ctrl+C/X via `copySecureText`, external change releases ownership/cancels timer, clear on lock. | CLOSED |
 | I-07 | P2 | libsecnet CMake package target `secnet::secnet` now preferred (verified 0.1.1), legacy fallback retained. | CLOSED |
 | I-08 | P2 | Editor encoding selection implemented (UTF-8/UTF-16LE/BE/Latin-1 detect + save + lossless guard). | CLOSED |
-| I-09 | P2 | Fingerprint confirmation + reconnect + pinned connect + pairing code implemented; QR device pairing not implemented. | PARTIAL |
+| I-09 | P2 | Fingerprint confirmation + reconnect + pinned connect + pairing code + secure QR pairing (one-time token, expiry, replay prevention, persistence, revoke, OpenCV QR) implemented. | CLOSED |
 
 | I-11 | P2 | Linux keyring (Secret Service) integration for vault password. | RESOLVED |

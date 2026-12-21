@@ -196,6 +196,115 @@ Page {
 
         GroupBox {
             Layout.fillWidth: true
+            title: "Device Pairing (QR / one-time token)"
+            ColumnLayout {
+                anchors.fill: parent
+                spacing: 6
+                Label {
+                    text: "State: " + app.pairingState + (app.pairingError.length > 0 ? " — " + app.pairingError : "")
+                    wrapMode: Text.WordWrap
+                    Layout.fillWidth: true
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    TextField {
+                        id: pairPortField
+                        Layout.preferredWidth: 90
+                        placeholderText: "Port"
+                        font.pixelSize: app.fontSize
+                    }
+                    TextField {
+                        id: pairHostField
+                        Layout.fillWidth: true
+                        placeholderText: "Advertised host (e.g. 192.168.1.20)"
+                        font.pixelSize: app.fontSize
+                    }
+                    AppButton {
+                        text: "Create Pairing Offer"
+                        onClicked: app.pairingStartOffer(parseInt(pairPortField.text), pairHostField.text)
+                    }
+                    AppButton { text: "Cancel"; onClicked: app.pairingCancelOffer() }
+                }
+                Label {
+                    visible: app.pairingOfferPayload().length > 0
+                    text: app.pairingOfferPayload()
+                    wrapMode: Text.WrapAnywhere
+                    font.family: "monospace"
+                    font.pixelSize: Math.max(9, app.fontSize - 2)
+                    Layout.fillWidth: true
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    TextField {
+                        id: pairQrPathField
+                        Layout.fillWidth: true
+                        placeholderText: "QR image path (.png)"
+                        font.pixelSize: app.fontSize
+                    }
+                    AppButton {
+                        text: "Save QR"
+                        enabled: app.pairingOfferPayload().length > 0 && app.qrAvailable
+                        onClicked: app.pairingSaveQr(pairQrPathField.text)
+                    }
+                    AppButton {
+                        text: "Import QR"
+                        enabled: app.qrAvailable
+                        onClicked: app.pairingImportQr(pairQrPathField.text)
+                    }
+                }
+                Label {
+                    visible: !app.qrAvailable
+                    text: "QR image encode/decode unavailable (OpenCV not built in); paste the pairing payload below instead."
+                    wrapMode: Text.WordWrap
+                    Layout.fillWidth: true
+                }
+                TextField {
+                    id: pairPayloadField
+                    Layout.fillWidth: true
+                    placeholderText: "Paste scanned pairing payload (SECURITOR-PAIR|v1|...)"
+                    font.pixelSize: app.fontSize
+                }
+                RowLayout {
+                    spacing: 6
+                    AppButton {
+                        text: "Use Payload"
+                        enabled: pairPayloadField.text.length > 0
+                        onClicked: app.pairingAcceptPayload(pairPayloadField.text)
+                    }
+                    AppButton {
+                        text: "Send Pairing Hello"
+                        enabled: app.pairingState === "Imported" && app.peerState === "Connected"
+                        onClicked: app.pairingSendHello()
+                    }
+                }
+                Label { text: "Paired devices"; font.bold: true }
+                ListView {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 90
+                    clip: true
+                    model: app.pairedDevices
+                    delegate: RowLayout {
+                        width: ListView.view.width
+                        spacing: 6
+                        Label {
+                            Layout.fillWidth: true
+                            text: modelData.endpoint + "  " + modelData.fingerprint
+                            elide: Text.ElideMiddle
+                            font.pixelSize: app.fontSize
+                        }
+                        AppButton {
+                            text: "Revoke"
+                            onClicked: app.revokePairedDevice(modelData.id)
+                        }
+                    }
+                }
+            }
+        }
+
+        GroupBox {
+            Layout.fillWidth: true
             title: "LAN Discovery (libsecnet SNPD, not authentication)"
             ColumnLayout {
                 anchors.fill: parent

@@ -206,3 +206,9 @@ Result: PASS 2/2
 - `largeFileTransferLoopback` (secnet_transport): PASS — 100 MiB TLS loopback file transfer, SHA-256 equal; max RSS 20,088 KB; 2.6 s.
 - `fileEncryptionOver16MiB` (controller): PASS — 20 MiB password + hybrid ML-KEM encrypt/decrypt, SHA-256 equal; 65 MiB refused (no output); max RSS 64,940 KB.
 - Config C (BENC 2.0.0 + secnet 0.2.26): CTest 4/4; secnet_transport 9 cases; controller_unit 33.
+
+## 2026-12-21 (Stage 3 QR pairing)
+- `pairingStateMachine` (core_unit): PASS — payload validation, token verify/replay/expiry/cancel/reject, one-time semantics.
+- `qrCodeRoundTrip` (core_unit): PASS — OpenCV QR PNG encode/decode round-trip, malformed input rejection.
+- `pairingControllerWorkflow` (controller_unit): PASS — offer TTL, QR save/import, wrong/malformed token ignored, one-time accept, ACK pairing, vault persistence, revoke.
+- Config A 3/3; B 3/3; C 4/4 (core 47, controller 34, secnet 9, smoke); 0 warnings.

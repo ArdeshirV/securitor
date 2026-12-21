@@ -66,7 +66,7 @@ Packages include `bin/securitor`, desktop entry (`share/applications/securitor.d
 - Files above 16 MiB in the encrypted workspace are refused (no BENC streaming API; B-006); File Encryption (password and hybrid) supports files up to the 64 MiB in-memory cap with whole-file buffering (20 MiB round-trip verified; 65 MiB refused). libsecnet file transfer streams large files (100 MiB loopback verified, ~20 MB RSS).
 - Only Linux is built and runtime-tested; Windows/Android/macOS/iOS adapters and packaging are not implemented.
 - libsecnet discovery and relay are wired and loopback-verified only; real LAN/WAN and physical two-device validation are not performed.
-- QR device pairing is not implemented.
+- QR device pairing is implemented with a short-lived one-time token payload (`SECURITOR-PAIR|v1|host|port|token|expiry`, 120 s TTL, no long-term secrets) exchanged over the TLS session, explicit peer confirmation, replay/duplicate prevention, vault-persisted paired devices with revoke, and optional OpenCV QR image encode/decode (text payload paste works without OpenCV). Real two-device physical validation pending.
 
 ## License
 Apache-2.0. See `LICENSE`.

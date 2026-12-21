@@ -40,6 +40,8 @@ add_library(securitor_core STATIC
   src/core/workspace_model.cpp
   src/core/workspace_store_sqlite.cpp
   src/core/communication_model.cpp
+  src/core/pairing.cpp
+  src/core/pairing_store_sqlite.cpp
   src/core/sms_payload.cpp
   src/core/rtf_converter.cpp
   src/core/recent_files.cpp
@@ -48,6 +50,7 @@ add_library(securitor_core STATIC
   src/infrastructure/secnet_transport.cpp
   src/infrastructure/file_encryption.cpp
   src/infrastructure/file_store.cpp
+  src/infrastructure/qr_code.cpp
 )
 target_include_directories(securitor_core PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
@@ -58,6 +61,19 @@ if(MSVC)
   target_compile_options(securitor_core PRIVATE /W4)
 else()
   target_compile_options(securitor_core PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+# Optional OpenCV QR support for pairing QR image encode/decode.
+option(SECURITOR_WITH_OPENCV_QR "Enable OpenCV QR encode/decode when OpenCV is installed" ON)
+if(SECURITOR_WITH_OPENCV_QR)
+  find_package(OpenCV QUIET COMPONENTS core imgproc imgcodecs objdetect)
+  if(OpenCV_FOUND)
+    target_compile_definitions(securitor_core PUBLIC SECURITOR_HAVE_OPENCV_QR=1)
+    target_link_libraries(securitor_core PUBLIC opencv_core opencv_imgproc opencv_imgcodecs opencv_objdetect)
+    message(STATUS "Found OpenCV ${OpenCV_VERSION}: QR encode/decode enabled")
+  else()
+    message(STATUS "OpenCV not found: QR encode/decode unavailable (pairing payload still works via text)")
+  endif()
 endif()
 
 # Preferred: official libsecnet CMake package target (secnet::secnet).

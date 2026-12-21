@@ -14,6 +14,7 @@ using securitor::infrastructure::SecnetTlsParams;
 #include "securitor/infrastructure/file_store.hpp"
 #include "securitor/infrastructure/file_encryption.hpp"
 #include "securitor/infrastructure/secnet_adapter.hpp"
+#include "securitor/infrastructure/qr_code.hpp"
 #include "securitor/infrastructure/secnet_transport.hpp"
 
 #include <QDir>
@@ -23,6 +24,8 @@ using securitor::infrastructure::SecnetTlsParams;
 #include <QStandardPaths>
 #include <QClipboard>
 #include <QGuiApplication>
+#include <QRandomGenerator>
+#include <QUuid>
 
 namespace {
 
@@ -193,6 +196,80 @@ AppController::AppController(QObject *parent)
 }
 
 void AppController::handleInboundPeerMessage(const QString &text) {
+    if (text.startsWith(QStringLiteral("SECURITOR-PAIR-"))) {
+        const QString frame = text;
+        const int64_t now = QDateTime::currentSecsSinceEpoch();
+        if (frame.startsWith(QStringLiteral("SECURITOR-PAIR-HELLO|v1|"))) {
+            const std::string token = frame.mid(QStringLiteral("SECURITOR-PAIR-HELLO|v1|").size()).trimmed().toStdString();
+            std::string err;
+            if (pairing_.stateAt(now) == PairingManager::State::OfferActive &&
+                pairing_.acceptToken(token, now, &err)) {
+                pairing_.markPaired(now);
+                pairingError_.clear();
+                const QString fp = peerFingerprint_;
+                PairedDevice d;
+                d.id = QUuid::createUuid().toString(QUuid::WithoutBraces).toStdString();
+                d.name = fp.left(12).toStdString();
+                d.endpoint = (QString::fromStdString(pairing_.host()) + ":" +
+                              QString::number(pairing_.port())).toStdString();
+                d.fingerprint = fp.toStdString();
+                d.pairedAt = now;
+                // Replace any prior record for the same fingerprint.
+                pairedDevices_.erase(std::remove_if(pairedDevices_.begin(), pairedDevices_.end(),
+                    [&](const PairedDevice &p) { return !fp.isEmpty() && p.fingerprint == d.fingerprint; }),
+                    pairedDevices_.end());
+                pairedDevices_.push_back(d);
+                savePairingDevices();
+                std::string terr;
+                if (peerState_ == QStringLiteral("Connected")) transport_.sendMessage("SECURITOR-PAIR-ACK|v1", &terr);
+                setStatus(tr("Device paired"));
+                emit peerChanged();
+            } else {
+                if (pairingError_.isEmpty()) pairingError_ = QString::fromStdString(err);
+                std::string terr;
+                if (peerState_ == QStringLiteral("Connected"))
+                    transport_.sendMessage("SECURITOR-PAIR-REJECT|v1|" +
+                                               (err.empty() ? std::string("rejected") : err), &terr);
+                emit peerChanged();
+            }
+            return;
+        }
+        if (frame == QStringLiteral("SECURITOR-PAIR-ACK|v1")) {
+            if (pairing_.state() == PairingManager::State::AwaitingPeer ||
+                pairing_.state() == PairingManager::State::Imported) {
+                pairing_.markPaired(now);
+                if (pairing_.state() == PairingManager::State::Paired) {
+                    pairingError_.clear();
+                    const QString fp = peerFingerprint_;
+                    PairedDevice d;
+                    d.id = QUuid::createUuid().toString(QUuid::WithoutBraces).toStdString();
+                    d.name = fp.left(12).toStdString();
+                    d.endpoint = (QString::fromStdString(pairing_.host()) + ":" +
+                                  QString::number(pairing_.port())).toStdString();
+                    d.fingerprint = fp.toStdString();
+                    d.pairedAt = now;
+                    pairedDevices_.erase(std::remove_if(pairedDevices_.begin(), pairedDevices_.end(),
+                        [&](const PairedDevice &p) { return !fp.isEmpty() && p.fingerprint == d.fingerprint; }),
+                        pairedDevices_.end());
+                    pairedDevices_.push_back(d);
+                    savePairingDevices();
+                    setStatus(tr("Device paired"));
+                } else {
+                    pairingError_ = tr("Pairing expired before confirmation");
+                }
+                emit peerChanged();
+            }
+            return;
+        }
+        if (frame.startsWith(QStringLiteral("SECURITOR-PAIR-REJECT|v1|"))) {
+            pairing_.reject(now);
+            pairingError_ = tr("Peer rejected pairing: %1")
+                                .arg(frame.mid(QStringLiteral("SECURITOR-PAIR-REJECT|v1|").size()));
+            emit peerChanged();
+            return;
+        }
+        return; // unknown protocol frame: ignore, never surface as chat text
+    }
     QVariantMap m;
     m["type"] = "in";
     m["text"] = text;
@@ -330,6 +407,158 @@ QString AppController::pairingCode() const {
         out += fp.mid(i, 4);
     }
     return out;
+}
+
+QString AppController::pairingStartOffer(int port, const QString &hostOverride) {
+    const int64_t now = QDateTime::currentSecsSinceEpoch();
+    const quint64 hi = QRandomGenerator::system()->generate64();
+    const quint64 lo = QRandomGenerator::system()->generate64();
+    const QString token = QString("%1%2").arg(hi, 16, 16, QLatin1Char('0'))
+                                        .arg(lo, 16, 16, QLatin1Char('0'));
+    QString host = hostOverride.trimmed();
+    if (host.isEmpty()) host = lastConnectHost_;
+    if (host.isEmpty() || host == QStringLiteral("127.0.0.1") || host == QStringLiteral("localhost"))
+        host = QStringLiteral("127.0.0.1");
+    if (!pairing_.createOffer(host.toStdString(), port, token.toStdString(), now)) {
+        pairingError_ = tr("Cannot create pairing offer (invalid host/port)");
+        emit peerChanged();
+        return {};
+    }
+    pairingError_.clear();
+    emit peerChanged();
+    return QString::fromStdString(pairing_.payload());
+}
+
+void AppController::pairingCancelOffer() {
+    pairing_.cancelOffer();
+    pairingError_.clear();
+    emit peerChanged();
+}
+
+bool AppController::pairingSaveQr(const QString &imagePath) {
+    if (!infrastructure::QrCode::available()) {
+        pairingError_ = QString::fromStdString(infrastructure::QrCode::unavailableReason());
+        emit peerChanged();
+        return false;
+    }
+    std::string err;
+    if (!infrastructure::QrCode::encodePng(pairing_.payload(), imagePath.toStdString(), &err)) {
+        pairingError_ = QString::fromStdString(err);
+        emit peerChanged();
+        return false;
+    }
+    pairingError_.clear();
+    emit peerChanged();
+    return true;
+}
+
+bool AppController::pairingImportQr(const QString &imagePath) {
+    if (!infrastructure::QrCode::available()) {
+        pairingError_ = QString::fromStdString(infrastructure::QrCode::unavailableReason());
+        emit peerChanged();
+        return false;
+    }
+    std::string text, err;
+    if (!infrastructure::QrCode::decodeImage(imagePath.toStdString(), &text, &err)) {
+        pairingError_ = QString::fromStdString(err);
+        emit peerChanged();
+        return false;
+    }
+    return pairingAcceptPayload(QString::fromStdString(text));
+}
+
+bool AppController::pairingAcceptPayload(const QString &payload) {
+    const int64_t now = QDateTime::currentSecsSinceEpoch();
+    std::string err;
+    if (!pairing_.importPayload(payload.trimmed().toStdString(), now, &err)) {
+        pairingError_ = QString::fromStdString(err);
+        emit peerChanged();
+        return false;
+    }
+    pairingError_.clear();
+    emit peerChanged();
+    return true;
+}
+
+bool AppController::pairingSendHello() {
+    if (pairing_.state() != PairingManager::State::Imported) {
+        pairingError_ = tr("No valid imported pairing payload");
+        emit peerChanged();
+        return false;
+    }
+    if (peerState_ != QStringLiteral("Connected")) {
+        pairingError_ = tr("Not connected to the pairing peer");
+        emit peerChanged();
+        return false;
+    }
+    std::string err;
+    if (!transport_.sendMessage("SECURITOR-PAIR-HELLO|v1|" + pairing_.token(), &err)) {
+        pairingError_ = QString::fromStdString(err);
+        emit peerChanged();
+        return false;
+    }
+    pairingError_.clear();
+    emit peerChanged();
+    return true;
+}
+
+QVariantList AppController::pairedDevices() const {
+    QVariantList out;
+    for (const auto &d : pairedDevices_) {
+        QVariantMap m;
+        m["id"] = QString::fromStdString(d.id);
+        m["name"] = QString::fromStdString(d.name);
+        m["endpoint"] = QString::fromStdString(d.endpoint);
+        m["fingerprint"] = QString::fromStdString(d.fingerprint);
+        m["pairedAt"] = static_cast<qlonglong>(d.pairedAt);
+        out.append(m);
+    }
+    return out;
+}
+
+bool AppController::revokePairedDevice(const QString &id) {
+    const auto it = std::remove_if(pairedDevices_.begin(), pairedDevices_.end(),
+        [&](const PairedDevice &p) { return p.id == id.toStdString(); });
+    if (it == pairedDevices_.end()) {
+        pairingError_ = tr("Paired device not found");
+        emit peerChanged();
+        return false;
+    }
+    pairedDevices_.erase(it, pairedDevices_.end());
+    savePairingDevices();
+    pairingError_.clear();
+    emit peerChanged();
+    return true;
+}
+
+QString AppController::pairingState() const {
+    switch (pairing_.state()) {
+    case PairingManager::State::Idle: return QStringLiteral("Idle");
+    case PairingManager::State::OfferActive: return QStringLiteral("OfferActive");
+    case PairingManager::State::Imported: return QStringLiteral("Imported");
+    case PairingManager::State::AwaitingPeer: return QStringLiteral("AwaitingPeer");
+    case PairingManager::State::Paired: return QStringLiteral("Paired");
+    case PairingManager::State::Expired: return QStringLiteral("Expired");
+    case PairingManager::State::Rejected: return QStringLiteral("Rejected");
+    case PairingManager::State::Cancelled: return QStringLiteral("Cancelled");
+    }
+    return QStringLiteral("Unknown");
+}
+
+bool AppController::qrAvailable() const {
+    return infrastructure::QrCode::available();
+}
+
+void AppController::savePairingDevices() {
+    if (!pairingStore_) return;
+    std::string err;
+    if (!pairingStore_->save(pairedDevices_, &err)) {
+        qWarning() << "Paired device save failed:" << QString::fromStdString(err);
+        return;
+    }
+    if (!vault_.persist(&err)) {
+        qWarning() << "Vault persist failed:" << QString::fromStdString(err);
+    }
 }
 
 bool AppController::peerSend(const QString &text) {
@@ -952,6 +1181,7 @@ bool AppController::unlockVault(const QString &password) {
     commStore_ = std::make_unique<CommunicationStoreSqlite>(vault_.db());
     workspaceStore_ = std::make_unique<WorkspaceStoreSqlite>(vault_.db());
     documentStore_ = std::make_unique<DocumentStoreSqlite>(vault_.db());
+    pairingStore_ = std::make_unique<PairingStoreSqlite>(vault_.db());
     if (!settingsStore_->initialize(&err)) {
         vaultError_ = QString::fromStdString(err);
         lockVault();
@@ -965,6 +1195,9 @@ bool AppController::unlockVault(const QString &password) {
     commStore_->load(&comm_, &err);
     workspaceStore_->initialize(&err);
     documentStore_->initialize(&err);
+    pairingStore_->initialize(&err);
+    pairedDevices_.clear();
+    pairingStore_->load(&pairedDevices_, &err);
     if (workspaceStore_->load(&workspace_, &err)) {
         if (const auto *root = workspace_.root()) workspaceFolderId_ = root->id;
     }
@@ -1073,6 +1306,10 @@ void AppController::lockVault() {
     commStore_.reset();
     workspaceStore_.reset();
     documentStore_.reset();
+    pairingStore_.reset();
+    pairedDevices_.clear();
+    pairing_ = PairingManager();
+    pairingError_.clear();
     vaultDocumentId_.clear();
     workspaceFileId_.clear();
     recentFilesCache_.clear();

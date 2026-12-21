@@ -12,6 +12,8 @@
 #include "securitor/core/workspace_model.hpp"
 #include "securitor/core/communication_model.hpp"
 #include "securitor/core/sms_payload.hpp"
+#include "securitor/core/pairing.hpp"
+#include "securitor/infrastructure/qr_code.hpp"
 #include "securitor/infrastructure/benc_adapter.hpp"
 #include "securitor/infrastructure/file_store.hpp"
 #include "securitor/infrastructure/secnet_adapter.hpp"
@@ -56,6 +58,8 @@ private slots:
     void sqliteSqlErrorPropagates();
     void communicationModelBasics();
     void smsPayloadFragmentation();
+    void pairingStateMachine();
+    void qrCodeRoundTrip();
     void textCodecRoundTrip();
     void workspaceSnapshotRestore();
     void clipboardGuardOwnership();
@@ -1101,6 +1105,109 @@ void CoreTests::atomicWriteAndLogPermissions() {
     QCOMPARE(lp & std::filesystem::perms::group_all, std::filesystem::perms::none);
     QCOMPARE(lp & std::filesystem::perms::others_all, std::filesystem::perms::none);
 #endif
+}
+
+void CoreTests::pairingStateMachine() {
+    using core::PairingManager;
+    const std::string tok = "0123456789abcdef0123456789abcdef";
+    PairingManager host;
+    QCOMPARE(host.state(), PairingManager::State::Idle);
+    // Validation.
+    QVERIFY(!host.createOffer("", 5000, tok, 100));
+    QVERIFY(!host.createOffer("127.0.0.1", 0, tok, 100));
+    QVERIFY(!host.createOffer("127.0.0.1", 70000, tok, 100));
+    QVERIFY(!host.createOffer("127.0.0.1", 5000, "short", 100));
+    QVERIFY(!host.createOffer("127.0.0.1", 5000, tok, 100, 0));
+    QVERIFY(host.createOffer("example.local", 5001, tok, 100, 60));
+    QCOMPARE(host.state(), PairingManager::State::OfferActive);
+    const std::string payload = host.payload();
+    QVERIFY(payload.find(tok) != std::string::npos);
+
+    // Payload parse round-trip and malformed rejection.
+    std::string h; int p = 0; std::string t; int64_t exp = 0; std::string err;
+    QVERIFY(PairingManager::parsePayload(payload, &h, &p, &t, &exp, &err));
+    QCOMPARE(h, std::string("example.local"));
+    QCOMPARE(p, 5001);
+    QCOMPARE(t, tok);
+    QCOMPARE(exp, int64_t(160));
+    QVERIFY(!PairingManager::parsePayload("", &h, &p, &t, &exp, &err));
+    QVERIFY(!PairingManager::parsePayload("OTHER|v1|h|1|" + tok + "|999", &h, &p, &t, &exp, &err));
+    QVERIFY(!PairingManager::parsePayload("SECURITOR-PAIR|v2|h|1|" + tok + "|999", &h, &p, &t, &exp, &err));
+    QVERIFY(!PairingManager::parsePayload("SECURITOR-PAIR|v1|h|0|" + tok + "|999", &h, &p, &t, &exp, &err));
+    QVERIFY(!PairingManager::parsePayload("SECURITOR-PAIR|v1|h|70000|" + tok + "|999", &h, &p, &t, &exp, &err));
+    QVERIFY(!PairingManager::parsePayload("SECURITOR-PAIR|v1|h|1|bad|999", &h, &p, &t, &exp, &err));
+    QVERIFY(!PairingManager::parsePayload("SECURITOR-PAIR|v1|h|1|" + tok + "|0", &h, &p, &t, &exp, &err));
+    QVERIFY(!PairingManager::parsePayload("SECURITOR-PAIR|v1|h|1|" + tok, &h, &p, &t, &exp, &err));
+    QVERIFY(!PairingManager::parsePayload(std::string(2000, 'A'), &h, &p, &t, &exp, &err));
+
+    // Wrong token is rejected and does not consume the offer.
+    PairingManager host2;
+    QVERIFY(host2.createOffer("127.0.0.1", 5000, tok, 100, 60));
+    QVERIFY(!host2.acceptToken("ffffffffffffffffffffffffffffffff", 110, &err));
+    QVERIFY(host2.state() == PairingManager::State::OfferActive);
+    // Correct token accepted once; one-time use.
+    QVERIFY(host2.acceptToken(tok, 110, &err));
+    QCOMPARE(host2.state(), PairingManager::State::AwaitingPeer);
+    QVERIFY(!host2.acceptToken(tok, 111, &err));
+    // Replay after paired fails.
+    host2.markPaired(112);
+    QCOMPARE(host2.state(), PairingManager::State::Paired);
+    QVERIFY(!host2.acceptToken(tok, 113, &err));
+
+    // Expiry.
+    PairingManager host3;
+    QVERIFY(host3.createOffer("127.0.0.1", 5000, tok, 100, 10));
+    QVERIFY(!host3.acceptToken(tok, 111, &err));
+    QCOMPARE(host3.state(), PairingManager::State::Expired);
+    QVERIFY(err.find("expired") != std::string::npos);
+    PairingManager host4;
+    QVERIFY(host4.createOffer("127.0.0.1", 5000, tok, 100, 10));
+    QCOMPARE(host4.stateAt(111), PairingManager::State::Expired);
+
+    // Client import.
+    PairingManager client;
+    QVERIFY(client.importPayload(payload, 120, &err));
+    QCOMPARE(client.state(), PairingManager::State::Imported);
+    client.markPaired(121);
+    QCOMPARE(client.state(), PairingManager::State::Paired);
+    PairingManager expiredClient;
+    QVERIFY(!expiredClient.importPayload(payload, 161, &err));
+    QCOMPARE(expiredClient.state(), PairingManager::State::Expired);
+    QVERIFY(!expiredClient.importPayload("SECURITOR-PAIR|v1|h|1|bad|x", 100, &err));
+    QCOMPARE(expiredClient.state(), PairingManager::State::Rejected);
+
+    // Cancel and reject clear the token.
+    PairingManager host5;
+    QVERIFY(host5.createOffer("127.0.0.1", 5000, tok, 100, 60));
+    host5.cancelOffer();
+    QCOMPARE(host5.state(), PairingManager::State::Cancelled);
+    QVERIFY(host5.token().empty());
+    PairingManager client2;
+    QVERIFY(client2.importPayload(payload, 120, &err));
+    client2.reject(121);
+    QCOMPARE(client2.state(), PairingManager::State::Rejected);
+    QVERIFY(client2.token().empty());
+
+    QVERIFY(PairingManager::constantTimeEquals("abc", "abc"));
+    QVERIFY(!PairingManager::constantTimeEquals("abc", "abd"));
+    QVERIFY(!PairingManager::constantTimeEquals("abc", "ab"));
+}
+
+void CoreTests::qrCodeRoundTrip() {
+    if (!infrastructure::QrCode::available())
+        QSKIP(qPrintable(QString::fromStdString(infrastructure::QrCode::unavailableReason())));
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const std::string text = "SECURITOR-PAIR|v1|192.168.1.20|47888|0123456789abcdef0123456789abcdef|1790000000";
+    const std::string png = (dir.path() + "/pair.png").toStdString();
+    std::string err;
+    QVERIFY2(infrastructure::QrCode::encodePng(text, png, &err), err.c_str());
+    std::string decoded;
+    QVERIFY2(infrastructure::QrCode::decodeImage(png, &decoded, &err), err.c_str());
+    QCOMPARE(decoded, text);
+    // Malformed input fails honestly.
+    QVERIFY(!infrastructure::QrCode::encodePng("", (dir.path() + "/empty.png").toStdString(), &err));
+    QVERIFY(!infrastructure::QrCode::decodeImage((dir.path() + "/missing.png").toStdString(), &decoded, &err));
 }
 
 QTEST_APPLESS_MAIN(CoreTests)

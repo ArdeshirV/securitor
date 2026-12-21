@@ -31,3 +31,4 @@
 
 ## B-007 — Real two-device LAN validation pending (environment)
 - No second physical device/network available in this environment. Automated loopback integration tests and documented manual validation procedure provided; physical validation not performed.
+- Manual procedure: on device A unlock vault, start listener (cert/key), create pairing offer (advertised LAN host + port), save QR; on device B unlock vault, connect to A (CA cert, verify fingerprint out-of-band), import QR or paste payload, "Send Pairing Hello"; A confirms paired; verify chat message + retry + reconnect + file transfer; revoke on either side; repeat across two networks.

@@ -46,6 +46,12 @@
 - Peer identity: certificate fingerprint display, verify workflow, pinned-connection mismatch rejection, authenticated relay (wrong secret rejected). Self-signed test PKI used in loopback tests; production PKI provisioning is pending.
 - SMS payload layer (`SmsPayload`) handles fragmentation/CRC/duplicate/missing/corruption detection; encrypted payload production and OS SMS bridge are NOT_IMPLEMENTED.
 
+## Device pairing
+- Pairing payload `SECURITOR-PAIR|v1|host|port|token|expiry` contains only endpoint and a short-lived (default 120 s) one-time random 128-bit token; no passwords, private keys or long-term secrets.
+- The token is exchanged as a protocol frame over the established TLS session (intercepted before chat handling, never surfaced as chat text); a valid token is consumed on first use, wrong tokens do not consume the offer, expired/replayed/malformed payloads are rejected.
+- Identity is bound by the TLS peer certificate fingerprint shown to the user; completed pairings are persisted in the encrypted vault with revoke support. QR image encode/decode uses OpenCV when available; fallback is manual payload entry.
+- Physical two-device validation is pending (B-007).
+
 ## Current state
 Security-relevant features implemented and tested on Linux: encrypted vault, BENC-sealed workspace content, keyring, auto-lock, clipboard ownership + auto-clear, TLS transport with pinning/relay auth, owner-only file permissions, encrypted message/document persistence with failure-injection rollback.
 NOT verified or unavailable: FIPS 203 ML-KEM (B-004), real LAN/WAN multi-device deployment, QR pairing, Windows/Android/macOS/iOS platform adapters and packaging, BENC streaming for >16 MiB files, formal threat model / fuzzing / sanitizer pass.
