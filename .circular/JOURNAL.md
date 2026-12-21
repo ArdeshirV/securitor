@@ -411,3 +411,8 @@
 - CommunicationsPage "SMS Payload (.bct, BENC text container)" group: encrypt-to-fragments, fragment text area, reassemble & decrypt with explicit "confirm before sending; OS SMS sending not implemented" note.
 - Test `smsBctPayloadWorkflow`: round-trip unicode, fragment prefix/size/no plaintext leak, wrong password, duplicate, missing, corrupted fragment, empty inputs. Configuration A/B still green.
 - OS SMS bridge remains NOT_IMPLEMENTED (platform mobile APIs/permissions unavailable); classified DEFERRED.
+
+## 2026-12-21 — Stage K: sanitizers, packaging, install verification (libsecnet 0.3.2)
+- Full Config C (BENC 2.0.0 + libsecnet 0.3.2 + OpenCV) Debug ASan/UBSan: build PASS; CTest 4/4 (core 48, controller 35, secnet 12, smoke) with no sanitizer reports (`ASAN_OPTIONS=detect_leaks=0`).
+- TSan Config A: build PASS; reported races are inside uninstrumented third-party libs (Qt6Core/Qt6Qml/libdbus); no Securitor source frame as racy. TSan run not clean -> not claimed as passing; recorded as tooling limitation.
+- CPack TGZ+DEB generated from Config C; `cmake --install` to `/tmp/sec-inst2`; installed binary `--smoke` PASS (needs Qt and libsecnet shared libraries on LD_LIBRARY_PATH; BENC static).

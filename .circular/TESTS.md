@@ -243,3 +243,8 @@ Result: PASS 2/2
 
 ## 2026-12-21 (SMS .bct payload)
 - `smsBctPayloadWorkflow`: PASS — encrypt-to-fragments round-trip, fragment invariants, wrong password/duplicate/missing/corrupt rejection, empty input refusal.
+
+## 2026-12-21 (Stage K sanitizers + packaging with libsecnet 0.3.2)
+- Config C Debug ASan/UBSan: build PASS, CTest 4/4.
+- TSan Config A: build PASS; CTest 2/3 fail due to races inside uninstrumented Qt/libdbus; no Securitor-source race frame. NOT counted as passing.
+- CPack TGZ/DEB generated; installed binary smoke PASS.
