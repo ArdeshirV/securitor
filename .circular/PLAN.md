@@ -29,24 +29,24 @@ Statuses: NOT_STARTED / READY / IN_PROGRESS / BLOCKED / COMPLETED / CANCELLED / 
 - [COMPLETED] BENC adapter cleanup: guarded implementation, runtime version from `benc_version()`, no hardcoded version claim, no unused opts/const_cast/includes.
 - [COMPLETED] T-009a Multi-document tab session in core (`DocumentSession`) + QML tabs (core_unit + gui_smoke PASS).
 - [COMPLETED] T-009b SQLite integration into AppController (migration from TSV to SQLite, TSV→SQLite migration for recent files and settings).
-- [PARTIAL] T-010 Workspace domain model (`WorkspaceModel`) + controller wiring and `WorkspacePage` UI: in-memory browse/create folder/file/rename/delete/move/copy/search/sort/breadcrumb/size; no persistence (B-003).
+- [COMPLETED] T-010 Workspace domain model (`WorkspaceModel`) + controller wiring and `WorkspacePage` UI: browse/create folder/file/rename/delete/move/copy/search/sort/breadcrumb/size; persisted inside the encrypted vault (BENC-sealed workspace_nodes/workspace_content).
 - [COMPLETED] T-011 Recent files list (no secrets/plaintext; serialization/pin/search/remove PASS).
 - [COMPLETED] T-012 Logging/error foundation (`core::Logger`, line-sanitized, level-filtered, init in app; logger unit test PASS). Error handling via DocumentState + status messages.
 
 ## Milestone 4 — BENC Integration
-- [BLOCKED] T-013 BENC adapter + verified memory API integration: adapter wired with real API + integrity probe; BLOCKED by B-003 (upstream ChaCha20 partial-block keystream defect corrupts payloads < 64 bytes).
-- [PARTIAL] T-014 File encryption/decryption (`FileEncryption`: size limit, overwrite refusal, atomic ciphertext, direct plaintext write) implemented; runtime gated by BENC integrity probe (B-003).
-- [PARTIAL] T-015 Explicit approval workflow: `fileCryptoPreflight` + QML confirmation dialog (input/output/plaintext/overwrite) implemented; execution blocked by B-003.
+- [COMPLETED] T-013 BENC adapter migrated to BENC v2.0.0: FIPS 203 ML-KEM-512/768/1024 keygen + hybrid encrypt/decrypt, key file parse/encode, container v7 functional probe, legacy Kyber v5/v6 rejected with clear unsupported-format error (`d2c798a`; `bencMlkemHybridRoundTrip`). User-facing PQ key-file workflow (controller/UI) pending T-031.
+- [PARTIAL] T-014 File encryption/decryption (`FileEncryption`: overwrite refusal, symlink refusal, atomic ciphertext with owner-only perms, direct plaintext write) active with BENC v2.0.0 (container v7). Whole-file in-memory; 64 MiB cap; streaming/progress/cancellation blocked by B-006.
+- [COMPLETED] T-015 Explicit approval workflow: `fileCryptoPreflight` + QML confirmation dialog (input/output/plaintext/overwrite); executes via BENC v2.0.0.
 
 ## Milestone 5 — Encrypted Workspace
 - [COMPLETED] T-016 Encrypted workspace: vault hierarchy + per-file BENC-sealed content (import/open/save/delete), survives lock/unlock; 16 MiB in-memory cap documented (BENC has no streaming API).
   + [COMPLETED] T-016a Workspace metadata+content atomic transactions (saveWithContent/removeWithContent) with failure-injection rollback tests (`97276c6`, `9a3f597`): persist failure, BENC seal/unseal failure (simulated corrupt container), mid-transaction SQLite failure, recursive-delete rollback, honest delete failure reporting. Lock-during-save not reachable (all workspace ops run synchronously on the main thread; auto-lock timer cannot interleave).
-- [BLOCKED] T-017 Workspace metadata privacy (B-003). Opaque IDs implemented in model; encrypted metadata store pending.
+- [COMPLETED] T-017 Workspace metadata privacy: opaque IDs in model; all workspace node metadata and content stored inside the BENC-sealed vault snapshot (owner-only permissions).
 
 ## Milestone 6 — Document Editor
 - [PARTIAL] T-018 Document editor: TXT/Markdown/RTF open/save, multi-tab, Markdown preview, line-ending preservation, line-number gutter, tab size, wrap, font size/theme, cursor line/column, Ctrl+S/Ctrl+F shortcuts, undo/redo buttons, binary-file rejection; RTF save-state/destination parsing fixed (F-002/F-003). Encoding selection and advanced RTF formatting pending.
 - [COMPLETED] T-019 Search/replace UI with flags; go-to-line, line-number gutter, cursor tracking; current-match highlighting; find-wrap; multi-match finding (`findAll`/`findAllMatches`); Find Next/Previous advance from current match (F-004); zero-length regex termination (F-005).
-- [NOT_STARTED] T-020 Encrypted save/recovery policy (depends T-013).
+- [PARTIAL] T-020 Documents saved to vault (`saveDocumentToVault`, `openVaultDocument`, `removeVaultDocument`) and workspace file save/open encrypted; explicit save, no plaintext autosave/crash recovery; automatic crash recovery NOT_IMPLEMENTED.
 
 ## Milestone 7 — libsecnet Integration
 - [COMPLETED] T-021 libsecnet adapter: `SecnetAdapter::status()` reports linked capabilities; `SecnetTransport` implements real libsecnet usage (context lifecycle, TLS 1.3, session, framed messages, framed file transfer) on a worker thread with UI-thread event queue. Loopback verified.
@@ -55,7 +55,7 @@ Statuses: NOT_STARTED / READY / IN_PROGRESS / BLOCKED / COMPLETED / CANCELLED / 
 ## Milestone 8-9 — Communication Core, P2P and File Transfer
 - [PARTIAL] T-023 Communication core: `CommunicationModel` wired into `AppController` + CommunicationsPage; identities/contacts/conversations and message bodies persisted inside the encrypted vault (BENC-sealed); transport messaging integrated (`handleInboundPeerMessage` persists inbound frames into active conversation; `commSendMessage` sends via transport when Connected, stays Queued offline, Failed on transport error; never reports false delivery). Test `commTransportMessageIntegration` + `liveTransportMessagingLoopback` (real two-controller TLS loopback: client Sent, server Delivered persisted, restore after lock/unlock). `commRetryMessage` resends Failed/Queued outgoing messages over a connected session (honest refusal offline/already-sent/unknown); CommunicationsPage shows message state and Retry button.
 - [PARTIAL] T-024 P2P: loopback TLS session + messaging + file transfer verified; peer fingerprint shown + verification workflow + reconnect; LAN discovery + relay wired (loopback verified); LAN/WAN NOT TESTED.
-- [PARTIAL] T-025 SMS payload layer: Qt-free `SmsPayload` fragmentation/reassembly (header, sequence, CRC32, duplicate/missing/corruption detection) + tests. Encrypted .bct payload production blocked by B-003; OS SMS bridge not implemented.
+- [PARTIAL] T-025 SMS payload layer: Qt-free `SmsPayload` fragmentation/reassembly (header, sequence, CRC32, duplicate/missing/corruption detection) + tests. Encrypted .bct payload production not wired; OS SMS bridge not implemented.
 
 ## Milestone 10 — Mobile Integration
 - [NOT_STARTED] T-026 Android adapter: Keystore, file access, clipboard, notifications, lifecycle, permissions.

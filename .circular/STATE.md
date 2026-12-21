@@ -2,20 +2,33 @@
 
 - Version: 0.1.0 (unreleased)
 - Branch: main
-- Stage: Milestone 1/2 foundation complete, Milestone 6 in progress; code-review remediation (F-001..F-008) complete.
-- Implemented (source): workspace controller + `WorkspacePage` UI (in-memory browse/create/rename/delete/search/sort/breadcrumb/size; no persistence), `CommunicationModel` (identities, contacts, conversations, messages, offline queue, ack/cancel/attachments), `SmsPayload` (fragment/reassemble, CRC32, missing/duplicate/corrupt detection, out-of-order), cursor line/column tracking, `WorkspaceModel` (Qt-free workspace hierarchy domain model; no persistence yet), go-to-line (core lineStartOffset + UI), line-number gutter, line-ending detection/preservation on edit/save (LF/CRLF/CR), `MarkdownRenderer` (safe HTML preview) + editor preview toggle, `core::Logger` (level-filtered, sanitized lines, init/shutdown in app), CI workflow + CMakePresets, multi-document tab session (`DocumentSession`), Qt-free core (`Settings` + atomic persistence, `DocumentSearch`, `TextDocument`, `RecentFiles`, `Database`, `Statement`), `BencAdapter` WITH REAL BENC v1.10.0 integration (encryptMemory/decryptMemory, encryptString/decryptString, containerInfo), optional `SecnetAdapter`, `FileStore`, Qt Quick/QML application shell with 6 pages (Workspace, Editor, Files, Communications, Settings, About), desktop sidebar + compact mobile top nav, `--smoke` mode.
-- SQLite foundation: `SettingsStoreSqlite`, `RecentFilesStoreSqlite`, `CommunicationStoreSqlite` (identities/contacts/conversations metadata; message bodies not persisted) implemented and unit-tested; TSV→SQLite migration for recent files and settings integrated into `AppController`.
-- Search/replace: `findAll()` core function, `findAllMatches()` Q_INVOKABLE, `searchWrap` property, QML multi-match highlighting via `editor.select()` for current match, Wrap checkbox in UI.
-- RTF: `RtfConverter` with proper UTF-8 handling in `toRtf()` (decodes codepoints correctly, handles incomplete/invalid sequences).
-- BENC v1.10.0 integrated: `benc_encrypt`, `benc_decrypt`, `benc_encrypt_string`, `benc_decrypt_string`, `benc_container_info` all verified working. Memory encrypt/decrypt round-trip tested with wrong-password rejection.
-- Verified (Linux): CMake configure + build with Qt 6.12.1 PASS in two configs: default (no BENC) and `BENC_ROOT` linked. CTest 3/3 PASS in both (2026-12-20):
-  - BENC build: `core_unit` 39 PASS + 1 SKIP (BENC defect), `controller_unit` 8 PASS + 1 SKIP (BENC defect), `gui_smoke` PASS.
-  - no-BENC build: same counts (BENC tests skip by reason).
-- BENC adapter: guarded by `SECURITOR_HAVE_BENC`; reports Unavailable with explicit error when not linked. When linked, uses real BENC API; runtime version via `benc_version()`. Runs deterministic integrity probe (zero-plaintext ciphertext entropy) and reports `Unavailable` if the upstream ChaCha20 defect is detected (B-003).
-- File encryption UI (`FilesPage`): input/output/password + explicit approval dialog; disabled at runtime when BENC probe fails. `FileEncryption` enforces 64 MiB cap, refuses existing output without approval, atomic ciphertext, direct plaintext write.
-- Known note: BENC source hardcodes `benc_version()` = "1.9.5" while VERSION header says 1.10.0 (upstream discrepancy reported, not modified).
-- NOT_TESTED: GitHub Actions CI run, interactive GUI behavior beyond offscreen smoke, Windows/macOS/Android/iOS, file dialogs; libsecnet adapter only reports status (no runtime TCP use yet); libsecnet-enabled build not re-run after CMake SQLite change (dependency build state varies).
-- RESOLVED: B-003 (BENC v1.11.0 fixed ChaCha20 partial-block; probe passes; encryption tests active).
-- RESOLVED: B-002 (libsecnet HEAD f284a9f builds and 12/12 tests pass; real TLS 1.3 transport/session/message/file transfer integrated and loopback verified).
-- New: symlink-output refusal + 16 MiB document cap; LAN discovery wired (transport/controller/UI, loopback broadcast test); binary-file guard in editor open; editor shortcuts/undo-redo; Circular derived record files; `SecnetTransport` (worker-thread libsecnet), `CommunicationsPage` peer connection + identity/contact/message UI, controller peer/comm commands; tests `secnet_transport` (4), controller comm flow.
-- Next: workspace persistence foundation (T-010), security hardening (Milestone 11), packaging (Milestone 12).
+- Last verified HEAD: `d2c798a` (origin/main synced)
+- Platform: Linux x86_64 (Qt 6.12.1 at `/home/asohishn/Documents/Apps/Qt/6.12/6.12.1/gcc_64`); other platforms not built/runtime-tested.
+
+## Dependencies (current)
+- BENC **v2.0.0** (tag `v2.0.0`, commit `bc7f688`) — FIPS 203 ML-KEM-512/768/1024, container v7. Built from read-only `git archive HEAD` export to `/tmp/benc-200-inst`; CMake `find_package(benc 2.0.0 CONFIG)` via `BENC_PREFIX`. Legacy Kyber v5/v6 rejected as unsupported. B-004/B-005 RESOLVED.
+- libsecnet **v0.2.26** (tag `v0.2.26`, commit `8e44e22`) — installed `/tmp/kilo/inst26`, `secnet::secnet` package; 8/8 transport tests, controller live loopback.
+
+## Implemented and verified (Linux)
+- Encrypted vault: in-memory SQLite (`:memory:`, no disk WAL/SHM/journal), BENC-sealed v7 snapshot written atomically with owner-only permissions; wrong password/tamper fail closed. Holds settings, recent files, comm metadata + message bodies, workspace hierarchy + sealed file content, vault documents.
+- BENC adapter: password memory API + functional v7 probe, `mlkemAvailable`, ML-KEM keygen/hybrid encrypt-decrypt, key file parse/encode (raw binary + base64), containerInfo (version/mode/mlkemParamSet), legacy-format error mapping. No crypto implemented in Securitor.
+- File encryption: `.bcb`/`.bct` workflows with approval dialog, overwrite refusal, symlink refusal, 64 MiB cap, atomic writes; whole-file in-memory (BENC public API has no streaming/file API — B-006).
+- Workspace: hierarchy + sealed content in vault, atomic metadata+content transactions, failure-injection rollback tests (persist/seal/unseal/SQLite mid-transaction/delete rollback), honest failure reporting; 16 MiB workspace file cap.
+- Editor: TXT/MD/RTF, multi-tab, Markdown preview, search/replace, go-to-line, encoding detection/save (UTF-8/UTF-16LE/BE/Latin-1), line endings, binary rejection, 16 MiB cap, modified-tab close decision, external-change guard.
+- Communication: identities/contacts/conversations/messages in vault; `commSendMessage` via libsecnet when Connected (Queued offline, Failed on error), inbound frames persisted to active conversation, `commRetryMessage` (no duplicate resend, honest refusals), state labels + Retry UI; live two-controller TLS loopback test.
+- Transport: worker-thread libsecnet TLS 1.3 loopback (message/file/discovery/relay auth/pin mismatch/wrong-secret rejection), certificate fingerprint display + verify + pinned connect + reconnect.
+- Security: auto-lock (inactivity + lifecycle), keyring (Linux Secret Service), clipboard ownership tracking (Qt clipboard change releases ownership and cancels auto-clear; editor Ctrl+C/X via `copySecureText`; `ClipboardGuard`), owner-only file permissions for vault/containers/settings/logs, no secrets in logs.
+- SMS payload: fragmentation/reassembly/CRC/duplicate/missing/corruption detection; encrypted `.bct` production and OS SMS bridge NOT_IMPLEMENTED.
+- Packaging: Linux desktop entry/icon + CPack TGZ/DEB; CI workflow config exists (GitHub Actions NOT run remotely).
+
+## Verification (current HEAD with BENC 2.0.0 + secnet 0.2.26)
+- Config A (no deps): build PASS 0 warnings; CTest 3/3.
+- Config B (BENC 2.0.0): build PASS 0 warnings; CTest 3/3.
+- Config C (BENC 2.0.0 + secnet 0.2.26): build PASS 0 warnings; CTest 4/4 (core_unit 45, controller_unit 31, secnet_transport 8, gui_smoke).
+- Run notes: exports `LD_LIBRARY_PATH=<Qt>/lib`; tests use `QT_QPA_PLATFORM=offscreen`.
+
+## Blockers / not done
+- B-006: no public BENC streaming/file API → large files (>16 MiB workspace, whole-file FileEncryption) cannot be bounded-memory; no progress/cancellation via memory API progress callback (not invoked upstream).
+- B-007: real two-device LAN validation pending (no second device/network).
+- QR pairing, user-facing PQ key-file UX, Windows/Android/macOS/iOS adapters/packaging, real GitHub Actions run, formal threat model/fuzzing: NOT DONE.
+- B-001/B-002/B-003/B-004/B-005 RESOLVED (see BLOCKERS.md).

@@ -1,13 +1,14 @@
 {
   "repository": "ArdeshirV/securitor",
   "branch": "main",
-  "verified_head": "278a90b",
+  "verified_head": "d2c798a",
   "remote_synced": true,
   "dependencies": {
     "BENC": {
-      "version": "1.11.1",
-      "commit": "fb956f9",
-      "status": "release export /tmp/benc-111 verified working; working tree has uncommitted ML-KEM and broken rebuilt archive (B-005); FIPS203 ML-KEM NOT released (B-004)"
+      "version": "2.0.0",
+      "commit": "bc7f688",
+      "tag": "v2.0.0",
+      "status": "export built to /tmp/benc-200-inst (read-only git archive); FIPS 203 ML-KEM-512/768/1024 integrated (BencAdapter keygen/hybrid/keys), container v7 verified, legacy v5/v6 rejected (B-004/B-005 RESOLVED). No public streaming/file API (B-006 open)"
     },
     "libsecnet": {
       "version": "0.2.26",
@@ -17,7 +18,9 @@
     }
   },
   "configs": {
-    "C_benc_secnet": "build PASS 0 warnings; CTest 4/4 (controller 31, secnet 8, smoke)"
+    "A_no_deps": "build PASS 0 warnings; CTest 3/3",
+    "B_benc_2.0.0": "build PASS 0 warnings; CTest 3/3",
+    "C_benc_2.0.0_secnet": "build PASS 0 warnings; CTest 4/4 (core 45, controller 31, secnet 8, smoke)"
   },
   "implemented": [
     "encrypted vault (in-memory SQLite + BENC snapshot)",
@@ -29,14 +32,16 @@
     "auto-lock C++",
     "clipboard safe clear guard",
     "libsecnet transport: TLS/session/message/file/discovery/auth relay/pinning",
+    "BENC v2.0.0 FIPS 203 ML-KEM adapter (keygen/hybrid/keys) + container v7",
+    "commRetryMessage + message state/retry UI",
     "message transport<->conversation model integration (inbound persisted, outbound via transport when Connected, offline queue otherwise; live two-controller loopback verified); commRetryMessage + message state labels/retry UI"
   ],
   "blockers": [
-    "B-004 BENC FIPS 203 ML-KEM unavailable upstream",
+    "B-006 BENC v2.0.0 has no public streaming/file API (memory API whole-buffer; progress callback not invoked by memory API)",
     "real 2-device LAN validation",
     "QR pairing",
     "platform adapters Windows/Android/macOS/iOS",
-    "BENC streaming/file API for >16MiB workspace files"
+    "real 2-device LAN validation (B-007)"
   ],
-  "next": "B-004 remains open (no verified BENC ML-KEM release). Next: peer trust/discovery UI, further T-028 review (threat model, SMS bridge), platform adapters (Windows/Android/macOS/iOS blocked on Linux-only environment)."
+  "next": "Stage 2 large-file: document B-006 evidence, maximize bounded-memory behavior within public API (async worker + limits + libsecnet large file transfer); then Stage 3 QR pairing state machine + UI; Stage 4 platform adapters (blocked: Linux-only environment); Stage 5 two-device validation procedure."
 }

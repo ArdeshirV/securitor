@@ -190,3 +190,10 @@ Result: PASS 2/2
 ## 2026-12-21 (T-028 file permission hardening)
 - `atomicWriteAndLogPermissions`: PASS — writeFileAtomic and log file have no group/other permission bits; core_unit 44 passed.
 - Config A 4/4; B 3/3; C 4/4; controller_unit 31; secnet_transport 8/8; 0 warnings.
+
+## 2026-12-21 (BENC v2.0.0 migration)
+- BENC v2.0.0 (tag v2.0.0, commit bc7f688) exported read-only via `git archive HEAD` to `/tmp/benc-200-src`, built/installed to `/tmp/benc-200-inst` (CMake package 2.0.0).
+- Config C (BENC 2.0.0 + secnet 0.2.26): configure finds `benc 2.0.0` `benc::benc` and `libsecnet 0.2.26`; build 0 warnings; CTest 4/4.
+  - `core_unit`: 45 passed, 0 failed, 0 skipped (incl. `bencEncryptDecryptRoundTrip` asserting container v7 path, `bencMlkemHybridRoundTrip` all parameter sets + key format + rejection cases).
+  - `controller_unit`: 31 passed; `secnet_transport`: 8 passed; `gui_smoke`: PASS.
+- Config A (no deps): 3/3; Config B (BENC 2.0.0 only): 3/3; 0 warnings.

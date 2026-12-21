@@ -336,3 +336,9 @@
 
 ## 2026-12-21 — T-028 SECURITY.md refresh
 - Rewrote SECURITY.md to match verified current state: cryptography boundary (BENC only, no ML-KEM claim), encrypted vault design and fail-closed behavior, owner-only file permissions, logging no-secret rule, keyring/auto-lock, clipboard ownership/non-erasure rule, transport trust/pinning/relay auth, and an explicit implemented vs NOT verified list.
+
+## 2026-12-21 — Stage 1: BENC v2.0.0 migration (FIPS 203 ML-KEM, container v7)
+- Replaced obsolete BENC 1.x integration: `BencAdapter` uses `<benc/benc_mlkem.h>` public API (`mlkemGenerateKeyPair`, hybrid encrypt/decrypt, key parse/encode for raw binary + base64 text), functional probe (encrypt/decrypt/container v7) replaces ChaCha20 probe, `capabilities().mlkemAvailable`, `containerInfo` reports `mlkemParamSet`, `BENC_E_UNSUPPORTED` mapped to clear legacy Kyber v5/v6 error.
+- CMake: `find_package(benc 2.0.0 CONFIG)` via `BENC_PREFIX`; fallback `BENC_ROOT` rejects non-v2 (`BENC_VERSION_MAJOR`). BENC v2.0.0 built from read-only `git archive HEAD` (`bc7f688`) to `/tmp/benc-200-inst`; BENC repo untouched.
+- Docs: `README.md`, `README.fa.md`, `DEPENDENCIES.md`, `.circular/BLOCKERS.md` (B-004/B-005 RESOLVED; B-006 no streaming API; B-007 two-device pending), `.circular/STATE.md`/`PLAN.md`/`ISSUES.md`/`RELEASE_READINESS.md` reconciled.
+- Test `bencMlkemHybridRoundTrip`: ML-KEM-512/768/1024 keygen sizes, key encode/parse round trip, hybrid encrypt/decrypt, container v7 + mode 2 + param set, wrong password/key rejection, mismatched key rejection, legacy v5 rejection. `core_unit` 45 passed; Config A 3/3, B 3/3, C 4/4; 0 warnings.
