@@ -267,3 +267,6 @@ Result: PASS 2/2
 
 ## 2026-12-21 (v1.0.0 packaging)
 - Config C 4/4; `securitor --version` -> "Securitor 1.0.0"; CPack TGZ/DEB 1.0.0; install smoke PASS.
+
+## 2026-12-21 (remote CI at de4890a)
+- GitHub Actions run 50922439239: SUCCESS 3/3 jobs (linux-core, linux-full, linux-sanitizers).

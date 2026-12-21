@@ -449,3 +449,6 @@
 - CMake project version 0.1.0 -> 1.0.0; `main.cpp` applicationVersion derived from `PROJECT_VERSION` (`--version` prints "Securitor 1.0.0").
 - Rebuilt Config C (BENC 2.0.0 + libsecnet 1.0.0): build 0 warnings; CTest 4/4; CPack generated `securitor-1.0.0-Linux.tar.gz` and `securitor-1.0.0-Linux.deb`; install prefix smoke PASS.
 - No v1.0.0 tag/release published: acceptance criteria (physical two-device validation, native non-Linux builds) not satisfied; classification remains IMPLEMENTATION COMPLETE — VALIDATION INCOMPLETE.
+
+## 2026-12-21 — Remote CI green at v1.0.0 version commit
+- GitHub Actions run 50922439239 (HEAD de4890a): all jobs success (linux-core, linux-full, linux-sanitizers). Closed.
