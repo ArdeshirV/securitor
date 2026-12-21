@@ -1,6 +1,9 @@
 #include "securitor/infrastructure/secnet_transport.hpp"
 
+#include <QCryptographicHash>
 #include <QDir>
+#include <QFile>
+#include <QFileInfo>
 #include <QProcess>
 #include <QTemporaryDir>
 #include <QtTest>
@@ -53,6 +56,7 @@ private slots:
     void relayTlsMessageRoundTrip();
     void relayRejectsWrongSecret();
     void pinnedConnectRejectsMismatch();
+    void largeFileTransferLoopback();
 };
 
 void SecnetTransportTests::availability() {
@@ -297,6 +301,106 @@ void SecnetTransportTests::pinnedConnectRejectsMismatch() {
     QVERIFY2(client.state() != "Connected", "pinned connect accepted a mismatched certificate");
     client.stop();
     server.stop();
+}
+
+void SecnetTransportTests::largeFileTransferLoopback() {
+    if (!SecnetTransport::available()) QSKIP("libsecnet not linked (set SECNET_ROOT)");
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    std::string ca, cert, key;
+    QVERIFY2(generateCerts(dir.path(), &ca, &cert, &key), "openssl cert generation failed");
+
+    SecnetTlsParams serverTls;
+    serverTls.certFile = cert;
+    serverTls.keyFile = key;
+    SecnetTlsParams clientTls;
+    clientTls.caFile = ca;
+    clientTls.serverName = "localhost";
+    const uint16_t port = static_cast<uint16_t>(49850 + (QCoreApplication::applicationPid() % 100));
+
+    SecnetTransport server;
+    SecnetTransport client;
+    std::string err;
+    QVERIFY2(server.start(&err), err.c_str());
+    QVERIFY2(client.start(&err), err.c_str());
+    QVERIFY2(server.listen(port, serverTls, &err), err.c_str());
+    QTest::qWait(100);
+    QVERIFY2(client.connect("127.0.0.1", port, clientTls, 5000, &err), err.c_str());
+    auto waitState = [](SecnetTransport &t, const std::string &want, int ms) {
+        for (int i = 0; i < ms / 20; ++i) {
+            if (t.state() == want) return true;
+            QTest::qWait(20);
+        }
+        return t.state() == want;
+    };
+    QVERIFY2(waitState(server, "Connected", 8000), server.state().c_str());
+    QVERIFY2(waitState(client, "Connected", 8000), client.state().c_str());
+
+    // 100 MiB payload written and hashed in bounded chunks (the test does not
+    // hold the whole file in memory).
+    const QString srcDir = dir.filePath("src");
+    const QString dstDir = dir.filePath("dst");
+    QVERIFY(QDir().mkpath(srcDir));
+    QVERIFY(QDir().mkpath(dstDir));
+    const QString srcFile = QDir(srcDir).filePath("large.bin");
+    const qint64 kSize = 100ll * 1024 * 1024;
+    {
+        QFile f(srcFile);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        QByteArray chunk(1024 * 1024, '\0');
+        for (qint64 off = 0; off < kSize; off += chunk.size()) {
+            for (int i = 0; i < chunk.size(); ++i)
+                chunk[i] = static_cast<char>((off + i) % 251);
+            QCOMPARE(f.write(chunk), qint64(chunk.size()));
+        }
+        QVERIFY(f.flush());
+    }
+    auto hashFile = [](const QString &path) {
+        QFile f(path);
+        if (!f.open(QIODevice::ReadOnly)) return QString();
+        QCryptographicHash sha(QCryptographicHash::Sha256);
+        QByteArray chunk(1024 * 1024, '\0');
+        for (;;) {
+            const qint64 n = f.read(chunk.data(), chunk.size());
+            if (n <= 0) break;
+            sha.addData(QByteArrayView(chunk.constData(), n));
+        }
+        return QString::fromLatin1(sha.result().toHex());
+    };
+    const QString srcSha = hashFile(srcFile);
+    QVERIFY(!srcSha.isEmpty());
+
+    QVERIFY2(server.receiveFile(dstDir.toStdString(), 180000, &err), err.c_str());
+    QTest::qWait(100);
+    QVERIFY2(client.sendFile(srcFile.toStdString(), 180000, &err), err.c_str());
+
+    QString done;
+    QString reportedSha;
+    for (int i = 0; i < 15000 && done.isEmpty(); ++i) {
+        for (const auto &ev : server.pollEvents()) {
+            if (ev.type == SecnetEvent::Type::FileReceived) {
+                done = QString::fromStdString(ev.message);
+                reportedSha = QString::fromStdString(ev.detail);
+            }
+            if (ev.type == SecnetEvent::Type::Error) {
+                QFAIL(qPrintable("server error: " + QString::fromStdString(ev.message)));
+            }
+        }
+        QTest::qWait(20);
+    }
+    QVERIFY2(!done.isEmpty(), "large file transfer did not complete");
+    const QString dstFile = QDir(dstDir).filePath("large.bin");
+    QVERIFY2(QFile::exists(dstFile), qPrintable(dstFile));
+    QCOMPARE(QFileInfo(dstFile).size(), kSize);
+    const QString dstSha = hashFile(dstFile);
+    QCOMPARE(dstSha, srcSha);
+    if (!reportedSha.isEmpty()) QCOMPARE(reportedSha.toLower(), srcSha);
+
+    client.disconnect();
+    server.disconnect();
+    QTest::qWait(100);
+    server.stop();
+    client.stop();
 }
 
 QTEST_GUILESS_MAIN(SecnetTransportTests)

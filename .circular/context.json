@@ -43,5 +43,5 @@
     "platform adapters Windows/Android/macOS/iOS",
     "real 2-device LAN validation (B-007)"
   ],
-  "next": "Stage 2 large-file: document B-006 evidence, maximize bounded-memory behavior within public API (async worker + limits + libsecnet large file transfer); then Stage 3 QR pairing state machine + UI; Stage 4 platform adapters (blocked: Linux-only environment); Stage 5 two-device validation procedure."
+  "next": "Stage 2 evidence recorded (20 MiB FileEncryption PASS/65MB RSS; 100 MiB libsecnet transfer PASS/20MB RSS; B-006 upstream streaming API). Next: optimize FileEncryption peak memory (free plaintext before ciphertext copy, skip unnecessary compression for already-compressed/random data?) or Stage 3 QR pairing state machine + UI."
 }

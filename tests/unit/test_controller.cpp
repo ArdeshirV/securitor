@@ -8,8 +8,10 @@
 #include "securitor/core/text_codec.hpp"
 
 #include <QClipboard>
+#include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QProcess>
 #include <QTemporaryDir>
@@ -90,6 +92,7 @@ private slots:
     void clipboardOwnershipTracking();
     void liveTransportMessagingLoopback();
     void mlkemKeyFileHybridWorkflow();
+    void fileEncryptionOver16MiB();
 };
 
 void ControllerTests::initTestCase() {
@@ -1178,6 +1181,75 @@ void ControllerTests::mlkemKeyFileHybridWorkflow() {
     const QString plainOut = dir.filePath("plain-only.txt");
     QVERIFY(!c.decryptFileTo(enc, plainOut, "hybrid-pw", false));
     QVERIFY(!QFile::exists(plainOut));
+}
+
+void ControllerTests::fileEncryptionOver16MiB() {
+    if (infrastructure::BencAdapter::capabilities().memoryApi
+        != infrastructure::EncryptionAvailability::Available) {
+        QSKIP("BENC content encryption unavailable (not configured)");
+    }
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString in = dir.filePath("large-20m.bin");
+    const qint64 kSize = 20ll * 1024 * 1024;
+    auto hashFile = [](const QString &path) {
+        QFile f(path);
+        if (!f.open(QIODevice::ReadOnly)) return QString();
+        QCryptographicHash sha(QCryptographicHash::Sha256);
+        QByteArray chunk(1024 * 1024, '\0');
+        for (;;) {
+            const qint64 n = f.read(chunk.data(), chunk.size());
+            if (n <= 0) break;
+            sha.addData(QByteArrayView(chunk.constData(), n));
+        }
+        return QString::fromLatin1(sha.result().toHex());
+    };
+    {
+        QFile f(in);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        QByteArray chunk(1024 * 1024, '\0');
+        for (qint64 off = 0; off < kSize; off += chunk.size()) {
+            for (int i = 0; i < chunk.size(); ++i)
+                chunk[i] = static_cast<char>((off + i * 7) % 251);
+            QCOMPARE(f.write(chunk), qint64(chunk.size()));
+        }
+        QVERIFY(f.flush());
+    }
+    const QString srcSha = hashFile(in);
+    QVERIFY(!srcSha.isEmpty());
+
+    AppController c;
+    const QString enc = dir.filePath("large-20m.bcb");
+    const QString dec = dir.filePath("large-20m.out");
+    QVERIFY2(c.encryptFileTo(in, enc, "large-pw", false), qPrintable(c.statusMessage()));
+    QVERIFY2(c.decryptFileTo(enc, dec, "large-pw", false), qPrintable(c.statusMessage()));
+    QCOMPARE(hashFile(dec), srcSha);
+
+    // Hybrid path (ML-KEM) also handles > 16 MiB within the 64 MiB in-memory cap.
+    if (infrastructure::BencAdapter::capabilities().mlkemAvailable) {
+        const QString pub = dir.filePath("large.pub");
+        const QString priv = dir.filePath("large.priv");
+        QVERIFY2(c.generateMlkemKeyFiles(pub, priv, 768), qPrintable(c.statusMessage()));
+        const QString enc2 = dir.filePath("large-20m-hybrid.bcb");
+        const QString dec2 = dir.filePath("large-20m-hybrid.out");
+        QVERIFY2(c.encryptFileHybridTo(in, enc2, "large-pw", pub, false),
+                 qPrintable(c.statusMessage()));
+        QVERIFY2(c.decryptFileHybridTo(enc2, dec2, "large-pw", priv, false),
+                 qPrintable(c.statusMessage()));
+        QCOMPARE(hashFile(dec2), srcSha);
+        QVERIFY(QFileInfo(enc2).size() > 0);
+    }
+
+    // Files above the 64 MiB in-memory cap are refused before reading (no partial output).
+    const QString tooBig = dir.filePath("too-big.bin");
+    {
+        QFile f(tooBig);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        QVERIFY(f.resize(65ll * 1024 * 1024));
+    }
+    const QString refused = dir.filePath("too-big.bcb");
+    QVERIFY(!c.encryptFileTo(tooBig, refused, "large-pw", false));
+    QVERIFY(!QFile::exists(refused));
 }
 
 QTEST_MAIN(ControllerTests)

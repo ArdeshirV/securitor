@@ -201,3 +201,8 @@ Result: PASS 2/2
 ## 2026-12-21 (T-031 ML-KEM key-file workflow)
 - `mlkemKeyFileHybridWorkflow`: PASS — controller key generation (ML-KEM-768 base64 key files), overwrite refusal, invalid bits, identical paths, hybrid encrypt (container v7, mode 2, param set 768), wrong password and wrong secret key refusal with no output file, successful round-trip, password-only/hybrid cross-mode refusal.
 - Config A 3/3; B 3/3; C 4/4; controller_unit 32 passed; core_unit 45 passed; 0 warnings.
+
+## 2026-12-21 (Stage 2 large-file evidence)
+- `largeFileTransferLoopback` (secnet_transport): PASS — 100 MiB TLS loopback file transfer, SHA-256 equal; max RSS 20,088 KB; 2.6 s.
+- `fileEncryptionOver16MiB` (controller): PASS — 20 MiB password + hybrid ML-KEM encrypt/decrypt, SHA-256 equal; 65 MiB refused (no output); max RSS 64,940 KB.
+- Config C (BENC 2.0.0 + secnet 0.2.26): CTest 4/4; secnet_transport 9 cases; controller_unit 33.

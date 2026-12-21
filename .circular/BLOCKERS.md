@@ -20,10 +20,13 @@
 - BENC HEAD `bc7f688` (origin/main clean) builds from read-only `git archive HEAD` export into `/tmp/benc-200-inst`; `benc_encrypt` works; container v7; ML-KEM API present.
 - Local BENC working tree contains README-only edits (not part of the build); Securitor never builds inside or modifies the dependency repository.
 
-## B-006 — BENC v2.0.0 has no public streaming/file API (OPEN)
+## B-006 — BENC v2.0.0 has no public streaming/file API (OPEN; evidence recorded 2026-12-21)
 - Affected dependency: BENC (`ArdeshirV/benc`) v2.0.0 memory API (`benc_encrypt`, `benc_decrypt`, `benc_encrypt_into`, `benc_decrypt_into`, progress callback in opts) takes whole input/output buffers; no public streaming/chunked file API and no random-access container encryption is exposed by public headers. The BENC CLI has file operations but is not a linkable library API.
 - Impact: Securitor `FileEncryption::encryptFile/decryptFile` and workspace file encryption load whole files into memory; workspace files > 16 MiB are refused.
 - Securitor does not implement a private chunked container format or duplicate crypto. Note: `benc_encrypt_opts.progress` exists in the header but the v2.0.0 memory API (`benc_encrypt`/`benc_decrypt`) does not invoke it in the inspected source (grep: progress is only used by CLI/tar/codec paths), so progress/cancellation for memory encryption cannot be relied on from the public memory API. `benc_limits` can bound input/output sizes.
+- Evidence (2026-12-21): public headers `/tmp/benc-200-inst/include/benc/` expose no file/stream encrypt API (`nm -g /tmp/benc-200-inst/lib/libbenc.a` shows only `benc_tar_create/extract` + `benc_main` file-side symbols; `benc_platform.h` has path/temp helpers only). `benc_encrypt`/`benc_decrypt` take `(const uint8_t*, size_t)` whole buffers; `benc_limits` only bounds sizes. Memory API `progress` callback is not invoked in `benc.c` encrypt/decrypt paths.
+- Measurements (Linux x86_64, this environment): 20 MiB FileEncryption (password and hybrid ML-KEM) round-trip PASS, SHA-256 equal, max RSS 64,940 KB (~65 MB for 20 MiB input, includes BENC default LZMA2 compression); 65 MiB input refused before read (64 MiB cap) with no output. libsecnet 100 MiB loopback file transfer (`largeFileTransferLoopback`) PASS in 2.6 s, SHA-256 equal, max RSS 20,088 KB (bounded; network path streams through libsecnet).
+- Result: files >16 MiB work in FileEncryption up to the 64 MiB in-memory cap; workspace import remains capped at 16 MiB because the SQLite+BENC-sealed vault holds whole sealed content in memory (and whole vault serialization). Truly unbounded large files require an upstream streaming API.
 - Upstream needed: public streaming/file encryption API (or documented bounded-memory API). Continue independent work.
 
 ## B-007 — Real two-device LAN validation pending (environment)

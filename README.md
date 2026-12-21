@@ -63,7 +63,7 @@ Packages include `bin/securitor`, desktop entry (`share/applications/securitor.d
 
 ## Current limitations
 - FIPS 203 ML-KEM is integrated: `BencAdapter` keygen/hybrid API, `FileEncryption::encryptFileHybrid/decryptFileHybrid`, controller `generateMlkemKeyFiles`/`encryptFileHybridTo`/`decryptFileHybridTo`, and FilesPage PQ key generation + hybrid encrypt/decrypt controls (key files base64, owner-only permissions, refuse overwrite). No FIPS 140/NIST validation claim is made.
-- Files above 16 MiB in the encrypted workspace are refused (no BENC streaming API); workspace file encryption/decryption in File Encryption reads whole files into memory.
+- Files above 16 MiB in the encrypted workspace are refused (no BENC streaming API; B-006); File Encryption (password and hybrid) supports files up to the 64 MiB in-memory cap with whole-file buffering (20 MiB round-trip verified; 65 MiB refused). libsecnet file transfer streams large files (100 MiB loopback verified, ~20 MB RSS).
 - Only Linux is built and runtime-tested; Windows/Android/macOS/iOS adapters and packaging are not implemented.
 - libsecnet discovery and relay are wired and loopback-verified only; real LAN/WAN and physical two-device validation are not performed.
 - QR device pairing is not implemented.

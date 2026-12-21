@@ -348,3 +348,9 @@
 - Controller: `generateMlkemKeyFiles(pubPath, privPath, bits 512/768/1024)` (refuses existing files, identical paths, bad bits; owner-only base64 key files), `encryptFileHybridTo`/`decryptFileHybridTo`, `bencMlkemAvailable` property.
 - FilesPage: ML-KEM key file field + Encrypt/Decrypt (PQ) buttons with approval dialog lines; Post-Quantum Key Generation group (paths + parameter set combo).
 - Test `mlkemKeyFileHybridWorkflow`: keygen/overwrite refusal/bad bits/same path, hybrid encrypt container v7 mode 2 ML-KEM-768, ciphertext plaintext absence, wrong password/key refusal (no output), round-trip, cross-mode container refusal. controller_unit 32 passed; core 45; Config A 3/3, B 3/3, C 4/4; 0 warnings.
+
+## 2026-12-21 — Stage 2: large-file evidence + tests
+- BENC 2.0.0 public headers/symbols re-checked: no file/stream encrypt API; memory API whole-buffer; progress callback not invoked in memory API (B-006 evidence).
+- New `largeFileTransferLoopback` (secnet_transport): 100 MiB file loopback TLS transfer, chunked write/hash, SHA-256 equal (source, destination, reported detail), max RSS 20,088 KB, 2.6 s. secnet timeout raised to 300 s.
+- New `fileEncryptionOver16MiB` (controller): 20 MiB password + hybrid ML-KEM encrypt/decrypt round-trip SHA-256 equal, max RSS 64,940 KB, 1.8 s; 65 MiB refused with no output.
+- Docs/records updated (README en/fa, BLOCKERS B-006 evidence, context).

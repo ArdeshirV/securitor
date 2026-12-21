@@ -160,7 +160,7 @@ if(SECURITOR_BUILD_TESTS)
     add_executable(securitor_secnet_tests tests/unit/test_secnet_transport.cpp)
     target_link_libraries(securitor_secnet_tests PRIVATE securitor_core Qt6::Test)
     add_test(NAME secnet_transport COMMAND securitor_secnet_tests)
-    set_tests_properties(secnet_transport PROPERTIES TIMEOUT 60)
+    set_tests_properties(secnet_transport PROPERTIES TIMEOUT 300)
   endif()
 endif()
 
