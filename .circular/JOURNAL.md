@@ -444,3 +444,8 @@
 ## 2026-12-21 — Remote CI verified green
 - GitHub Actions run 50919970728 (HEAD 3f4610c) and 50919260127 (15f4dff): all three jobs success — linux-core, linux-full (BENC v2.0.0 + libsecnet v1.0.0 pinned tag builds), linux-sanitizers (ASan/UBSan). Root cause of earlier failures was checkout tooling: SHA-1 actions/checkout against SHA-256 repos; fixed with explicit sha256 init/fetch.
 - Final local verification: Config A 3/3, B 3/3, C 4/4 (core 48, controller 38, secnet 13, smoke).
+
+## 2026-12-21 — Version 1.0.0 packaging verification
+- CMake project version 0.1.0 -> 1.0.0; `main.cpp` applicationVersion derived from `PROJECT_VERSION` (`--version` prints "Securitor 1.0.0").
+- Rebuilt Config C (BENC 2.0.0 + libsecnet 1.0.0): build 0 warnings; CTest 4/4; CPack generated `securitor-1.0.0-Linux.tar.gz` and `securitor-1.0.0-Linux.deb`; install prefix smoke PASS.
+- No v1.0.0 tag/release published: acceptance criteria (physical two-device validation, native non-Linux builds) not satisfied; classification remains IMPLEMENTATION COMPLETE — VALIDATION INCOMPLETE.

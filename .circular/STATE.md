@@ -1,6 +1,6 @@
 # State
 
-- Version: 0.1.0 (unreleased)
+- Version: 1.0.0 (release candidate; no tag yet — Linux verified, production validation incomplete)
 - Branch: main
 - Last verified code HEAD: `a7ec29b` (origin/main synced)
 - Platform: Linux x86_64 (Qt 6.12.1 at `/home/asohishn/Documents/Apps/Qt/6.12/6.12.1/gcc_64`); other platforms not built/runtime-tested.

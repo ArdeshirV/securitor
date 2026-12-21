@@ -264,3 +264,6 @@ Result: PASS 2/2
 
 ## 2026-12-21 (remote CI)
 - GitHub Actions run 50919970728 at HEAD 3f4610c: SUCCESS all 3 jobs (linux-core, linux-full with BENC v2.0.0 + libsecnet v1.0.0, linux-sanitizers ASan/UBSan). Not a platform-runtime claim beyond Linux x86_64.
+
+## 2026-12-21 (v1.0.0 packaging)
+- Config C 4/4; `securitor --version` -> "Securitor 1.0.0"; CPack TGZ/DEB 1.0.0; install smoke PASS.

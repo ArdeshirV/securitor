@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0 — unreleased
+## 1.0.0 — 2026-12-21 (Linux x86_64 verified; cross-platform validation pending)
 
 ### Dependencies
 - BENC v2.0.0 (`v2.0.0`, `bc7f688`): container format v7, FIPS 203 ML-KEM-512/768/1024, hybrid password + ML-KEM mode; legacy Kyber v5/v6 rejected with a clear unsupported-format error.

@@ -13,7 +13,7 @@ int main(int argc, char **argv) {
     QGuiApplication app(argc, argv);
     QGuiApplication::setApplicationName(QStringLiteral("Securitor"));
     QGuiApplication::setOrganizationName(QStringLiteral("Securitor"));
-    QGuiApplication::setApplicationVersion(QStringLiteral("0.1.0"));
+    QGuiApplication::setApplicationVersion(QStringLiteral(SECURITOR_VERSION));
 
     QCommandLineParser parser;
     parser.addHelpOption();
