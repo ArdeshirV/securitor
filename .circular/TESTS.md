@@ -212,3 +212,7 @@ Result: PASS 2/2
 - `qrCodeRoundTrip` (core_unit): PASS — OpenCV QR PNG encode/decode round-trip, malformed input rejection.
 - `pairingControllerWorkflow` (controller_unit): PASS — offer TTL, QR save/import, wrong/malformed token ignored, one-time accept, ACK pairing, vault persistence, revoke.
 - Config A 3/3; B 3/3; C 4/4 (core 47, controller 34, secnet 9, smoke); 0 warnings.
+
+## 2026-12-21 (CI + sanitizers)
+- GitHub Actions workflow `.github/workflows/ci.yml`: NOT RUN remotely in this environment (config only).
+- Local ASan/UBSan Config A: build PASS; CTest 3/3.

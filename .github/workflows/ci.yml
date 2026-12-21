@@ -6,7 +6,7 @@ on:
   pull_request:
 
 jobs:
-  linux:
+  linux-core:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -16,7 +16,7 @@ jobs:
         with:
           version: '6.8.*'
           modules: ''
-      - name: Configure
+      - name: Configure (no external deps)
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
       - name: Build
         run: cmake --build build -j
@@ -27,3 +27,75 @@ jobs:
         run: ctest --test-dir build --output-on-failure
       - name: Package (CPack)
         run: cd build && cpack
+
+  linux-full:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build deps
+        run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev libssl-dev libopencv-dev
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.*'
+          modules: ''
+      - name: Build BENC v2.0.0 (pinned release tag)
+        uses: actions/checkout@v4
+        with:
+          repository: ArdeshirV/benc
+          ref: v2.0.0
+          path: deps/benc
+      - name: Configure/build/install BENC
+        run: |
+          cmake -S deps/benc -B deps/benc-build -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/benc-inst"
+          cmake --build deps/benc-build -j
+          cmake --install deps/benc-build
+      - name: Build libsecnet v0.2.26 (pinned release tag)
+        uses: actions/checkout@v4
+        with:
+          repository: ArdeshirV/secnet
+          ref: v0.2.26
+          path: deps/secnet
+      - name: Configure/build/install libsecnet
+        run: |
+          cmake -S deps/secnet -B deps/secnet-build -DCMAKE_BUILD_TYPE=Release \
+            -DSECNET_BUILD_TESTS=OFF -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/secnet-inst"
+          cmake --build deps/secnet-build -j
+          cmake --install deps/secnet-build
+      - name: Configure Securitor (BENC v2.0.0 + libsecnet v0.2.26)
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+            -DBENC_PREFIX="$RUNNER_TEMP/benc-inst" \
+            -DSECNET_PREFIX="$RUNNER_TEMP/secnet-inst"
+      - name: Build
+        run: cmake --build build -j
+      - name: Test
+        env:
+          QT_QPA_PLATFORM: offscreen
+          LD_LIBRARY_PATH: ${{ env.QT_ROOT_DIR }}/lib:${{ runner.temp }}/secnet-inst/lib
+        run: ctest --test-dir build --output-on-failure
+      - name: Package (CPack)
+        run: cd build && cpack
+
+  linux-sanitizers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install deps
+        run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev libssl-dev
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.*'
+          modules: ''
+      - name: Configure with ASan/UBSan (no external deps)
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
+      - name: Build
+        run: cmake --build build -j
+      - name: Test
+        env:
+          QT_QPA_PLATFORM: offscreen
+          LD_LIBRARY_PATH: ${{ env.QT_ROOT_DIR }}/lib
+          ASAN_OPTIONS: detect_leaks=0
+        run: ctest --test-dir build --output-on-failure

@@ -1,7 +1,7 @@
 {
   "repository": "ArdeshirV/securitor",
   "branch": "main",
-  "verified_head": "d2c798a",
+  "verified_head": "dbc550e",
   "remote_synced": true,
   "dependencies": {
     "BENC": {
@@ -20,7 +20,7 @@
   "configs": {
     "A_no_deps": "build PASS 0 warnings; CTest 3/3",
     "B_benc_2.0.0": "build PASS 0 warnings; CTest 3/3",
-    "C_benc_2.0.0_secnet": "build PASS 0 warnings; CTest 4/4 (core 45, controller 31, secnet 8, smoke)"
+    "C_benc_2.0.0_secnet": "build PASS 0 warnings; CTest 4/4 (core 47, controller 34, secnet 9, smoke); ASan/UBSan Config A build PASS 3/3"
   },
   "implemented": [
     "encrypted vault (in-memory SQLite + BENC snapshot)",

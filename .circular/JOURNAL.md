@@ -362,3 +362,7 @@
 - UI: CommunicationsPage "Device Pairing (QR / one-time token)" group (offer, payload display, QR save/import, paste payload, send hello, paired devices + revoke).
 - `QrCode` optional OpenCV (4.10 found): PNG encode with quiet zone, decode; honest unavailable fallback (text payload still works).
 - Tests: `pairingStateMachine` (core), `qrCodeRoundTrip` (core), `pairingControllerWorkflow` (controller: offer/TTL/wrong token/malformed ignore/one-time accept/replay/ACK import/persist/revoke). core_unit 47; controller_unit 34; Config A/B/C green; 0 warnings.
+
+## 2026-12-21 — CI workflow refreshed + ASan/UBSan local verification
+- `.github/workflows/ci.yml` rewritten: `linux-core` (no deps, build/test/CPack), `linux-full` (pinned BENC `v2.0.0` + libsecnet `v0.2.26` from upstream tags built/installed in temp prefixes; OpenCV dev installed; build/test/CPack), `linux-sanitizers` (Debug ASan/UBSan, no external deps). GitHub Actions execution NOT verified (no remote run from this environment).
+- Local ASan/UBSan Config A (no deps, Debug, `-fsanitize=address,undefined`, `ASAN_OPTIONS=detect_leaks=0`): build PASS, CTest 3/3.
