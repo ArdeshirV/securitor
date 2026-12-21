@@ -125,7 +125,7 @@ bool CommunicationStoreSqlite::load(CommunicationModel *model, std::string *erro
     {
         auto stmt = db_->prepare(
             "SELECT id, conversation_id, sender_id, body, timestamp, state, attachment_id, outgoing "
-            "FROM comm_messages ORDER BY timestamp, id;", error);
+            "FROM comm_messages ORDER BY timestamp, rowid;", error);
         bool first = stmt.step(error);
         if (!first && stmt.hasError()) {
             if (error && error->empty()) *error = stmt.lastError();

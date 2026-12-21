@@ -1,13 +1,13 @@
 {
   "repository": "ArdeshirV/securitor",
   "branch": "main",
-  "verified_head": "4267d19",
+  "verified_head": "pending",
   "remote_synced": true,
   "dependencies": {
     "BENC": {
       "version": "1.11.1",
       "commit": "fb956f9",
-      "status": "password container API active; FIPS203 ML-KEM header exists only as uncommitted local work upstream (not released/verified) -> B-004 stays OPEN"
+      "status": "release export /tmp/benc-111 verified working; working tree has uncommitted ML-KEM and broken rebuilt archive (B-005); FIPS203 ML-KEM NOT released (B-004)"
     },
     "libsecnet": {
       "version": "0.2.26",
@@ -17,7 +17,7 @@
     }
   },
   "configs": {
-    "C_benc_secnet": "build PASS 0 warnings; CTest 4/4 (core 44, controller 28, secnet 8, smoke)"
+    "C_benc_secnet": "build PASS 0 warnings; CTest 4/4 (controller 29, secnet 8, smoke)"
   },
   "implemented": [
     "encrypted vault (in-memory SQLite + BENC snapshot)",
@@ -28,7 +28,8 @@
     "workspace metadata+content atomic transactions with failure-injection rollback tests",
     "auto-lock C++",
     "clipboard safe clear guard",
-    "libsecnet transport: TLS/session/message/file/discovery/auth relay/pinning"
+    "libsecnet transport: TLS/session/message/file/discovery/auth relay/pinning",
+    "message transport<->conversation model integration (inbound persisted, outbound via transport when Connected, offline queue otherwise)"
   ],
   "blockers": [
     "B-004 BENC FIPS 203 ML-KEM unavailable upstream",

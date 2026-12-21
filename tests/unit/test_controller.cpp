@@ -7,8 +7,10 @@
 #include "securitor/infrastructure/file_encryption.hpp"
 #include "securitor/core/text_codec.hpp"
 
+#include <QClipboard>
 #include <QDir>
 #include <QFile>
+#include <QGuiApplication>
 #include <QTemporaryDir>
 #include <QtTest>
 
@@ -48,6 +50,8 @@ private slots:
     void autoLockTimeoutLocksVault();
     void workspaceFailureInjectionConsistency();
     void workspaceFailureInjectionMorePaths();
+    void commTransportMessageIntegration();
+    void clipboardOwnershipTracking();
 };
 
 void ControllerTests::initTestCase() {
@@ -870,5 +874,90 @@ void ControllerTests::workspaceFailureInjectionMorePaths() {
     qputenv("SECURITOR_CONFIG_DIR", prev);
 }
 
-QTEST_GUILESS_MAIN(ControllerTests)
+void ControllerTests::commTransportMessageIntegration() {
+    if (infrastructure::BencAdapter::capabilities().memoryApi
+        != infrastructure::EncryptionAvailability::Available) {
+        QSKIP("BENC content encryption unavailable (not configured)");
+    }
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QByteArray prev = qgetenv("SECURITOR_CONFIG_DIR");
+    qputenv("SECURITOR_CONFIG_DIR", dir.path().toUtf8());
+    const QString fp = QStringLiteral("aa11bb22cc33dd44ee55ff66aa11bb22cc33dd44ee55ff66aa11bb22cc33dd44");
+    {
+        AppController c;
+        QVERIFY2(c.unlockVault("comm-pw"), qPrintable(c.vaultError()));
+        const QString ident = c.commCreateIdentity("Me", fp);
+        QVERIFY(!ident.isEmpty());
+        const QString contact = c.commCreateContact("Peer", ident, "127.0.0.1:47777");
+        QVERIFY(!contact.isEmpty());
+        const QString conv = c.commOpenConversation(contact);
+        QVERIFY(!conv.isEmpty());
+
+        // Offline send: queued, not reported delivered.
+        const QString outId = c.commSendMessage(conv, "queued-offline");
+        QVERIFY(!outId.isEmpty());
+        QVariantList msgs = c.commMessages();
+        QCOMPARE(msgs.size(), 1);
+        QCOMPARE(msgs[0].toMap()["outgoing"].toBool(), true);
+        QCOMPARE(msgs[0].toMap()["state"].toInt(), static_cast<int>(core::MessageState::Queued));
+
+        // Inbound transport frame is associated with the active conversation and persisted.
+        c.peerInjectMessageForTest(QStringLiteral("hello-from-peer"));
+        msgs = c.commMessages();
+        QCOMPARE(msgs.size(), 2);
+        QCOMPARE(msgs[1].toMap()["body"].toString(), QStringLiteral("hello-from-peer"));
+        QCOMPARE(msgs[1].toMap()["outgoing"].toBool(), false);
+        QCOMPARE(msgs[1].toMap()["state"].toInt(), static_cast<int>(core::MessageState::Delivered));
+        c.lockVault();
+    }
+    // Reopen fresh controller: conversation and both messages restored from vault.
+    {
+        AppController c;
+        QVERIFY2(c.unlockVault("comm-pw"), qPrintable(c.vaultError()));
+        const auto contacts = c.contacts();
+        QVERIFY(!contacts.isEmpty());
+        const QString contact = contacts[0].toMap()["id"].toString();
+        const QString conv = c.commOpenConversation(contact);
+        QVERIFY(!conv.isEmpty());
+        const auto msgs = c.commMessages();
+        QCOMPARE(msgs.size(), 2);
+        {
+            QStringList bodies;
+            for (const auto &m : msgs) bodies << m.toMap()["body"].toString();
+            QVERIFY(bodies.contains(QStringLiteral("queued-offline")));
+            QVERIFY(bodies.contains(QStringLiteral("hello-from-peer")));
+        }
+    }
+    qputenv("SECURITOR_CONFIG_DIR", prev);
+}
+
+void ControllerTests::clipboardOwnershipTracking() {
+    auto *app = qobject_cast<QGuiApplication *>(QCoreApplication::instance());
+    if (!app || !app->clipboard()) QSKIP("No GUI clipboard available");
+    QClipboard *cb = app->clipboard();
+    cb->clear();
+    AppController c;
+    c.setClipboardClearSeconds(1);
+    c.copySecureText(QStringLiteral("clipboard-secret"));
+    QVERIFY(c.clipboardOwned());
+    QCOMPARE(cb->text(), QStringLiteral("clipboard-secret"));
+
+    // External replacement (even identical text) releases ownership and
+    // cancels auto-clear, so user content is never erased.
+    cb->setText(QStringLiteral("clipboard-secret"));
+    QVERIFY(!c.clipboardOwned());
+    QTest::qWait(1200);
+    QCOMPARE(cb->text(), QStringLiteral("clipboard-secret"));
+
+    // Re-copy, then let auto-clear fire: owned content is cleared.
+    c.copySecureText(QStringLiteral("clipboard-secret-2"));
+    QVERIFY(c.clipboardOwned());
+    QVERIFY(!cb->text().isEmpty());
+    QTest::qWait(1400);
+    QVERIFY(cb->text().isEmpty());
+    QVERIFY(!c.clipboardOwned());
+}
+
+QTEST_MAIN(ControllerTests)
 #include "test_controller.moc"

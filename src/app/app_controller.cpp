@@ -133,6 +133,21 @@ AppController::AppController(QObject *parent)
     clipboardTimer_ = new QTimer(this);
     clipboardTimer_->setSingleShot(true);
     connect(clipboardTimer_, &QTimer::timeout, this, [this] { clearClipboardNow(); });
+    // Track external clipboard changes: if anything replaces the content after
+    // we copied it (even with identical text), ownership is released and the
+    // timer is cancelled. Otherwise the auto-clear timer would erase it.
+    if (auto *guiApp = qobject_cast<QGuiApplication *>(QCoreApplication::instance())) {
+        if (auto *cb = guiApp->clipboard()) {
+            clipboard_ = cb;
+            connect(cb, &QClipboard::changed, this, [this](QClipboard::Mode mode) {
+                if (mode != QClipboard::Clipboard || settingClipboard_) return;
+                if (clipboardGuard_.owned() || (clipboardTimer_ && clipboardTimer_->isActive())) {
+                    clipboardGuard_.forget();
+                    if (clipboardTimer_) clipboardTimer_->stop();
+                }
+            });
+        }
+    }
 
     autoLockTimer_ = new QTimer(this);
     autoLockTimer_->setSingleShot(true);
@@ -148,12 +163,7 @@ AppController::AppController(QObject *parent)
     connect(peerTimer_, &QTimer::timeout, this, [this] {
         for (const auto &ev : transport_.pollEvents()) {
             if (ev.type == SecnetEvent::Type::Message) {
-                QVariantMap m;
-                m["type"] = "in";
-                m["text"] = QString::fromStdString(ev.message);
-                peerMessages_.append(m);
-                while (peerMessages_.size() > 200) peerMessages_.removeFirst();
-                emit peerChanged();
+                handleInboundPeerMessage(QString::fromStdString(ev.message));
             } else if (ev.type == SecnetEvent::Type::FileReceived) {
                 QVariantMap m;
                 m["type"] = "file";
@@ -179,6 +189,29 @@ AppController::AppController(QObject *parent)
             emit peerChanged();
         }
     });
+}
+
+void AppController::handleInboundPeerMessage(const QString &text) {
+    QVariantMap m;
+    m["type"] = "in";
+    m["text"] = text;
+    peerMessages_.append(m);
+    while (peerMessages_.size() > 200) peerMessages_.removeFirst();
+    // Wire the received frame into the active conversation so it is persisted
+    // (encrypted) and visible in the conversation model.
+    if (!commActiveConversation_.empty() && !text.isEmpty()) {
+        std::string cerr;
+        const auto mid = comm_.appendMessage(commActiveConversation_, "peer",
+                                             text.toStdString(), false, 0, &cerr);
+        if (!mid.empty()) {
+            std::string saveErr;
+            if (!saveCommMetadata(&saveErr))
+                qWarning() << "Message persist failed:"
+                           << QString::fromStdString(saveErr);
+            emit commChanged();
+        }
+    }
+    emit peerChanged();
 }
 
 bool AppController::peerAvailable() const {
@@ -563,8 +596,24 @@ QString AppController::commSendMessage(const QString &conversationId, const QStr
     std::string err;
     const auto id = comm_.appendMessage(conversationId.toStdString(), "local",
                                         body.toStdString(), true, 0, &err);
-    if (id.empty()) peerError_ = QString::fromStdString(err);
-    else {
+    if (id.empty()) {
+        peerError_ = QString::fromStdString(err);
+        emit commChanged();
+        return {};
+    }
+    // Route through the transport only when a session is established. Without
+    // an established connection the message stays Queued (offline queue) and is
+    // never reported as delivered.
+    if (peerState_ == QStringLiteral("Connected")) {
+        std::string terr;
+        if (transport_.sendMessage(body.toStdString(), &terr)) {
+            comm_.setMessageState(id, core::MessageState::Sent, nullptr);
+        } else {
+            comm_.setMessageState(id, core::MessageState::Failed, nullptr);
+            peerError_ = QString::fromStdString(terr);
+        }
+    }
+    {
         std::string saveErr;
         if (!saveCommMetadata(&saveErr)) qWarning() << "Message persist failed:"
                                                      << QString::fromStdString(saveErr);
@@ -893,6 +942,10 @@ void AppController::scheduleAutoLock() {
     autoLockTimer_->start(ms);
 }
 
+void AppController::peerInjectMessageForTest(const QString &text) {
+    handleInboundPeerMessage(text);
+}
+
 void AppController::setPersistFailureForTest(bool fail) {
     vault_.setPersistFailureForTest(fail);
 }
@@ -922,7 +975,9 @@ void AppController::copySecureText(const QString &text) {
         return;
     }
     if (auto *cb = guiApp->clipboard()) {
+        settingClipboard_ = true;
         cb->setText(text);
+        settingClipboard_ = false;
         clipboardGuard_.remember(text.toStdString());
         const int secs = settings_.clipboardClearSeconds;
         if (clipboardTimer_) {
@@ -943,7 +998,9 @@ void AppController::clearClipboardNow() {
     if (auto *cb = guiApp->clipboard()) {
         const std::string current = cb->text().toStdString();
         if (clipboardGuard_.takeIfOwned(current)) {
+            settingClipboard_ = true;
             cb->clear();
+            settingClipboard_ = false;
             setStatus(tr("Clipboard cleared"));
         } else {
             setStatus(tr("Clipboard cleared skipped (content changed elsewhere)"));

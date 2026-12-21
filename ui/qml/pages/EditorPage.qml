@@ -251,6 +251,18 @@ Page {
                             app.newDocument(); event.accepted = true
                         } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_H) {
                             app.replaceAll(); event.accepted = true
+                        } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_C) {
+                            if (editor.selectedText.length > 0) {
+                                app.copySecureText(editor.selectedText); event.accepted = true
+                            }
+                        } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_X) {
+                            if (editor.selectedText.length > 0) {
+                                const start = editor.selectionStart;
+                                const end = editor.selectionEnd;
+                                app.copySecureText(editor.selectedText);
+                                editor.remove(start, end);
+                                event.accepted = true
+                            }
                         }
                     }
                     text: app.documentText

@@ -32,3 +32,8 @@
 - Consequence: Securitor cannot migrate to FIPS 203 ML-KEM; current integration uses password-based BENC containers only, does not use or advertise Kyber as ML-KEM. BencAdapter is the isolation point.
 - Required upstream: FIPS 203 ML-KEM-512/768/1024 public API named ML-KEM, container formats, tests (KATs), package.
 - Independent work continues: auto-lock, clipboard guard, libsecnet upgrades, UI completion.
+
+## B-005 — BENC working tree inconsistent (read-only observation)
+- `/home/asohishn/Documents/Projects/C-C++/Plain C++/benc` has uncommitted ML-KEM work (benc_mlkem.h/c, vendor/mlkem-native) and its rebuilt `libbenc/dist/native/libbenc.a` returns `BENC_E_INVALID_ARG` (-3) for `benc_encrypt` on all sizes.
+- Released tag `v1.11.1` (`fb956f9`) exported read-only to `/tmp/benc-111` works (`benc_encrypt` returns 0 for >=1 byte). Securitor verification uses that export; no BENC file modified.
+- Upstream needed: commit/publish consistent BENC tree; released FIPS 203 ML-KEM remains absent (B-004 open).

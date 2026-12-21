@@ -167,3 +167,8 @@ Result: PASS 2/2
   - core_unit: PASS; controller_unit: 28 passed, 0 failed, 0 skipped; gui_smoke: PASS.
   - secnet_transport: 8 passed (availability, tlsMessageAndFileRoundTrip, lanDiscoveryLoopback, relayTlsMessageRoundTrip, relayRejectsWrongSecret, pinnedConnectRejectsMismatch).
 - BENC upstream working tree has uncommitted benc_mlkem.h + src (ML-KEM-512/768/1024) — not committed/released; B-004 remains OPEN and no ML-KEM claim is made.
+
+## 2026-12-21 (messaging transport->model integration)
+- `commTransportMessageIntegration`: PASS — offline `commSendMessage` stays Queued; inbound transport frame (`peerInjectMessageForTest` via shared handler) attaches to active conversation as Delivered, persisted encrypted; fresh controller after lock/unlock restores contact, conversation and both messages.
+- Build note: BENC dependency working tree `/home/.../benc` currently contains uncommitted ML-KEM work whose prebuilt `libbenc.a` returns BENC_E_INVALID_ARG for `benc_encrypt`; used read-only exported release `v1.11.1` at `/tmp/benc-111` (encrypt works). BENC repo not modified.
+- Config C (BENC v1.11.1 export + secnet 0.2.26): 0 warnings; CTest 4/4; controller_unit 29 passed; secnet_transport 8/8; smoke PASS.

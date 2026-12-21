@@ -307,3 +307,9 @@
 - Securitor rebuilt with `-DSECNET_PREFIX=/tmp/kilo/inst26 -DBENC_ROOT=<benc>` + Qt 6.12: 0 warnings; CTest 4/4; controller 28/28; secnet_transport 8/8 (TLS message+file, discovery, authenticated relay, wrong-secret rejection, pinned fingerprint mismatch rejection).
 - Note: build must export `LD_LIBRARY_PATH=$QT/lib` so Qt 6.12 `rcc` runs; tests need offscreen platform (`QT_QPA_PLATFORM=offscreen`) and Qt lib path.
 - BENC: inspected read-only; working tree contains uncommitted `benc_mlkem.h`/`benc_mlkem.c` (ML-KEM-512/768/1024, vendored mlkem-native v2.1.0) not committed or released (tag v1.11.1 = fb956f9 has no ML-KEM). B-004 stays OPEN; Securitor makes no ML-KEM claim.
+
+## 2026-12-21 — Messaging transport→model/persistence integration
+- `AppController::handleInboundPeerMessage` (shared by timer event path and `peerInjectMessageForTest`): inbound `SecnetEvent::Message` now appended to active conversation as incoming Delivered message and persisted via encrypted comm store.
+- `commSendMessage`: routes body through `transport_.sendMessage` when `peerState_ == "Connected"` (state Sent on success, Failed + peerError on transport error); otherwise remains Queued (offline queue, never reported delivered).
+- Test `commTransportMessageIntegration` added (offline queue, inbound association, encrypted persistence, restore after lock/unlock).
+- Dependency observation (read-only): BENC working tree has uncommitted ML-KEM work; its rebuilt archive rejects `benc_encrypt` (BENC_E_INVALID_ARG). Used clean exported `v1.11.1` (`/tmp/benc-111`) for verification; BENC untouched.

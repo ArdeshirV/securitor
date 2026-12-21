@@ -144,6 +144,9 @@ if(SECURITOR_BUILD_TESTS)
   target_include_directories(securitor_controller_tests PRIVATE src)
   target_link_libraries(securitor_controller_tests PRIVATE securitor_core Qt6::Test Qt6::DBus Qt6::Gui)
   add_test(NAME controller_unit COMMAND securitor_controller_tests)
+  set_tests_properties(controller_unit PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+  )
 
   if(SECNET_ENABLED)
     add_executable(securitor_secnet_tests tests/unit/test_secnet_transport.cpp)

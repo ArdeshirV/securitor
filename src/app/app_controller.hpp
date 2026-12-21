@@ -18,6 +18,8 @@
 #include <QObject>
 #include <QTimer>
 #include <QDateTime>
+#include <QClipboard>
+#include <QPointer>
 #include "keyring.hpp"
 #include <QString>
 #include <QVariantList>
@@ -149,8 +151,11 @@ public:
     Q_INVOKABLE void notifyUserActivity();
     Q_INVOKABLE void copySecureText(const QString &text);
     Q_INVOKABLE void clearClipboardNow();
+    bool clipboardOwned() const { return clipboardGuard_.owned(); }
     Q_INVOKABLE void setAutoLockOverrideMs(int ms);
     // Test-only failure injection for vault persistence.
+    // Test-only: inject an inbound transport message through the same path as the timer.
+    Q_INVOKABLE void peerInjectMessageForTest(const QString &text);
     Q_INVOKABLE void setPersistFailureForTest(bool fail);
     Q_INVOKABLE void setSealFailureForTest(bool fail);
     Q_INVOKABLE void setUnsealFailureForTest(bool fail);
@@ -217,6 +222,7 @@ public:
     Q_INVOKABLE QString pairingCode() const;
     Q_INVOKABLE bool peerSend(const QString &text);
     Q_INVOKABLE bool peerReceiveMessage();
+    void handleInboundPeerMessage(const QString &text);
     Q_INVOKABLE bool peerSendFile(const QString &path);
     Q_INVOKABLE bool peerReceiveFile(const QString &dir);
     Q_INVOKABLE void peerDisconnect();
@@ -323,6 +329,8 @@ private:
     int autoLockOverrideMs_ = 0;
     ClipboardGuard clipboardGuard_;
     QTimer *clipboardTimer_ = nullptr;
+    QPointer<QClipboard> clipboard_;
+    bool settingClipboard_ = false;
     QString discoveryStatus_;
     QString peerTrust_;
     QString lastConnectHost_;

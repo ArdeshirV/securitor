@@ -82,7 +82,7 @@ Page {
                 }
             }
             Label {
-                text: "Clipboard clearing is a stored preference only; clipboard encryption/clear is not implemented yet."
+                text: "Copies made with Ctrl+C/Ctrl+X in the editor are tracked and auto-cleared after this delay; clipboard content replaced elsewhere is never erased."
                 font.pixelSize: Math.max(10, app.fontSize - 2)
                 opacity: 0.8
                 wrapMode: Text.WordWrap
