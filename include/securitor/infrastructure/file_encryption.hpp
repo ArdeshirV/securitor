@@ -1,7 +1,10 @@
 #pragma once
 
+#include "securitor/infrastructure/benc_adapter.hpp"
+
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace securitor::infrastructure {
 
@@ -30,6 +33,23 @@ public:
                                         const std::string &outputPath,
                                         const std::string &password,
                                         bool overwriteApproved);
+
+    // Hybrid (password + FIPS 203 ML-KEM) file encryption. Key files use BENC's
+    // key formats: raw binary or base64 text; the parameter set and key type are
+    // inferred from size (public 800/1184/1568, secret 1632/2400/3168 bytes).
+    static bool parseKeyFile(const std::string &path, std::vector<uint8_t> *key,
+                             bool isPublic, std::string *error,
+                             MlkemParamSet *psOut = nullptr);
+    static FileCryptoResult encryptFileHybrid(const std::string &inputPath,
+                                              const std::string &outputPath,
+                                              const std::string &password,
+                                              const std::string &publicKeyPath,
+                                              bool overwriteApproved);
+    static FileCryptoResult decryptFileHybrid(const std::string &inputPath,
+                                              const std::string &outputPath,
+                                              const std::string &password,
+                                              const std::string &secretKeyPath,
+                                              bool overwriteApproved);
 };
 
 } // namespace securitor::infrastructure

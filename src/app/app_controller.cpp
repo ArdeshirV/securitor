@@ -18,6 +18,7 @@ using securitor::infrastructure::SecnetTlsParams;
 
 #include <QDir>
 #include <algorithm>
+#include <filesystem>
 #include <QFileInfo>
 #include <QStandardPaths>
 #include <QClipboard>
@@ -896,6 +897,10 @@ QString AppController::bencDetail() const {
     return QString::fromStdString(c.detail);
 }
 
+bool AppController::bencMlkemAvailable() const {
+    return infrastructure::BencAdapter::capabilities().mlkemAvailable;
+}
+
 QString AppController::secnetStatus() const {
     auto s = infrastructure::SecnetAdapter::status();
     return QString::fromStdString(s.compiled ? "Linked (partial)" : "Not linked");
@@ -1714,6 +1719,84 @@ bool AppController::decryptFileTo(const QString &inputPath, const QString &outpu
                                   const QString &password, bool overwriteApproved) {
     auto r = infrastructure::FileEncryption::decryptFile(
         inputPath.toStdString(), outputPath.toStdString(), password.toStdString(), overwriteApproved);
+    if (!r.ok) {
+        setStatus(tr("Decrypt failed: %1").arg(QString::fromStdString(r.error)));
+        return false;
+    }
+    setStatus(tr("Decrypted %1 bytes to %2").arg(r.outputBytes).arg(outputPath));
+    return true;
+}
+
+bool AppController::generateMlkemKeyFiles(const QString &publicKeyPath,
+                                          const QString &secretKeyPath, int paramSetBits) {
+    auto caps = infrastructure::BencAdapter::capabilities();
+    if (!caps.mlkemAvailable) {
+        setStatus(tr("ML-KEM key generation unavailable: %1").arg(QString::fromStdString(caps.detail)));
+        return false;
+    }
+    if (publicKeyPath.isEmpty() || secretKeyPath.isEmpty()) {
+        setStatus(tr("Public and secret key output paths are required"));
+        return false;
+    }
+    if (publicKeyPath == secretKeyPath) {
+        setStatus(tr("Public and secret key paths must differ"));
+        return false;
+    }
+    if (infrastructure::FileStore::exists(publicKeyPath.toStdString()) ||
+        infrastructure::FileStore::exists(secretKeyPath.toStdString())) {
+        setStatus(tr("Key output path already exists; refusing to overwrite"));
+        return false;
+    }
+    infrastructure::MlkemParamSet ps = infrastructure::MlkemParamSet::K768;
+    if (paramSetBits == 512) ps = infrastructure::MlkemParamSet::K512;
+    else if (paramSetBits == 1024) ps = infrastructure::MlkemParamSet::K1024;
+    else if (paramSetBits != 768) {
+        setStatus(tr("Unsupported ML-KEM parameter set (use 512, 768 or 1024)"));
+        return false;
+    }
+    auto kp = infrastructure::BencAdapter::mlkemGenerateKeyPair(ps);
+    if (!kp.ok) {
+        setStatus(tr("ML-KEM key generation failed: %1").arg(QString::fromStdString(kp.error)));
+        return false;
+    }
+    const std::string pubText = infrastructure::BencAdapter::encodeMlkemKey(kp.publicKey);
+    const std::string secText = infrastructure::BencAdapter::encodeMlkemKey(kp.secretKey);
+    std::string err;
+    if (!core::writeFileAtomic(publicKeyPath.toStdString(), pubText, &err)) {
+        setStatus(tr("Cannot write public key: %1").arg(QString::fromStdString(err)));
+        return false;
+    }
+    if (!core::writeFileAtomic(secretKeyPath.toStdString(), secText, &err)) {
+        std::error_code ec;
+        std::filesystem::remove(publicKeyPath.toStdString(), ec);
+        setStatus(tr("Cannot write secret key: %1").arg(QString::fromStdString(err)));
+        return false;
+    }
+    setStatus(tr("Generated ML-KEM-%1 key pair: %2, %3")
+                  .arg(paramSetBits).arg(publicKeyPath, secretKeyPath));
+    return true;
+}
+
+bool AppController::encryptFileHybridTo(const QString &inputPath, const QString &outputPath,
+                                        const QString &password, const QString &publicKeyPath,
+                                        bool overwriteApproved) {
+    auto r = infrastructure::FileEncryption::encryptFileHybrid(
+        inputPath.toStdString(), outputPath.toStdString(), password.toStdString(),
+        publicKeyPath.toStdString(), overwriteApproved);
+    if (!r.ok) {
+        setStatus(tr("Encrypt failed: %1").arg(QString::fromStdString(r.error)));
+        return false;
+    }
+    setStatus(tr("Encrypted %1 bytes to %2 (password + ML-KEM)").arg(r.outputBytes).arg(outputPath));
+    return true;
+}
+
+bool AppController::decryptFileHybridTo(const QString &inputPath, const QString &outputPath,
+                                        const QString &password, const QString &secretKeyPath,
+                                        bool overwriteApproved) {
+    auto r = infrastructure::FileEncryption::decryptFileHybrid(
+        inputPath.toStdString(), outputPath.toStdString(), password.toStdString(),
+        secretKeyPath.toStdString(), overwriteApproved);
     if (!r.ok) {
         setStatus(tr("Decrypt failed: %1").arg(QString::fromStdString(r.error)));
         return false;

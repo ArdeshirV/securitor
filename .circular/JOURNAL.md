@@ -342,3 +342,9 @@
 - CMake: `find_package(benc 2.0.0 CONFIG)` via `BENC_PREFIX`; fallback `BENC_ROOT` rejects non-v2 (`BENC_VERSION_MAJOR`). BENC v2.0.0 built from read-only `git archive HEAD` (`bc7f688`) to `/tmp/benc-200-inst`; BENC repo untouched.
 - Docs: `README.md`, `README.fa.md`, `DEPENDENCIES.md`, `.circular/BLOCKERS.md` (B-004/B-005 RESOLVED; B-006 no streaming API; B-007 two-device pending), `.circular/STATE.md`/`PLAN.md`/`ISSUES.md`/`RELEASE_READINESS.md` reconciled.
 - Test `bencMlkemHybridRoundTrip`: ML-KEM-512/768/1024 keygen sizes, key encode/parse round trip, hybrid encrypt/decrypt, container v7 + mode 2 + param set, wrong password/key rejection, mismatched key rejection, legacy v5 rejection. `core_unit` 45 passed; Config A 3/3, B 3/3, C 4/4; 0 warnings.
+
+## 2026-12-21 — T-031: user-facing FIPS 203 ML-KEM key-file workflow
+- `FileEncryption::parseKeyFile` (raw binary or base64 key files, owner-only keys), `encryptFileHybrid`/`decryptFileHybrid` (BENC_MODE_HYBRID; refuses password-only container in hybrid decrypt and hybrid container in password-only decrypt; overwrite approval, symlink refusal, atomic ciphertext).
+- Controller: `generateMlkemKeyFiles(pubPath, privPath, bits 512/768/1024)` (refuses existing files, identical paths, bad bits; owner-only base64 key files), `encryptFileHybridTo`/`decryptFileHybridTo`, `bencMlkemAvailable` property.
+- FilesPage: ML-KEM key file field + Encrypt/Decrypt (PQ) buttons with approval dialog lines; Post-Quantum Key Generation group (paths + parameter set combo).
+- Test `mlkemKeyFileHybridWorkflow`: keygen/overwrite refusal/bad bits/same path, hybrid encrypt container v7 mode 2 ML-KEM-768, ciphertext plaintext absence, wrong password/key refusal (no output), round-trip, cross-mode container refusal. controller_unit 32 passed; core 45; Config A 3/3, B 3/3, C 4/4; 0 warnings.

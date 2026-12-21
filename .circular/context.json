@@ -32,7 +32,7 @@
     "auto-lock C++",
     "clipboard safe clear guard",
     "libsecnet transport: TLS/session/message/file/discovery/auth relay/pinning",
-    "BENC v2.0.0 FIPS 203 ML-KEM adapter (keygen/hybrid/keys) + container v7",
+    "BENC v2.0.0 FIPS 203 ML-KEM adapter (keygen/hybrid/keys) + container v7; PQ key-file workflow (generate/encrypt/decrypt hybrid in FileEncryption + controller + FilesPage)",
     "commRetryMessage + message state/retry UI",
     "message transport<->conversation model integration (inbound persisted, outbound via transport when Connected, offline queue otherwise; live two-controller loopback verified); commRetryMessage + message state labels/retry UI"
   ],

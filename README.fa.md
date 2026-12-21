@@ -52,7 +52,7 @@ cmake -S . -B build \
 - `secnet_transport` (در صورت لینک libsecnet) — TLS 1.3 loopback، fingerprint، انتقال پیام/فایل، discovery، احراز هویت relay، رد secret اشتباه و pin نامطابق.
 
 ## محدودیت‌های فعلی
-- FIPS 203 ML-KEM در `BencAdapter` یکپارچه و تست واحد شده است؛ اما گردش‌کار کاربری کلید PQ در کنترلر/رابط کاربری هنوز سیم‌کشی نشده است. هیچ ادعای اعتبارسنجی FIPS 140/NIST وجود ندارد.
+- FIPS 203 ML-KEM یکپارچه شده است: API تولید کلید/حالت هیبریدی در `BencAdapter`، توابع `FileEncryption::encryptFileHybrid/decryptFileHybrid`، کنترلر `generateMlkemKeyFiles`/`encryptFileHybridTo`/`decryptFileHybridTo` و کنترل‌های تولید کلید PQ و رمزنگاری/رمزگشایی هیبریدی در صفحه فایل‌ها (فایل‌های کلید base64 با مجوز فقط مالک و رد بازنویسی). هیچ ادعای اعتبارسنجی FIPS 140/NIST وجود ندارد.
 - فایل‌های بزرگ‌تر از 16 مگابایت در workspace رمزنگاری‌شده رد می‌شوند (API استریم BENC موجود نیست)؛ رمزنگاری/رمزگشایی فایل کل فایل را در حافظه می‌خواند.
 - فقط لینوکس ساخته و آزمایش شده است؛ آداپتورها و بسته‌بندی ویندوز/اندروید/macOS/iOS پیاده‌سازی نشده‌اند.
 - discovery و relay کتابخانه‌ی libsecnet فقط در loopback آزمایش شده‌اند؛ اعتبارسنجی واقعی LAN/WAN و دو دستگاه فیزیکی انجام نشده است.

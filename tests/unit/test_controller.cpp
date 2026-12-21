@@ -89,6 +89,7 @@ private slots:
     void commTransportMessageIntegration();
     void clipboardOwnershipTracking();
     void liveTransportMessagingLoopback();
+    void mlkemKeyFileHybridWorkflow();
 };
 
 void ControllerTests::initTestCase() {
@@ -1105,6 +1106,78 @@ void ControllerTests::liveTransportMessagingLoopback() {
     QCOMPARE(restored[0].toMap()["body"].toString(), QStringLiteral("queued-live"));
     QCOMPARE(restored[1].toMap()["body"].toString(), QStringLiteral("live-hello"));
     qputenv("SECURITOR_CONFIG_DIR", prev);
+}
+
+void ControllerTests::mlkemKeyFileHybridWorkflow() {
+    if (infrastructure::BencAdapter::capabilities().memoryApi
+        != infrastructure::EncryptionAvailability::Available) {
+        QSKIP("BENC content encryption unavailable (not configured)");
+    }
+    if (!infrastructure::BencAdapter::capabilities().mlkemAvailable)
+        QSKIP("BENC ML-KEM unavailable (BENC 2.0.0 required)");
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString in = dir.filePath("plain.txt");
+    const QString enc = dir.filePath("plain.bcb");
+    const QString dec = dir.filePath("out.txt");
+    const QString pub = dir.filePath("kem.pub");
+    const QString priv = dir.filePath("kem.priv");
+    const QString pub2 = dir.filePath("kem2.pub");
+    const QString priv2 = dir.filePath("kem2.priv");
+    const QByteArray payload("hybrid-secret-content café");
+    { QFile f(in); QVERIFY(f.open(QIODevice::WriteOnly)); f.write(payload); }
+
+    AppController c;
+    QVERIFY(c.bencMlkemAvailable());
+    QVERIFY2(c.generateMlkemKeyFiles(pub, priv, 768), qPrintable(c.statusMessage()));
+    QVERIFY(QFile::exists(pub));
+    QVERIFY(QFile::exists(priv));
+    // Refuses to overwrite existing key files.
+    QVERIFY(!c.generateMlkemKeyFiles(pub, priv, 768));
+    // Rejects bad parameter set and identical paths.
+    QVERIFY(!c.generateMlkemKeyFiles(dir.filePath("x.pub"), dir.filePath("x.priv"), 999));
+    QVERIFY(!c.generateMlkemKeyFiles(dir.filePath("same"), dir.filePath("same"), 768));
+
+    QVERIFY2(c.encryptFileHybridTo(in, enc, "hybrid-pw", pub, false),
+             qPrintable(c.statusMessage()));
+    QVERIFY(QFile::exists(enc));
+    {
+        QFile f(enc);
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        const QByteArray blob = f.readAll();
+        QVERIFY(!blob.contains("hybrid-secret-content"));
+        auto info = infrastructure::BencAdapter::containerInfo(
+            std::vector<uint8_t>(blob.begin(), blob.end()));
+        QVERIFY(info.ok);
+        QCOMPARE(info.containerVersion, 7);
+        QCOMPARE(info.mode, 2);
+        QCOMPARE(info.mlkemParamSet, 768);
+    }
+    // Wrong password fails and leaves no output file.
+    QVERIFY(!c.decryptFileHybridTo(enc, dec, "wrong-pw", priv, false));
+    QVERIFY(!QFile::exists(dec));
+    // Wrong secret key fails.
+    QVERIFY2(c.generateMlkemKeyFiles(pub2, priv2, 768), qPrintable(c.statusMessage()));
+    QVERIFY(!c.decryptFileHybridTo(enc, dec, "hybrid-pw", priv2, false));
+
+    // Correct password + key round-trips.
+    QVERIFY2(c.decryptFileHybridTo(enc, dec, "hybrid-pw", priv, false),
+             qPrintable(c.statusMessage()));
+    QFile out(dec);
+    QVERIFY(out.open(QIODevice::ReadOnly));
+    QCOMPARE(out.readAll(), payload);
+    out.close();
+
+    // Password-only container is refused by the hybrid decrypt path.
+    const QString legacyEnc = dir.filePath("legacy.bcb");
+    const QString legacyDec = dir.filePath("legacy.txt");
+    QVERIFY2(c.encryptFileTo(in, legacyEnc, "pw-only", false), qPrintable(c.statusMessage()));
+    QVERIFY(!c.decryptFileHybridTo(legacyEnc, legacyDec, "pw-only", priv, false));
+    QVERIFY(!QFile::exists(legacyDec));
+    // ...and a hybrid container is refused by the password-only decrypt path.
+    const QString plainOut = dir.filePath("plain-only.txt");
+    QVERIFY(!c.decryptFileTo(enc, plainOut, "hybrid-pw", false));
+    QVERIFY(!QFile::exists(plainOut));
 }
 
 QTEST_MAIN(ControllerTests)

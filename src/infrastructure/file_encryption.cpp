@@ -156,4 +156,119 @@ FileCryptoResult FileEncryption::decryptFile(const std::string &inputPath,
     return writeOutput(outputPath, dec.plaintext, inBytes, false);
 }
 
+bool FileEncryption::parseKeyFile(const std::string &path, std::vector<uint8_t> *key,
+                                  bool isPublic, std::string *error, MlkemParamSet *psOut) {
+    if (!key) {
+        if (error) *error = "null key output";
+        return false;
+    }
+    key->clear();
+    std::error_code ec;
+    const auto sz = std::filesystem::file_size(path, ec);
+    if (ec) {
+        if (error) *error = "cannot stat key file: " + ec.message();
+        return false;
+    }
+    if (sz == 0) {
+        if (error) *error = "key file is empty";
+        return false;
+    }
+    if (sz > 64 * 1024) {
+        if (error) *error = "key file is too large";
+        return false;
+    }
+    std::ifstream in(path, std::ios::binary);
+    if (!in) {
+        if (error) *error = "cannot open key file";
+        return false;
+    }
+    std::string raw(static_cast<size_t>(sz), '\0');
+    in.read(raw.data(), static_cast<std::streamsize>(sz));
+    if (!in) {
+        if (error) *error = "cannot read key file";
+        return false;
+    }
+    MlkemParamSet ps{};
+    if (!BencAdapter::parseMlkemKey(raw, &ps, key, isPublic)) {
+        if (error) *error = std::string("invalid ML-KEM ") + (isPublic ? "public" : "secret") +
+                            " key file (expected FIPS 203 key, raw binary or base64)";
+        return false;
+    }
+    if (psOut) *psOut = ps;
+    return true;
+}
+
+FileCryptoResult FileEncryption::encryptFileHybrid(const std::string &inputPath,
+                                                   const std::string &outputPath,
+                                                   const std::string &password,
+                                                   const std::string &publicKeyPath,
+                                                   bool overwriteApproved) {
+    if (password.empty()) return fail("password must not be empty");
+    FileCryptoResult cfgErr;
+    bool allowed = false;
+    if (!checkOutput(inputPath, outputPath, overwriteApproved, &cfgErr, &allowed) || !allowed) {
+        return cfgErr;
+    }
+    auto caps = BencAdapter::capabilities();
+    if (caps.memoryApi != EncryptionAvailability::Available) {
+        return fail("BENC content encryption is unavailable: " + caps.detail);
+    }
+    if (!caps.mlkemAvailable) {
+        return fail("BENC FIPS 203 ML-KEM is unavailable (BENC 2.0.0 required): " + caps.detail);
+    }
+    std::vector<uint8_t> publicKey;
+    std::string keyErr;
+    MlkemParamSet ps{};
+    if (!parseKeyFile(publicKeyPath, &publicKey, true, &keyErr, &ps)) return fail(keyErr);
+
+    std::vector<uint8_t> plain;
+    uint64_t inBytes = 0;
+    std::string err;
+    if (!readAllBytes(inputPath, &plain, &inBytes, &err)) return fail(err);
+
+    auto enc = BencAdapter::encryptMemoryHybrid(plain, password, publicKey, ps);
+    if (!enc.ok) return fail("encryption failed: " + enc.error);
+
+    return writeOutput(outputPath, enc.ciphertext, inBytes, true);
+}
+
+FileCryptoResult FileEncryption::decryptFileHybrid(const std::string &inputPath,
+                                                   const std::string &outputPath,
+                                                   const std::string &password,
+                                                   const std::string &secretKeyPath,
+                                                   bool overwriteApproved) {
+    if (password.empty()) return fail("password must not be empty");
+    FileCryptoResult cfgErr;
+    bool allowed = false;
+    if (!checkOutput(inputPath, outputPath, overwriteApproved, &cfgErr, &allowed) || !allowed) {
+        return cfgErr;
+    }
+    auto caps = BencAdapter::capabilities();
+    if (caps.memoryApi != EncryptionAvailability::Available) {
+        return fail("BENC content encryption is unavailable: " + caps.detail);
+    }
+    if (!caps.mlkemAvailable) {
+        return fail("BENC FIPS 203 ML-KEM is unavailable (BENC 2.0.0 required): " + caps.detail);
+    }
+    std::vector<uint8_t> secretKey;
+    std::string keyErr;
+    if (!parseKeyFile(secretKeyPath, &secretKey, false, &keyErr)) return fail(keyErr);
+
+    std::vector<uint8_t> cipher;
+    uint64_t inBytes = 0;
+    std::string err;
+    if (!readAllBytes(inputPath, &cipher, &inBytes, &err)) return fail(err);
+
+    auto info = BencAdapter::containerInfo(cipher);
+    if (!info.ok) return fail("decryption failed: " + info.error);
+    if (info.mode != 2) {
+        return fail("container is not a hybrid (password + ML-KEM) container");
+    }
+
+    auto dec = BencAdapter::decryptMemoryHybrid(cipher, password, secretKey);
+    if (!dec.ok) return fail("decryption failed: " + dec.error);
+
+    return writeOutput(outputPath, dec.plaintext, inBytes, false);
+}
+
 } // namespace securitor::infrastructure

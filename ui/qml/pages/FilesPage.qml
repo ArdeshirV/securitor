@@ -73,6 +73,24 @@ Page {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 6
+                    TextField {
+                        id: keyField
+                        Layout.fillWidth: true
+                        placeholderText: app.bencMlkemAvailable
+                            ? "ML-KEM key file (public key for encrypt, secret key for decrypt)"
+                            : "ML-KEM key file (unavailable: BENC 2.0.0 required)"
+                        enabled: app.bencMlkemAvailable
+                        font.pixelSize: app.fontSize
+                    }
+                    AppButton {
+                        text: "Browse Key"
+                        enabled: app.bencMlkemAvailable
+                        onClicked: { fileKind = "key"; fileDialog.open() }
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
                     AppButton {
                         text: "Encrypt"
                         enabled: app.bencStatus === "Available"
@@ -83,10 +101,86 @@ Page {
                         enabled: app.bencStatus === "Available"
                         onClicked: { pendingKind = "decrypt"; pendingLines = app.fileCryptoPreflight("decrypt", inputField.text, outputField.text, overwriteCheck.checked); approveDialog.open() }
                     }
+                    AppButton {
+                        text: "Encrypt (PQ)"
+                        enabled: app.bencStatus === "Available" && app.bencMlkemAvailable
+                              && keyField.text.length > 0
+                        onClicked: {
+                            pendingKind = "encryptHybrid"
+                            var lines = app.fileCryptoPreflight("encrypt", inputField.text, outputField.text, overwriteCheck.checked)
+                            lines.push("Mode: password + FIPS 203 ML-KEM (BENC hybrid, container v7)")
+                            lines.push("ML-KEM public key: " + keyField.text)
+                            pendingLines = lines
+                            approveDialog.open()
+                        }
+                    }
+                    AppButton {
+                        text: "Decrypt (PQ)"
+                        enabled: app.bencStatus === "Available" && app.bencMlkemAvailable
+                              && keyField.text.length > 0
+                        onClicked: {
+                            pendingKind = "decryptHybrid"
+                            var lines = app.fileCryptoPreflight("decrypt", inputField.text, outputField.text, overwriteCheck.checked)
+                            lines.push("Mode: password + FIPS 203 ML-KEM (BENC hybrid, container v7)")
+                            lines.push("ML-KEM secret key: " + keyField.text)
+                            pendingLines = lines
+                            approveDialog.open()
+                        }
+                    }
                     CheckBox {
                         id: overwriteCheck
                         text: "Allow overwrite"
                         font.pixelSize: app.fontSize
+                    }
+                }
+            }
+        }
+
+        GroupBox {
+            Layout.fillWidth: true
+            title: "Post-Quantum Key Generation (ML-KEM)"
+            ColumnLayout {
+                anchors.fill: parent
+                spacing: 6
+                Label {
+                    text: app.bencMlkemAvailable
+                        ? "Generate a FIPS 203 ML-KEM key pair through BENC. Writes base64 key files with owner-only permissions; refuses to overwrite existing files."
+                        : "ML-KEM key generation unavailable: " + app.bencDetail
+                    wrapMode: Text.WordWrap
+                    Layout.fillWidth: true
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    TextField {
+                        id: pubKeyField
+                        Layout.fillWidth: true
+                        placeholderText: "Public key output path (share this)"
+                        font.pixelSize: app.fontSize
+                    }
+                    TextField {
+                        id: privKeyField
+                        Layout.fillWidth: true
+                        placeholderText: "Secret key output path (keep private)"
+                        font.pixelSize: app.fontSize
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    ComboBox {
+                        id: paramSetBox
+                        model: ["ML-KEM-512", "ML-KEM-768", "ML-KEM-1024"]
+                        currentIndex: 1
+                    }
+                    AppButton {
+                        text: "Generate ML-KEM Keys"
+                        enabled: app.bencMlkemAvailable
+                        onClicked: {
+                            var bits = paramSetBox.currentIndex === 0 ? 512
+                                     : (paramSetBox.currentIndex === 2 ? 1024 : 768)
+                            app.generateMlkemKeyFiles(pubKeyField.text, privKeyField.text, bits)
+                        }
                     }
                 }
             }
@@ -102,6 +196,7 @@ Page {
             function onAccepted() {
                 var path = fileDialog.selectedFile.toString().replace(/^file:\/\//, "")
                 if (fileKind === "in") inputField.text = path
+                else if (fileKind === "key") keyField.text = path
                 else outputField.text = path
             }
         }
@@ -119,13 +214,17 @@ Page {
                 RowLayout {
                     spacing: 6
                     AppButton {
-                        text: pendingKind === "encrypt" ? "Approve & Encrypt" : "Approve & Decrypt"
+                        text: pendingKind === "encrypt" || pendingKind === "encryptHybrid"
+                              ? "Approve & Encrypt" : "Approve & Decrypt"
                         onClicked: {
-                            var ok = false
                             if (pendingKind === "encrypt")
-                                ok = app.encryptFileTo(inputField.text, outputField.text, passwordField.text, overwriteCheck.checked)
+                                app.encryptFileTo(inputField.text, outputField.text, passwordField.text, overwriteCheck.checked)
+                            else if (pendingKind === "decrypt")
+                                app.decryptFileTo(inputField.text, outputField.text, passwordField.text, overwriteCheck.checked)
+                            else if (pendingKind === "encryptHybrid")
+                                app.encryptFileHybridTo(inputField.text, outputField.text, passwordField.text, keyField.text, overwriteCheck.checked)
                             else
-                                ok = app.decryptFileTo(inputField.text, outputField.text, passwordField.text, overwriteCheck.checked)
+                                app.decryptFileHybridTo(inputField.text, outputField.text, passwordField.text, keyField.text, overwriteCheck.checked)
                             passwordField.text = ""
                             approveDialog.close()
                         }

@@ -74,6 +74,7 @@ class AppController : public QObject {
     Q_PROPERTY(QString statusMessage READ statusMessage NOTIFY statusMessageChanged)
     Q_PROPERTY(QString bencStatus READ bencStatus CONSTANT)
     Q_PROPERTY(QString bencDetail READ bencDetail CONSTANT)
+    Q_PROPERTY(bool bencMlkemAvailable READ bencMlkemAvailable CONSTANT)
     Q_PROPERTY(QString secnetStatus READ secnetStatus CONSTANT)
     Q_PROPERTY(QString secnetDetail READ secnetDetail CONSTANT)
     Q_PROPERTY(QString appVersion READ appVersion CONSTANT)
@@ -138,6 +139,7 @@ public:
     QString statusMessage() const { return statusMessage_; }
     QString bencStatus() const;
     QString bencDetail() const;
+    bool bencMlkemAvailable() const;
     QString secnetStatus() const;
     QString secnetDetail() const;
     QString appVersion() const;
@@ -198,6 +200,15 @@ public:
                                    const QString &password, bool overwriteApproved);
     Q_INVOKABLE bool decryptFileTo(const QString &inputPath, const QString &outputPath,
                                    const QString &password, bool overwriteApproved);
+    // FIPS 203 ML-KEM key generation (BENC 2.0.0) and hybrid (password + ML-KEM) file encryption.
+    Q_INVOKABLE bool generateMlkemKeyFiles(const QString &publicKeyPath,
+                                           const QString &secretKeyPath, int paramSetBits);
+    Q_INVOKABLE bool encryptFileHybridTo(const QString &inputPath, const QString &outputPath,
+                                         const QString &password, const QString &publicKeyPath,
+                                         bool overwriteApproved);
+    Q_INVOKABLE bool decryptFileHybridTo(const QString &inputPath, const QString &outputPath,
+                                         const QString &password, const QString &secretKeyPath,
+                                         bool overwriteApproved);
     Q_INVOKABLE QVariantList fileCryptoPreflight(const QString &kind, const QString &inputPath,
                                                  const QString &outputPath, bool overwriteApproved) const;
     Q_INVOKABLE void workspaceOpenFolder(const QString &id);

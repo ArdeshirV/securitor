@@ -62,7 +62,7 @@ Packages include `bin/securitor`, desktop entry (`share/applications/securitor.d
 - `secnet_transport` (when libsecnet linked) — loopback TLS 1.3 connect/listen, fingerprint, message/file transfer, discovery, relay auth, wrong-secret and pin mismatch rejection.
 
 ## Current limitations
-- FIPS 203 ML-KEM public API is integrated in `BencAdapter` and unit-tested; a user-facing PQ key-file workflow in the controller/UI is not yet wired. No FIPS 140/NIST validation claim is made.
+- FIPS 203 ML-KEM is integrated: `BencAdapter` keygen/hybrid API, `FileEncryption::encryptFileHybrid/decryptFileHybrid`, controller `generateMlkemKeyFiles`/`encryptFileHybridTo`/`decryptFileHybridTo`, and FilesPage PQ key generation + hybrid encrypt/decrypt controls (key files base64, owner-only permissions, refuse overwrite). No FIPS 140/NIST validation claim is made.
 - Files above 16 MiB in the encrypted workspace are refused (no BENC streaming API); workspace file encryption/decryption in File Encryption reads whole files into memory.
 - Only Linux is built and runtime-tested; Windows/Android/macOS/iOS adapters and packaging are not implemented.
 - libsecnet discovery and relay are wired and loopback-verified only; real LAN/WAN and physical two-device validation are not performed.

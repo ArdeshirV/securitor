@@ -34,7 +34,7 @@ Statuses: NOT_STARTED / READY / IN_PROGRESS / BLOCKED / COMPLETED / CANCELLED / 
 - [COMPLETED] T-012 Logging/error foundation (`core::Logger`, line-sanitized, level-filtered, init in app; logger unit test PASS). Error handling via DocumentState + status messages.
 
 ## Milestone 4 — BENC Integration
-- [COMPLETED] T-013 BENC adapter migrated to BENC v2.0.0: FIPS 203 ML-KEM-512/768/1024 keygen + hybrid encrypt/decrypt, key file parse/encode, container v7 functional probe, legacy Kyber v5/v6 rejected with clear unsupported-format error (`d2c798a`; `bencMlkemHybridRoundTrip`). User-facing PQ key-file workflow (controller/UI) pending T-031.
+- [COMPLETED] T-013 BENC adapter migrated to BENC v2.0.0: FIPS 203 ML-KEM-512/768/1024 keygen + hybrid encrypt/decrypt, key file parse/encode, container v7 functional probe, legacy Kyber v5/v6 rejected with clear unsupported-format error (`d2c798a`; `bencMlkemHybridRoundTrip`). User-facing PQ key-file workflow (controller/UI) done: `generateMlkemKeyFiles`, `encryptFileHybridTo`/`decryptFileHybridTo`, `FileEncryption::encryptFileHybrid/decryptFileHybrid`, `FilesPage` PQ keygen + hybrid controls; test `mlkemKeyFileHybridWorkflow` (T-031).
 - [PARTIAL] T-014 File encryption/decryption (`FileEncryption`: overwrite refusal, symlink refusal, atomic ciphertext with owner-only perms, direct plaintext write) active with BENC v2.0.0 (container v7). Whole-file in-memory; 64 MiB cap; streaming/progress/cancellation blocked by B-006.
 - [COMPLETED] T-015 Explicit approval workflow: `fileCryptoPreflight` + QML confirmation dialog (input/output/plaintext/overwrite); executes via BENC v2.0.0.
 

@@ -197,3 +197,7 @@ Result: PASS 2/2
   - `core_unit`: 45 passed, 0 failed, 0 skipped (incl. `bencEncryptDecryptRoundTrip` asserting container v7 path, `bencMlkemHybridRoundTrip` all parameter sets + key format + rejection cases).
   - `controller_unit`: 31 passed; `secnet_transport`: 8 passed; `gui_smoke`: PASS.
 - Config A (no deps): 3/3; Config B (BENC 2.0.0 only): 3/3; 0 warnings.
+
+## 2026-12-21 (T-031 ML-KEM key-file workflow)
+- `mlkemKeyFileHybridWorkflow`: PASS — controller key generation (ML-KEM-768 base64 key files), overwrite refusal, invalid bits, identical paths, hybrid encrypt (container v7, mode 2, param set 768), wrong password and wrong secret key refusal with no output file, successful round-trip, password-only/hybrid cross-mode refusal.
+- Config A 3/3; B 3/3; C 4/4; controller_unit 32 passed; core_unit 45 passed; 0 warnings.
