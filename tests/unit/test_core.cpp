@@ -14,6 +14,7 @@
 #include "securitor/core/sms_payload.hpp"
 #include "securitor/core/pairing.hpp"
 #include "securitor/infrastructure/qr_code.hpp"
+#include "securitor/infrastructure/file_encryption.hpp"
 #include "securitor/infrastructure/benc_adapter.hpp"
 #include "securitor/infrastructure/file_store.hpp"
 #include "securitor/infrastructure/secnet_adapter.hpp"
@@ -23,6 +24,7 @@
 
 #include <QtTest>
 #include <filesystem>
+#include <fstream>
 
 using namespace securitor;
 
@@ -60,6 +62,7 @@ private slots:
     void smsPayloadFragmentation();
     void pairingStateMachine();
     void qrCodeRoundTrip();
+    void tamperedContainerRejectedAndFuzzSweep();
     void textCodecRoundTrip();
     void workspaceSnapshotRestore();
     void clipboardGuardOwnership();
@@ -1212,6 +1215,83 @@ void CoreTests::qrCodeRoundTrip() {
     // Malformed input fails honestly.
     QVERIFY(!infrastructure::QrCode::encodePng("", (dir.path() + "/empty.png").toStdString(), &err));
     QVERIFY(!infrastructure::QrCode::decodeImage((dir.path() + "/missing.png").toStdString(), &decoded, &err));
+}
+
+void CoreTests::tamperedContainerRejectedAndFuzzSweep() {
+#if !defined(SECURITOR_HAVE_BENC)
+    QSKIP("BENC not configured in this build");
+#endif
+    if (infrastructure::BencAdapter::capabilities().memoryApi
+        != infrastructure::EncryptionAvailability::Available) {
+        QSKIP("BENC content encryption unavailable");
+    }
+    // Tampering any byte of a sealed container must fail authentication.
+    const std::vector<uint8_t> pt = {'s', 'e', 'c', 'r', 'e', 't', '-', 'd', 'a', 't', 'a'};
+    auto enc = infrastructure::BencAdapter::encryptMemory(pt, "tamper-pw");
+    QVERIFY(enc.ok);
+    for (size_t pos : {size_t(0), enc.ciphertext.size() / 2, enc.ciphertext.size() - 1}) {
+        auto tampered = enc.ciphertext;
+        tampered[pos] ^= 0x01;
+        auto dec = infrastructure::BencAdapter::decryptMemory(tampered, "tamper-pw");
+        QVERIFY(!dec.ok);
+    }
+    // Truncated container fails.
+    auto truncated = enc.ciphertext;
+    truncated.resize(truncated.size() / 2);
+    QVERIFY(!infrastructure::BencAdapter::decryptMemory(truncated, "tamper-pw").ok);
+
+    // File-level corrupt ciphertext: fails and leaves no plaintext output.
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const std::string inPath = (dir.path() + "/p.txt").toStdString();
+    const std::string encPath = (dir.path() + "/p.bcb").toStdString();
+    const std::string decPath = (dir.path() + "/p.out").toStdString();
+    {
+        std::ofstream f(inPath, std::ios::binary);
+        f << "file-tamper-content";
+    }
+    auto fr = infrastructure::FileEncryption::encryptFile(inPath, encPath, "pw", false);
+    QVERIFY2(fr.ok, fr.error.c_str());
+    {
+        std::fstream f(encPath, std::ios::in | std::ios::out | std::ios::binary);
+        QVERIFY(f.good());
+        f.seekp(static_cast<std::streamoff>(fr.outputBytes / 2));
+        char b = 0;
+        f.read(&b, 1);
+        b ^= 0x40;
+        f.seekp(static_cast<std::streamoff>(fr.outputBytes / 2));
+        f.write(&b, 1);
+    }
+    auto dr = infrastructure::FileEncryption::decryptFile(encPath, decPath, "pw", false);
+    QVERIFY(!dr.ok);
+    QVERIFY(!std::filesystem::exists(decPath));
+
+    // Bounded deterministic fuzz sweep: random/garbage inputs must fail safely
+    // in container parsing, pairing payload parsing and SMS reassembly.
+    uint64_t state = 0x9e3779b97f4a7c15ull;
+    auto next = [&]() {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        return state;
+    };
+    for (int i = 0; i < 80; ++i) {
+        const size_t len = static_cast<size_t>(next() % 96);
+        std::vector<uint8_t> garbage(len);
+        for (auto &b : garbage) b = static_cast<uint8_t>(next() & 0xff);
+        (void)infrastructure::BencAdapter::decryptMemory(garbage, "pw");
+        (void)infrastructure::BencAdapter::containerInfo(garbage);
+        std::string text(garbage.begin(), garbage.end());
+        (void)core::PairingManager::parsePayload(text, nullptr, nullptr, nullptr, nullptr, nullptr);
+        (void)core::SmsPayload::reassemble({text});
+    }
+    // Also feed mutated valid containers.
+    for (int i = 0; i < 40; ++i) {
+        auto mutated = enc.ciphertext;
+        const size_t idx = static_cast<size_t>(next() % mutated.size());
+        mutated[idx] ^= static_cast<uint8_t>((next() & 0xff) | 1);
+        QVERIFY(!infrastructure::BencAdapter::decryptMemory(mutated, "tamper-pw").ok);
+    }
 }
 
 QTEST_APPLESS_MAIN(CoreTests)

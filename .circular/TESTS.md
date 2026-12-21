@@ -237,3 +237,6 @@ Result: PASS 2/2
 - `liveTransportMessagingLoopback`: PASS with envelope/ACK semantics (client Delivered only after ACK; duplicate inbound envelope ignored; persistence intact).
 - `communicationModelBasics`: PASS with `appendMessageWithId` duplicate rejection.
 - Config C: CTest 4/4; controller 34; core 47; secnet 12; 0 warnings.
+
+## 2026-12-21 (tamper + fuzz sweep)
+- `tamperedContainerRejectedAndFuzzSweep`: PASS (core_unit 48 passed).

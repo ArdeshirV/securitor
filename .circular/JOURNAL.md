@@ -401,3 +401,7 @@
 - `SecnetTransport::sendMessage(text, error, correlationId)`; async send result reported via State("MessageSent", correlationId) or Error(detail=correlationId).
 - Tests updated/added: `liveTransportMessagingLoopback` (queued retry -> ACK Delivered, fresh send Delivered, duplicate envelope ignored, persisted), `communicationModelBasics` (stable-id dedupe). SECURITOR-MSG frame prefix fix verified.
 - Config C (BENC 2.0.0 + secnet 0.3.2): CTest 4/4; controller 34; core 47; secnet 12; 0 warnings.
+
+## 2026-12-21 — Stage E/I: tamper rejection + bounded parser fuzz sweep
+- Test `tamperedContainerRejectedAndFuzzSweep`: bit-flipped sealed containers (start/middle/end) and truncated container rejected; tampered .bcb file decrypt fails with no plaintext output; 80 random inputs through BENC decrypt/containerInfo, PairingManager::parsePayload, SmsPayload::reassemble; 40 mutated valid containers rejected.
+- Config A 3/3, B 3/3, C 4/4 (core 48, controller 34, secnet 12, smoke); 0 warnings.
