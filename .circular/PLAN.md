@@ -53,7 +53,7 @@ Statuses: NOT_STARTED / READY / IN_PROGRESS / BLOCKED / COMPLETED / CANCELLED / 
 - [PARTIAL] T-022 TLS/session/transport integration: loopback TLS 1.3 verified (connect/listen/session/message/file), LAN discovery wired (loopback verified), relay wired (loopback TLS-over-relay verified). Real LAN/WAN not verified.
 
 ## Milestone 8-9 — Communication Core, P2P and File Transfer
-- [PARTIAL] T-023 Communication core: `CommunicationModel` wired into `AppController` + CommunicationsPage; identities/contacts/conversations metadata persisted in SQLite (unencrypted, documented); message bodies not persisted (B-003); transport messaging works separately.
+- [PARTIAL] T-023 Communication core: `CommunicationModel` wired into `AppController` + CommunicationsPage; identities/contacts/conversations and message bodies persisted inside the encrypted vault (BENC-sealed); transport messaging integrated (`handleInboundPeerMessage` persists inbound frames into active conversation; `commSendMessage` sends via transport when Connected, stays Queued offline, Failed on transport error; never reports false delivery). Test `commTransportMessageIntegration`. UI send/receive over live connection and retry/resend workflow pending.
 - [PARTIAL] T-024 P2P: loopback TLS session + messaging + file transfer verified; peer fingerprint shown + verification workflow + reconnect; LAN discovery + relay wired (loopback verified); LAN/WAN NOT TESTED.
 - [PARTIAL] T-025 SMS payload layer: Qt-free `SmsPayload` fragmentation/reassembly (header, sequence, CRC32, duplicate/missing/corruption detection) + tests. Encrypted .bct payload production blocked by B-003; OS SMS bridge not implemented.
 
@@ -63,7 +63,7 @@ Statuses: NOT_STARTED / READY / IN_PROGRESS / BLOCKED / COMPLETED / CANCELLED / 
 
 ## Milestone 11 — Security and Reliability
 - [NOT_STARTED] T-028 Threat review, memory safety, data retention, logging review, concurrency, security tests.
-- [PARTIAL] T-029 Vault lock/unlock, Linux keyring, C++ auto-lock (inactivity + lifecycle), safe clipboard clear guard done; platform-specific clipboard/notification adapters pending.
+- [PARTIAL] T-029 Vault lock/unlock, Linux keyring, C++ auto-lock (inactivity + lifecycle), safe clipboard clear guard + clipboard ownership tracking (Qt `QClipboard::changed` releases ownership and cancels auto-clear on any external change; editor Ctrl+C/Ctrl+X route through `copySecureText`; test `clipboardOwnershipTracking`) done; platform-specific clipboard/notification adapters pending.
 
 ## Milestone 12 — Cross-Platform Release Preparation
 - [PARTIAL] T-030 Packaging: Linux desktop entry/icon + CPack TGZ/DEB verified locally; Windows/Android/macOS/iOS packaging and release docs pending.

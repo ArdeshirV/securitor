@@ -172,3 +172,8 @@ Result: PASS 2/2
 - `commTransportMessageIntegration`: PASS — offline `commSendMessage` stays Queued; inbound transport frame (`peerInjectMessageForTest` via shared handler) attaches to active conversation as Delivered, persisted encrypted; fresh controller after lock/unlock restores contact, conversation and both messages.
 - Build note: BENC dependency working tree `/home/.../benc` currently contains uncommitted ML-KEM work whose prebuilt `libbenc.a` returns BENC_E_INVALID_ARG for `benc_encrypt`; used read-only exported release `v1.11.1` at `/tmp/benc-111` (encrypt works). BENC repo not modified.
 - Config C (BENC v1.11.1 export + secnet 0.2.26): 0 warnings; CTest 4/4; controller_unit 29 passed; secnet_transport 8/8; smoke PASS.
+
+## 2026-12-21 (clipboard ownership, deterministic message restore)
+- `clipboardOwnershipTracking`: PASS — external clipboard replacement releases ownership and cancels auto-clear (content survives); owned content auto-cleared after timeout; controller tests run under `QTEST_MAIN` with `QT_QPA_PLATFORM=offscreen`.
+- `commTransportMessageIntegration`: deterministic after `CommunicationStoreSqlite::load` orders by `timestamp, rowid`.
+- Config C (BENC v1.11.1 export + secnet 0.2.26): 0 warnings; CTest 4/4; controller_unit 30 passed, 0 failed, 0 skipped; secnet_transport 8/8; smoke PASS.

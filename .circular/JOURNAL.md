@@ -313,3 +313,10 @@
 - `commSendMessage`: routes body through `transport_.sendMessage` when `peerState_ == "Connected"` (state Sent on success, Failed + peerError on transport error); otherwise remains Queued (offline queue, never reported delivered).
 - Test `commTransportMessageIntegration` added (offline queue, inbound association, encrypted persistence, restore after lock/unlock).
 - Dependency observation (read-only): BENC working tree has uncommitted ML-KEM work; its rebuilt archive rejects `benc_encrypt` (BENC_E_INVALID_ARG). Used clean exported `v1.11.1` (`/tmp/benc-111`) for verification; BENC untouched.
+
+## 2026-12-21 — Clipboard ownership tracking (Stage C)
+- `AppController` connects to `QClipboard::changed` (GUI apps only) and releases `ClipboardGuard` ownership + stops the auto-clear timer on any external clipboard change (even identical text), so foreign clipboard content is never erased; internal set/clear guarded by `settingClipboard_`.
+- Editor QML Ctrl+C / Ctrl+X route selected text through `copySecureText` (cut removes selection after secure copy); SettingsPage clipboard note updated to describe real behavior.
+- Test `clipboardOwnershipTracking` (controller tests now `QTEST_MAIN` + `QT_QPA_PLATFORM=offscreen` on CTest): external replacement cancels auto-clear; re-copy then timeout clears and releases ownership.
+- `CommunicationStoreSqlite::load` orders messages by `timestamp, rowid` (deterministic insertion order on reload instead of random opaque id tie-break).
+- `818f29b` pushed and synced; Config C 4/4 (controller 30/30, secnet 8/8), 0 warnings, repeated runs stable.
