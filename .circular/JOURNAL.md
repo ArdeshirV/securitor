@@ -382,3 +382,6 @@
 - Smoke tests clean (built + installed binary), 0 QML warnings.
 - Install layout verified: `bin/securitor`, `lib/libsecuritor_core.a`, desktop entry, icon. CPack produced `securitor-0.1.0-Linux.tar.gz` and `.deb` (depends Qt6/SQLite/OpenSSL/OpenCV system libs). Note: BENC/libsecnet are static in this build; shared secnet runtime library would be needed if built shared.
 - Final matrix: Config A 3/3, B 3/3, C 4/4; core 47; controller 34; secnet 9; smoke clean; 0 warnings.
+
+## 2026-12-21 — Full sanitizer verification (BENC 2.0.0 + libsecnet 0.2.26)
+- Debug ASan/UBSan build with `-DBENC_PREFIX=/tmp/benc-200-inst -DSECNET_PREFIX=/tmp/sn26-inst`: build PASS; CTest 4/4 (core_unit 47, controller_unit 34, secnet_transport 9, gui_smoke) with no sanitizer reports (`ASAN_OPTIONS=detect_leaks=0`).

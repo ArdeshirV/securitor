@@ -223,3 +223,6 @@ Result: PASS 2/2
 
 ## 2026-12-21 (QML pairing binding fix, packaging)
 - gui_smoke PASS with no QML TypeErrors (built + installed binary). CPack TGZ/DEB generated from Config C; install layout smoke PASS.
+
+## 2026-12-21 (full ASan/UBSan)
+- Config C (BENC 2.0.0 + secnet 0.2.26) Debug ASan/UBSan: build PASS; CTest 4/4; no sanitizer reports.
