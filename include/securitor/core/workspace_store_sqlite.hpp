@@ -33,9 +33,13 @@ public:
                            const std::vector<std::string> &contentIds,
                            std::string *error = nullptr);
 
+    // Test-only: fail the next content write mid-transaction (one-shot).
+    void setFailNextWriteForTest() { failNextWrite_ = true; }
+
 private:
     Database *db_ = nullptr;
     bool initialized_ = false;
+    bool failNextWrite_ = false;
 };
 
 } // namespace securitor::core

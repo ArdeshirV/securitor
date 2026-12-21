@@ -897,6 +897,18 @@ void AppController::setPersistFailureForTest(bool fail) {
     vault_.setPersistFailureForTest(fail);
 }
 
+void AppController::setSealFailureForTest(bool fail) {
+    vault_.setSealFailureForTest(fail);
+}
+
+void AppController::setUnsealFailureForTest(bool fail) {
+    vault_.setUnsealFailureForTest(fail);
+}
+
+void AppController::setWorkspaceWriteFailureForTest() {
+    if (workspaceStore_) workspaceStore_->setFailNextWriteForTest();
+}
+
 void AppController::setAutoLockOverrideMs(int ms) {
     autoLockOverrideMs_ = ms;
     if (vault_.isOpen()) scheduleAutoLock();
@@ -1854,16 +1866,22 @@ bool AppController::workspaceSaveFile() {
     const uint64_t prevSize = node ? node->size : 0;
     std::string prevSealed;
     const bool hadPrev = workspaceStore_->loadContent(workspaceFileId_.toStdString(), &prevSealed, nullptr);
+    std::string prevImage;
+    const bool haveImage = vault_.captureImage(&prevImage, nullptr);
     workspace_.setFileSize(workspaceFileId_.toStdString(), doc->content().size());
     if (!workspaceStore_->saveWithContent(workspace_, workspaceFileId_.toStdString(), sealed, &err) ||
         !vault_.persist(&err)) {
-        // Restore the previous sealed content and size in the in-memory DB so the
-        // store matches the last durable snapshot (failed save keeps old content).
+        // Restore the previous sealed content and size so the store matches the
+        // last durable snapshot (failed save keeps old content). The captured
+        // vault image rolls back every in-memory row changed by this save; the
+        // compensating rewrite covers the case where capture was unavailable.
         workspace_.setFileSize(workspaceFileId_.toStdString(), prevSize);
-        if (hadPrev) {
+        if (haveImage) {
+            vault_.restoreImage(prevImage, nullptr);
+        } else if (hadPrev) {
             workspaceStore_->saveWithContent(workspace_, workspaceFileId_.toStdString(), prevSealed, nullptr);
         }
-        workspaceError_ = tr("Vault persist failed: %1").arg(QString::fromStdString(err));
+        workspaceError_ = tr("Save failed: %1").arg(QString::fromStdString(err));
         emit workspaceChanged();
         return false;
     }
@@ -1947,18 +1965,32 @@ bool AppController::workspaceDelete(const QString &id) {
         }
     }
     std::string err;
+    // Capture pre-operation state for rollback when persistence fails after the
+    // model node was already removed (content rows cannot be compensated row-wise).
+    const std::vector<core::WorkspaceNode> prevNodes = workspace_.snapshot();
+    std::string prevImage;
+    const bool haveImage = vault_.isOpen() && vault_.captureImage(&prevImage, nullptr);
     if (!workspace_.remove(id.toStdString(), &err)) {
         workspaceError_ = QString::fromStdString(err.empty() ? "delete failed" : err);
         emit workspaceChanged();
         return false;
     }
     workspaceError_.clear();
+    bool persisted = true;
     if (workspaceStore_) {
         std::string saveErr;
-        if (!workspaceStore_->removeWithContent(workspace_, contentIds, &saveErr) ||
-            !vault_.persist(&saveErr)) {
-            qWarning() << "Workspace persist failed:" << QString::fromStdString(saveErr);
-        }
+        persisted = workspaceStore_->removeWithContent(workspace_, contentIds, &saveErr) &&
+                    vault_.persist(&saveErr);
+        if (!persisted) err = saveErr;
+    }
+    if (!persisted) {
+        // Roll back the model and the in-memory vault to the pre-operation state
+        // so they match the last durable snapshot; the delete is not durable.
+        workspace_.restore(prevNodes, nullptr);
+        if (haveImage) vault_.restoreImage(prevImage, nullptr);
+        workspaceError_ = tr("Workspace persist failed: %1").arg(QString::fromStdString(err));
+        emit workspaceChanged();
+        return false;
     }
     emit workspaceChanged();
     return true;

@@ -152,6 +152,9 @@ public:
     Q_INVOKABLE void setAutoLockOverrideMs(int ms);
     // Test-only failure injection for vault persistence.
     Q_INVOKABLE void setPersistFailureForTest(bool fail);
+    Q_INVOKABLE void setSealFailureForTest(bool fail);
+    Q_INVOKABLE void setUnsealFailureForTest(bool fail);
+    Q_INVOKABLE void setWorkspaceWriteFailureForTest();
     bool vaultLocked() const { return !vault_.isOpen(); }
     QString vaultError() const { return vaultError_; }
     Q_INVOKABLE QString saveDocumentToVault(const QString &name);

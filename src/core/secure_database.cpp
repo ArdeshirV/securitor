@@ -108,6 +108,10 @@ bool SecureDatabase::seal(const std::string &plain, std::string *out,
         if (error) *error = "vault is locked";
         return false;
     }
+    if (failSealForTest_) {
+        if (error) *error = "simulated seal failure";
+        return false;
+    }
     auto caps = infrastructure::BencAdapter::capabilities();
     if (caps.memoryApi != infrastructure::EncryptionAvailability::Available) {
         if (error) *error = "BENC content encryption unavailable";
@@ -128,6 +132,10 @@ bool SecureDatabase::unseal(const std::string &sealed, std::string *out,
     if (!out) { if (error) *error = "null output"; return false; }
     if (!db_.isOpen() || password_.empty()) {
         if (error) *error = "vault is locked";
+        return false;
+    }
+    if (failUnsealForTest_) {
+        if (error) *error = "simulated unseal failure";
         return false;
     }
     auto caps = infrastructure::BencAdapter::capabilities();
@@ -171,6 +179,26 @@ bool SecureDatabase::persist(std::string *error) {
     if (!infrastructure::FileStore::writeTextAtomic(path_, blob, error)) return false;
     empty_ = false;
     return true;
+}
+
+bool SecureDatabase::captureImage(std::string *out, std::string *error) {
+    if (!db_.isOpen()) {
+        if (error) *error = "vault not open";
+        return false;
+    }
+    return db_.serialize(out, error);
+}
+
+bool SecureDatabase::restoreImage(const std::string &image, std::string *error) {
+    if (!db_.isOpen()) {
+        if (error) *error = "vault not open";
+        return false;
+    }
+    if (image.empty()) {
+        if (error) *error = "empty vault image";
+        return false;
+    }
+    return db_.deserialize(image, error);
 }
 
 } // namespace securitor::core

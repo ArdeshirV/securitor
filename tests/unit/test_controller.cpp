@@ -47,6 +47,7 @@ private slots:
     void workspaceFileContentEncrypted();
     void autoLockTimeoutLocksVault();
     void workspaceFailureInjectionConsistency();
+    void workspaceFailureInjectionMorePaths();
 };
 
 void ControllerTests::initTestCase() {
@@ -789,6 +790,83 @@ void ControllerTests::workspaceFailureInjectionConsistency() {
     c.lockVault();
     QVERIFY2(c.unlockVault("fail-pw"), qPrintable(c.vaultError()));
     QVERIFY(c.workspaceItems().isEmpty());
+    qputenv("SECURITOR_CONFIG_DIR", prev);
+}
+
+void ControllerTests::workspaceFailureInjectionMorePaths() {
+    if (infrastructure::BencAdapter::capabilities().memoryApi
+        != infrastructure::EncryptionAvailability::Available) {
+        QSKIP("BENC content encryption unavailable (not configured)");
+    }
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QByteArray prev = qgetenv("SECURITOR_CONFIG_DIR");
+    qputenv("SECURITOR_CONFIG_DIR", dir.path().toUtf8());
+    const QString src = dir.filePath("a.txt");
+    { QFile f(src); QVERIFY(f.open(QIODevice::WriteOnly)); f.write("more-failure-content"); }
+
+    AppController c;
+    QVERIFY2(c.unlockVault("more-pw"), qPrintable(c.vaultError()));
+    QVERIFY(c.workspaceCreateFolder("Docs"));
+    const QString folder = c.workspaceItems()[0].toMap()["id"].toString();
+    c.workspaceOpenFolder(folder);
+    QVERIFY(c.workspaceImportFile("good.txt", src));
+    const QString goodId = c.workspaceItems()[0].toMap()["id"].toString();
+    QCOMPARE(c.workspaceItems().size(), 1);
+
+    // 1) Seal failure on import rolls back: no orphan node, error reported.
+    c.setSealFailureForTest(true);
+    QVERIFY(!c.workspaceImportFile("bad.txt", src));
+    QVERIFY(c.workspaceError().contains("seal"));
+    QCOMPARE(c.workspaceItems().size(), 1);
+    c.setSealFailureForTest(false);
+
+    // 2) Seal failure on save fails closed before any mutation.
+    QVERIFY(c.workspaceOpenFile(goodId));
+    const int prevSize = c.workspaceItems()[0].toMap()["size"].toInt();
+    c.setDocumentText("seal-failure-edit");
+    c.setSealFailureForTest(true);
+    QVERIFY(!c.workspaceSaveFile());
+    c.setSealFailureForTest(false);
+    QCOMPARE(c.workspaceItems()[0].toMap()["size"].toInt(), prevSize);
+
+    // 3) Unseal failure on open fails closed: no document, error reported.
+    c.setUnsealFailureForTest(true);
+    QVERIFY(!c.workspaceOpenFile(goodId));
+    QVERIFY(c.workspaceError().contains("Decryption failed"));
+    c.setUnsealFailureForTest(false);
+
+    // 4) Mid-transaction store failure on save keeps previous content durably.
+    c.setDocumentText("sqlite-failure-edit");
+    c.setWorkspaceWriteFailureForTest();
+    QVERIFY(!c.workspaceSaveFile());
+    QVERIFY(c.workspaceError().contains("Save failed"));
+    QCOMPARE(c.workspaceItems()[0].toMap()["size"].toInt(), prevSize);
+    c.lockVault();
+    QVERIFY2(c.unlockVault("more-pw"), qPrintable(c.vaultError()));
+    c.workspaceOpenFolder(folder);
+    QVERIFY(c.workspaceOpenFile(goodId));
+    QCOMPARE(c.documentText(), QStringLiteral("more-failure-content"));
+
+    // 5) Mid-transaction store failure on delete reports failure, keeps node.
+    c.workspaceUp();
+    const qulonglong totalBefore = c.workspaceTotalSize();
+    c.setWorkspaceWriteFailureForTest();
+    QVERIFY(!c.workspaceDelete(folder));
+    QVERIFY(!c.workspaceError().isEmpty());
+    QCOMPARE(c.workspaceTotalSize(), totalBefore);
+    QVERIFY(c.workspaceItems().size() >= 1);
+
+    // 6) Persist failure on delete reports failure honestly, keeps node durably.
+    c.setPersistFailureForTest(true);
+    QVERIFY(!c.workspaceDelete(folder));
+    c.setPersistFailureForTest(false);
+    QVERIFY(!c.workspaceError().isEmpty());
+    c.lockVault();
+    QVERIFY2(c.unlockVault("more-pw"), qPrintable(c.vaultError()));
+    QVERIFY(c.workspaceItems().size() >= 1);
+    QCOMPARE(c.workspaceTotalSize(), totalBefore);
+
     qputenv("SECURITOR_CONFIG_DIR", prev);
 }
 

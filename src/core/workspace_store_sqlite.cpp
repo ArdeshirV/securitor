@@ -111,6 +111,12 @@ bool WorkspaceStoreSqlite::saveContent(const std::string &nodeId, const std::str
         return false;
     }
     if (!db_->beginTransaction(error)) return false;
+    if (failNextWrite_) {
+        failNextWrite_ = false;
+        db_->rollback(nullptr);
+        if (error) *error = "simulated sqlite write failure";
+        return false;
+    }
     bool ok = true;
     auto stmt = db_->prepare(
         "INSERT INTO workspace_content(node_id, container) VALUES(?, ?) "
@@ -153,6 +159,12 @@ bool WorkspaceStoreSqlite::removeContent(const std::string &nodeId, std::string 
         return false;
     }
     if (!db_->beginTransaction(error)) return false;
+    if (failNextWrite_) {
+        failNextWrite_ = false;
+        db_->rollback(nullptr);
+        if (error) *error = "simulated sqlite write failure";
+        return false;
+    }
     auto stmt = db_->prepare("DELETE FROM workspace_content WHERE node_id=?;", error);
     bool ok = stmt.bind(1, nodeId);
     if (ok) {
@@ -180,6 +192,12 @@ bool WorkspaceStoreSqlite::saveWithContent(const WorkspaceModel &model,
         ok = false;
     };
     if (!db_->exec("DELETE FROM workspace_nodes;", error)) fail();
+    if (ok && failNextWrite_) {
+        failNextWrite_ = false;
+        db_->rollback(nullptr);
+        if (error) *error = "simulated sqlite write failure";
+        return false;
+    }
     for (const auto &n : model.snapshot()) {
         if (!ok) break;
         auto stmt = db_->prepare(
@@ -220,6 +238,12 @@ bool WorkspaceStoreSqlite::removeWithContent(const WorkspaceModel &model,
     if (!db_->beginTransaction(error)) return false;
     bool ok = true;
     if (!db_->exec("DELETE FROM workspace_nodes;", error)) ok = false;
+    if (ok && failNextWrite_) {
+        failNextWrite_ = false;
+        db_->rollback(nullptr);
+        if (error) *error = "simulated sqlite write failure";
+        return false;
+    }
     for (const auto &n : model.snapshot()) {
         if (!ok) break;
         auto stmt = db_->prepare(

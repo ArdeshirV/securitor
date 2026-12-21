@@ -35,6 +35,14 @@ public:
     bool persist(std::string *error = nullptr);
     // Test-only failure injection (simulates a failed atomic write).
     void setPersistFailureForTest(bool fail) { failPersistForTest_ = fail; }
+    // Test-only failure injection for content seal/unseal.
+    void setSealFailureForTest(bool fail) { failSealForTest_ = fail; }
+    void setUnsealFailureForTest(bool fail) { failUnsealForTest_ = fail; }
+
+    // Capture the current in-memory vault image / restore it (rollback helper
+    // used when an operation cannot be compensated row-by-row).
+    bool captureImage(std::string *out, std::string *error = nullptr);
+    bool restoreImage(const std::string &image, std::string *error = nullptr);
 
     // Seal/unseal content with the vault key (BENC container). Used for
     // per-object encrypted content stored inside the vault.
@@ -51,6 +59,8 @@ private:
     Database db_;
     bool empty_ = false;
     bool failPersistForTest_ = false;
+    bool failSealForTest_ = false;
+    bool failUnsealForTest_ = false;
 };
 
 } // namespace securitor::core
