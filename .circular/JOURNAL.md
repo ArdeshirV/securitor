@@ -464,3 +464,6 @@
 - Controller `generateMlkemKeyFiles`: encoded base64 secret key text and key-pair secret bytes wiped after writing.
 - `x86_64-w64-mingw32-g++ -fsyntax-only` on `src/app/keyring.cpp` with Qt headers: clean (Windows Credential Manager path compiles syntactically; no native Windows runtime test).
 - Config C 4/4, 0 warnings.
+
+## 2026-12-21 — CI green at ee5e2f5
+- GitHub Actions run 50928673198 (HEAD ee5e2f5): all 3 jobs success.
