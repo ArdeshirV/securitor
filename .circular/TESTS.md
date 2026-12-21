@@ -216,3 +216,7 @@ Result: PASS 2/2
 ## 2026-12-21 (CI + sanitizers)
 - GitHub Actions workflow `.github/workflows/ci.yml`: NOT RUN remotely in this environment (config only).
 - Local ASan/UBSan Config A: build PASS; CTest 3/3.
+
+## 2026-12-21 (platform guards + rebuilt deps)
+- BENC v2.0.0 export `/tmp/benc-200-inst` and libsecnet v0.2.26 export `/tmp/sn26-inst` rebuilt (previous /tmp prefixes missing).
+- Config A 3/3, B 3/3, C 4/4; core_unit 47; controller_unit 34; 0 warnings.

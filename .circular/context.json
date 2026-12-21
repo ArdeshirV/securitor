@@ -1,7 +1,7 @@
 {
   "repository": "ArdeshirV/securitor",
   "branch": "main",
-  "verified_head": "dbc550e",
+  "verified_head": "a002444",
   "remote_synced": true,
   "dependencies": {
     "BENC": {
@@ -40,7 +40,7 @@
     "B-006 BENC v2.0.0 has no public streaming/file API (memory API whole-buffer; progress callback not invoked by memory API)",
     "real 2-device LAN validation",
     "QR pairing",
-    "platform adapters Windows/Android/macOS/iOS",
+    "platform adapters Windows/Android/macOS/iOS (docs/PLATFORM_SUPPORT.md; only Linux runtime-verified; keyring Linux-guarded)",
     "real 2-device LAN validation (B-007)"
   ],
   "next": "Stage 2 evidence recorded (20 MiB FileEncryption PASS/65MB RSS; 100 MiB libsecnet transfer PASS/20MB RSS; B-006 upstream streaming API). Next: optimize FileEncryption peak memory (free plaintext before ciphertext copy, skip unnecessary compression for already-compressed/random data?) or Stage 3 QR pairing state machine + UI."

@@ -1,6 +1,14 @@
 #include "keyring.hpp"
 
+#include <QtGlobal>
+
+#if defined(Q_OS_LINUX) || defined(Q_OS_UNIX) && !defined(Q_OS_MACOS) && !defined(Q_OS_ANDROID)
+#define SECURITOR_KEYRING_LINUX 1
+#endif
+
+#if defined(SECURITOR_KEYRING_LINUX)
 #include <QDBusArgument>
+#include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusObjectPath>
 #include <QMap>
@@ -202,3 +210,26 @@ bool Keyring::clear(const QString &service, const QString &account, QString *err
     }
     return ok;
 }
+
+#else // non-Linux: no Secret Service / D-Bus keyring
+
+bool Keyring::available() { return false; }
+
+bool Keyring::store(const QString &, const QString &, const QString &,
+                    QString *error) {
+    if (error) *error = "system keyring (Linux Secret Service) not available on this platform";
+    return false;
+}
+
+bool Keyring::lookup(const QString &, const QString &, QString *,
+                     QString *error) {
+    if (error) *error = "system keyring (Linux Secret Service) not available on this platform";
+    return false;
+}
+
+bool Keyring::clear(const QString &, const QString &, QString *error) {
+    if (error) *error = "system keyring (Linux Secret Service) not available on this platform";
+    return false;
+}
+
+#endif

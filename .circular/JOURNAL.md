@@ -366,3 +366,9 @@
 ## 2026-12-21 — CI workflow refreshed + ASan/UBSan local verification
 - `.github/workflows/ci.yml` rewritten: `linux-core` (no deps, build/test/CPack), `linux-full` (pinned BENC `v2.0.0` + libsecnet `v0.2.26` from upstream tags built/installed in temp prefixes; OpenCV dev installed; build/test/CPack), `linux-sanitizers` (Debug ASan/UBSan, no external deps). GitHub Actions execution NOT verified (no remote run from this environment).
 - Local ASan/UBSan Config A (no deps, Debug, `-fsanitize=address,undefined`, `ASAN_OPTIONS=detect_leaks=0`): build PASS, CTest 3/3.
+
+## 2026-12-21 — Stage 4: platform guard + support matrix
+- `Keyring`: implementation compiled only on Linux/Unix non-Apple non-Android; non-Linux stubs report honest unavailability; `keyring.hpp` no longer includes DBus; CMake links `Qt6::DBus` only on Unix non-Apple non-Android (`SECURITOR_DBUS_LIBS`).
+- Added `docs/PLATFORM_SUPPORT.md` (honest classification: Linux native-runtime-tested; others configured/source-compatible only; secure storage/platform adapters not implemented).
+- Stale temp build dirs cleared during verification; BENC v2.0.0 + libsecnet v0.2.26 rebuilt from read-only `git archive` exports to `/tmp/benc-200-inst` and `/tmp/sn26-inst` (previous /tmp prefixes were lost).
+- Final verification: Config A 3/3, B 3/3, C 4/4 (core 47, controller 34, secnet 9, smoke), 0 warnings.
