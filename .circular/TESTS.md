@@ -276,3 +276,6 @@ Result: PASS 2/2
 
 ## 2026-12-21 (remote CI green at d55aea3)
 - GitHub Actions run 50926274803: SUCCESS 3/3 jobs.
+
+## 2026-12-21 (secret hygiene + Windows keyring syntax check)
+- Config C 4/4 after buffer wipes; mingw syntax-only compile of Windows keyring path PASS (not a Windows build/runtime).

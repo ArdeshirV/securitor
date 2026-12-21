@@ -458,3 +458,9 @@
 
 ## 2026-12-21 — CI green after race fix
 - GitHub Actions run 50926274803 (HEAD d55aea3): all 3 jobs success (linux-core, linux-full, linux-sanitizers).
+
+## 2026-12-21 — Stage K: secret/plaintext buffer hygiene + Windows keyring syntax check
+- `FileEncryption`: best-effort volatile wipe of plaintext buffers (encrypt paths) and plaintext/ciphertext (decrypt paths) after use; raw ML-KEM secret key file text wiped after parse.
+- Controller `generateMlkemKeyFiles`: encoded base64 secret key text and key-pair secret bytes wiped after writing.
+- `x86_64-w64-mingw32-g++ -fsyntax-only` on `src/app/keyring.cpp` with Qt headers: clean (Windows Credential Manager path compiles syntactically; no native Windows runtime test).
+- Config C 4/4, 0 warnings.

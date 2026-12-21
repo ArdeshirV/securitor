@@ -2470,13 +2470,22 @@ bool AppController::generateMlkemKeyFiles(const QString &publicKeyPath,
         return false;
     }
     const std::string pubText = infrastructure::BencAdapter::encodeMlkemKey(kp.publicKey);
-    const std::string secText = infrastructure::BencAdapter::encodeMlkemKey(kp.secretKey);
+    std::string secText = infrastructure::BencAdapter::encodeMlkemKey(kp.secretKey);
     std::string err;
-    if (!core::writeFileAtomic(publicKeyPath.toStdString(), pubText, &err)) {
+    const bool pubOk = core::writeFileAtomic(publicKeyPath.toStdString(), pubText, &err);
+    const bool secOk = pubOk && core::writeFileAtomic(secretKeyPath.toStdString(), secText, &err);
+    {
+        volatile char *p = secText.data();
+        for (size_t i = 0; i < secText.size(); ++i) p[i] = 0;
+        secText.clear();
+        volatile uint8_t *kpPtr = kp.secretKey.data();
+        for (size_t i = 0; i < kp.secretKey.size(); ++i) kpPtr[i] = 0;
+    }
+    if (!pubOk) {
         setStatus(tr("Cannot write public key: %1").arg(QString::fromStdString(err)));
         return false;
     }
-    if (!core::writeFileAtomic(secretKeyPath.toStdString(), secText, &err)) {
+    if (!secOk) {
         std::error_code ec;
         std::filesystem::remove(publicKeyPath.toStdString(), ec);
         setStatus(tr("Cannot write secret key: %1").arg(QString::fromStdString(err)));

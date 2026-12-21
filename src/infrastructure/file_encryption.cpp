@@ -76,6 +76,19 @@ FileCryptoResult writeOutput(const std::string &outputPath, const std::vector<ui
     return r;
 }
 
+// Best-effort secret wipe for plaintext buffers (not guaranteed for swapped/SSD).
+void wipe(std::vector<uint8_t> &buf) {
+    volatile uint8_t *p = buf.data();
+    for (size_t i = 0; i < buf.size(); ++i) p[i] = 0;
+    buf.clear();
+}
+
+void wipeStr(std::string &s) {
+    volatile char *p = s.data();
+    for (size_t i = 0; i < s.size(); ++i) p[i] = 0;
+    s.clear();
+}
+
 bool checkOutput(const std::string &inputPath, const std::string &outputPath,
                  bool overwriteApproved, FileCryptoResult *err, bool *allowed) {
     if (outputPath.empty()) {
@@ -125,6 +138,7 @@ FileCryptoResult FileEncryption::encryptFile(const std::string &inputPath,
     if (!readAllBytes(inputPath, &plain, &inBytes, &err)) return fail(err);
 
     auto enc = BencAdapter::encryptMemory(plain, password);
+    wipe(plain);
     if (!enc.ok) return fail("encryption failed: " + enc.error);
 
     return writeOutput(outputPath, enc.ciphertext, inBytes, true);
@@ -151,9 +165,12 @@ FileCryptoResult FileEncryption::decryptFile(const std::string &inputPath,
     if (!readAllBytes(inputPath, &cipher, &inBytes, &err)) return fail(err);
 
     auto dec = BencAdapter::decryptMemory(cipher, password);
+    wipe(cipher);
     if (!dec.ok) return fail("decryption failed: " + dec.error);
 
-    return writeOutput(outputPath, dec.plaintext, inBytes, false);
+    FileCryptoResult r = writeOutput(outputPath, dec.plaintext, inBytes, false);
+    wipe(dec.plaintext);
+    return r;
 }
 
 bool FileEncryption::parseKeyFile(const std::string &path, std::vector<uint8_t> *key,
@@ -189,7 +206,9 @@ bool FileEncryption::parseKeyFile(const std::string &path, std::vector<uint8_t> 
         return false;
     }
     MlkemParamSet ps{};
-    if (!BencAdapter::parseMlkemKey(raw, &ps, key, isPublic)) {
+    const bool parsed = BencAdapter::parseMlkemKey(raw, &ps, key, isPublic);
+    if (!isPublic) wipeStr(raw);
+    if (!parsed) {
         if (error) *error = std::string("invalid ML-KEM ") + (isPublic ? "public" : "secret") +
                             " key file (expected FIPS 203 key, raw binary or base64)";
         return false;
@@ -227,6 +246,7 @@ FileCryptoResult FileEncryption::encryptFileHybrid(const std::string &inputPath,
     if (!readAllBytes(inputPath, &plain, &inBytes, &err)) return fail(err);
 
     auto enc = BencAdapter::encryptMemoryHybrid(plain, password, publicKey, ps);
+    wipe(plain);
     if (!enc.ok) return fail("encryption failed: " + enc.error);
 
     return writeOutput(outputPath, enc.ciphertext, inBytes, true);
@@ -266,9 +286,12 @@ FileCryptoResult FileEncryption::decryptFileHybrid(const std::string &inputPath,
     }
 
     auto dec = BencAdapter::decryptMemoryHybrid(cipher, password, secretKey);
+    wipe(cipher);
     if (!dec.ok) return fail("decryption failed: " + dec.error);
 
-    return writeOutput(outputPath, dec.plaintext, inBytes, false);
+    FileCryptoResult r = writeOutput(outputPath, dec.plaintext, inBytes, false);
+    wipe(dec.plaintext);
+    return r;
 }
 
 } // namespace securitor::infrastructure
