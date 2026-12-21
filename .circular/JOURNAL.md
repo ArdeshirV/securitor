@@ -372,3 +372,7 @@
 - Added `docs/PLATFORM_SUPPORT.md` (honest classification: Linux native-runtime-tested; others configured/source-compatible only; secure storage/platform adapters not implemented).
 - Stale temp build dirs cleared during verification; BENC v2.0.0 + libsecnet v0.2.26 rebuilt from read-only `git archive` exports to `/tmp/benc-200-inst` and `/tmp/sn26-inst` (previous /tmp prefixes were lost).
 - Final verification: Config A 3/3, B 3/3, C 4/4 (core 47, controller 34, secnet 9, smoke), 0 warnings.
+
+## 2026-12-21 — Stage 5/6 documentation: validation procedure + threat model
+- Added `docs/TWO_DEVICE_VALIDATION.md` (manual physical two-device procedure, status PENDING/B-007, prerequisites, steps, evidence to record).
+- Added `docs/THREAT_MODEL.md` (assets, controls with verification status, residual risks).
