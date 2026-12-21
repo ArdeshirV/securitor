@@ -63,15 +63,16 @@ private slots:
     void asyncFileTransferProgressPauseCancel();
     void ipv6ConnectListens();
     void discoveryIpv6AndDedupe();
+    void asyncFileTransferResumeAfterCancel();
 };
 
 void SecnetTransportTests::availability() {
     if (!SecnetTransport::available()) QSKIP("libsecnet not linked (set SECNET_ROOT)");
     QVERIFY(SecnetTransport::unavailableReason().empty());
 #if defined(SECURITOR_HAVE_SECNET)
-    // Runtime artifact check: must load libsecnet 0.3.2 (async transfer + IPv6 discovery).
-    QCOMPARE(QString::fromLatin1(secnet_version()), QStringLiteral("0.3.2"));
-    QVERIFY(secnet_abi_version() >= SECNET_ABI_VERSION);
+    // Runtime artifact check: must load libsecnet 1.0.0 (ABI 2).
+    QCOMPARE(QString::fromLatin1(secnet_version()), QStringLiteral("1.0.0"));
+    QCOMPARE(secnet_abi_version(), uint32_t(2));
 #endif
 }
 
@@ -651,6 +652,121 @@ void SecnetTransportTests::discoveryIpv6AndDedupe() {
     // IPv6 loopback discovery is expected when the host has ::1 (dual-stack build).
     if (!sawIpv6) QSKIP("no IPv6 discovery path observed on this host");
     QVERIFY(sawIpv6);
+}
+
+void SecnetTransportTests::asyncFileTransferResumeAfterCancel() {
+    if (!SecnetTransport::available()) QSKIP("libsecnet not linked (set SECNET_ROOT)");
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    std::string ca, cert, key;
+    QVERIFY2(generateCerts(dir.path(), &ca, &cert, &key), "openssl cert generation failed");
+    SecnetTlsParams serverTls; serverTls.certFile = cert; serverTls.keyFile = key;
+    SecnetTlsParams clientTls; clientTls.caFile = ca; clientTls.serverName = "localhost";
+    const uint16_t port = static_cast<uint16_t>(50150 + (QCoreApplication::applicationPid() % 50));
+
+    SecnetTransport server, client;
+    std::string err;
+    QVERIFY2(server.start(&err), err.c_str());
+    QVERIFY2(client.start(&err), err.c_str());
+    QVERIFY2(server.listen(port, serverTls, &err), err.c_str());
+    QTest::qWait(100);
+    QVERIFY2(client.connect("127.0.0.1", port, clientTls, 5000, &err), err.c_str());
+    auto waitState = [](SecnetTransport &t, const std::string &want, int ms) {
+        for (int i = 0; i < ms / 20; ++i) {
+            if (t.state() == want) return true;
+            QTest::qWait(20);
+        }
+        return t.state() == want;
+    };
+    QVERIFY2(waitState(server, "Connected", 8000), server.state().c_str());
+    QVERIFY2(waitState(client, "Connected", 8000), client.state().c_str());
+
+    const QString srcDir = dir.filePath("src"), dstDir = dir.filePath("dst");
+    QVERIFY(QDir().mkpath(srcDir));
+    QVERIFY(QDir().mkpath(dstDir));
+    const QString srcFile = QDir(srcDir).filePath("resume.bin");
+    const qint64 kSize = 6ll * 1024 * 1024;
+    {
+        QFile f(srcFile);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        QByteArray chunk(1024 * 1024, '\0');
+        for (qint64 off = 0; off < kSize; off += chunk.size()) {
+            for (int i = 0; i < chunk.size(); ++i)
+                chunk[i] = static_cast<char>((off + i * 5) % 251);
+            QCOMPARE(f.write(chunk), qint64(chunk.size()));
+        }
+        QVERIFY(f.flush());
+    }
+    auto hashFile = [](const QString &path) {
+        QFile f(path);
+        if (!f.open(QIODevice::ReadOnly)) return QString();
+        QCryptographicHash sha(QCryptographicHash::Sha256);
+        QByteArray chunk(1024 * 1024, '\0');
+        for (;;) {
+            const qint64 n = f.read(chunk.data(), chunk.size());
+            if (n <= 0) break;
+            sha.addData(QByteArrayView(chunk.constData(), n));
+        }
+        return QString::fromLatin1(sha.result().toHex());
+    };
+    const QString srcSha = hashFile(srcFile);
+
+    // Round 1: cancel mid-transfer; .part must remain and final file must not exist.
+    // Short timeout so the peer receiver gives up promptly after sender cancel.
+    QVERIFY(server.receiveFileAsync(dstDir.toStdString(), 3000, &err));
+    QTest::qWait(100);
+    QVERIFY(client.sendFileAsync(srcFile.toStdString(), 3000, &err));
+    for (int i = 0; i < 300; ++i) {
+        const auto p = client.transferProgress();
+        if (client.transferActive() && p.transferred > 0) {
+            QVERIFY(client.cancelTransfer(&err));
+            break;
+        }
+        QTest::qWait(10);
+    }
+    for (int i = 0; i < 500; ++i) {
+        const auto st = client.transferProgress().state;
+        if (st == "Cancelled" || st == "Failed") break;
+        QTest::qWait(10);
+    }
+    const QString dstFile = QDir(dstDir).filePath("resume.bin");
+    const QString partFile = dstFile + ".part";
+    QVERIFY(!QFile::exists(dstFile));
+    QVERIFY2(QFile::exists(partFile), "cancelled transfer did not retain .part for resume");
+    const qint64 partSize = QFileInfo(partFile).size();
+    QVERIFY(partSize > 0 && partSize < kSize);
+
+    // Round 1 peer-side failure event is expected; drain it before round 2.
+    QTest::qWait(200);
+    QTRY_VERIFY_WITH_TIMEOUT(!server.transferActive() && !client.transferActive(), 8000);
+    (void)server.pollEvents();
+    (void)client.pollEvents();
+    QTest::qWait(100);
+    QVERIFY(server.receiveFileAsync(dstDir.toStdString(), 120000, &err));
+    QTest::qWait(100);
+    QVERIFY(client.sendFileAsync(srcFile.toStdString(), 120000, &err));
+    QString done;
+    for (int i = 0; i < 8000 && done.isEmpty(); ++i) {
+        for (const auto &ev : server.pollEvents()) {
+            if (ev.type == SecnetEvent::Type::FileReceived) done = QString::fromStdString(ev.message);
+            if (ev.type == SecnetEvent::Type::Error)
+                QFAIL(qPrintable("server error: " + QString::fromStdString(ev.message)));
+        }
+        QTest::qWait(20);
+    }
+    QVERIFY2(!done.isEmpty(), "resumed transfer did not complete");
+    QVERIFY(QFile::exists(dstFile));
+    QVERIFY(!QFile::exists(partFile));
+    QCOMPARE(hashFile(dstFile), srcSha);
+    QTRY_VERIFY_WITH_TIMEOUT(!server.transferActive() && !client.transferActive(), 3000);
+    QCOMPARE(server.transferProgress().state, std::string("Completed"));
+    QCOMPARE(client.transferProgress().state, std::string("Completed"));
+
+    client.disconnect();
+    server.disconnect();
+    QTest::qWait(100);
+    server.stop();
+    client.stop();
 }
 
 QTEST_GUILESS_MAIN(SecnetTransportTests)

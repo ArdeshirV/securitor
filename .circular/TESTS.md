@@ -248,3 +248,8 @@ Result: PASS 2/2
 - Config C Debug ASan/UBSan: build PASS, CTest 4/4.
 - TSan Config A: build PASS; CTest 2/3 fail due to races inside uninstrumented Qt/libdbus; no Securitor-source race frame. NOT counted as passing.
 - CPack TGZ/DEB generated; installed binary smoke PASS.
+
+## 2026-12-21 (libsecnet v1.0.0)
+- libsecnet v1.0.0 annotated tag (4636918) export built/installed `/tmp/sn100-inst`; upstream CTest 25/25.
+- Config C (BENC 2.0.0 + secnet 1.0.0 + OpenCV): build 0 warnings; CTest 4/4; core 48; controller 37; secnet_transport 13 (incl. asyncFileTransferResumeAfterCancel); gui_smoke PASS.
+- Old-version rejection: CMake with `/tmp/sn32-inst` (0.3.2) warns "libsecnet >= 1.0.0 not found", secnet disabled; no secnet_transport test registered.

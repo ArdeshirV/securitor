@@ -416,3 +416,10 @@
 - Full Config C (BENC 2.0.0 + libsecnet 0.3.2 + OpenCV) Debug ASan/UBSan: build PASS; CTest 4/4 (core 48, controller 35, secnet 12, smoke) with no sanitizer reports (`ASAN_OPTIONS=detect_leaks=0`).
 - TSan Config A: build PASS; reported races are inside uninstrumented third-party libs (Qt6Core/Qt6Qml/libdbus); no Securitor source frame as racy. TSan run not clean -> not claimed as passing; recorded as tooling limitation.
 - CPack TGZ+DEB generated from Config C; `cmake --install` to `/tmp/sec-inst2`; installed binary `--smoke` PASS (needs Qt and libsecnet shared libraries on LD_LIBRARY_PATH; BENC static).
+
+## 2026-12-21 — libsecnet v1.0.0 migration
+- Exported annotated tag `v1.0.0` (-> commit 4636918) read-only via `git archive v1.0.0` to `/tmp/sn100-src`, built/tested (25/25 upstream) and installed to `/tmp/sn100-inst` (secnet::secnet, ABI 2, 77 SECNET_API).
+- CMake requires `find_package(secnet 1.0.0 CONFIG)`; SECNET_PREFIX warning and SECNET_ROOT header major check reject v0.3.2 (verified: Config with 0.3.2 prefix builds without secnet and reports warning). Runtime test asserts `secnet_version()=="1.0.0"` and ABI 2.
+- Verified unchanged 77-symbol API/ABI against v1.0.0; async transfer engine, IPv6 transport, discovery, pairing, messaging all pass unchanged.
+- New test `asyncFileTransferResumeAfterCancel`: 6 MiB transfer cancelled mid-way, `.part` retained, no published file; fresh async transfer resumes from `.part` and completes byte-equal with SHA-256, `.part` removed. Note: receiver peer gives up after its timeout (short timeout in test) before a new receiver can resume the same session.
+- Config C (BENC 2.0.0 + libsecnet 1.0.0 + OpenCV): build 0 warnings, CTest 4/4, secnet_transport 13.

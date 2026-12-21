@@ -43,7 +43,7 @@ struct SecnetTransport::Impl {
     secnet_relay_t *relay = nullptr;
     std::vector<SecnetDiscoveredPeer> discoveredPeers;
 
-    // Async file transfer state (libsecnet 0.3.2 non-blocking API).
+    // Async file transfer state (libsecnet 1.0.0 non-blocking API).
     secnet_file_transfer_t *ft = nullptr;
     std::atomic<bool> transferActive{false};
     std::atomic<bool> pauseRequested{false};
