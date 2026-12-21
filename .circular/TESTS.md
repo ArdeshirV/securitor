@@ -257,3 +257,7 @@ Result: PASS 2/2
 ## 2026-12-21 (encrypted crash recovery + libsecnet v1.0.0 ASan)
 - `encryptedCrashRecovery`: PASS — sealed draft persisted, no plaintext in vault file, recover/discard/save-clear.
 - Config C (BENC 2.0.0 + libsecnet 1.0.0 + OpenCV): CTest 4/4; controller 38; secnet 13; core 48; ASan/UBSan 4/4.
+
+## 2026-12-21 (TSan isolation + CI)
+- TSan Config A `core_tests`: clean (0 ThreadSanitizer warnings). `controller_tests` under TSan: warnings only in uninstrumented Qt/libdbus; no `src/` frame. External-tooling limitation documented, not suppressed.
+- Remote GitHub Actions: initial runs failed at checkout (SHA-256 object format vs actions/checkout SHA-1; then corrected); workflow updated to init sha256 and fetch ref.

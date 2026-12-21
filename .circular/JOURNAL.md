@@ -434,3 +434,9 @@
 - Verified head `a7ec29b`; Config A 3/3, B 3/3, C 4/4 (core 48, controller 38, secnet 13, smoke), full ASan/UBSan 4/4, 0 warnings.
 - TSan: previous Config A evidence (races only in uninstrumented Qt/libdbus, no Securitor-source frame); full TSan Config C rebuild was aborted (environment), not claimed as passing.
 - Outstanding: B-006 (BENC streaming API), B-007 (physical two-device validation), platform native builds, remote CI, OS SMS.
+
+## 2026-12-21 — Platform keyrings, CI repairs, TSan isolation
+- Keyring: added Windows Credential Manager (`CredWriteW/CredReadW/CredDeleteW`, generic credential, blob zeroed) and Apple Keychain (`SecItemAdd/CopyMatching/Delete`) adapters in `src/app/keyring.cpp`; Android/other keep honest unavailable stub. CMake links `advapi32` on WIN32 and `-framework Security -framework CoreFoundation` on APPLE for controller tests and app. Only Linux compiled/runtime-tested here.
+- CI: discovered remote CI failures were environment-level, not code: (1) immediate push triggered checkout by raw SHA before GitHub propagated; (2) `actions/checkout` initializes SHA-1 while Securitor/libsecnet repos use git SHA-256 object format (`fatal: mismatched algorithms: client sha1; server sha256`). Workflow now init `--object-format=sha256` + fetch `${GITHUB_REF}` for Securitor and libsecnet v1.0.0; BENC (SHA-1) keeps actions/checkout. Added `workflow_dispatch`, CHANGELOG.md.
+- TSan isolation: Config A TSan `core_tests` runs clean (0 warnings); `controller_tests` warnings are inside uninstrumented Qt6Core/Qt6Qml/libdbus (e.g. `QObjectPrivate::~QObjectPrivate`, `QCoreApplicationPrivate::sendPostedEvents`, `dbus_connection_get_is_connected`), with zero frames in `src/` (verified grep). Not claimed as fully passing.
+- Config C (BENC 2.0.0 + libsecnet 1.0.0) 4/4 after all changes.

@@ -7,7 +7,7 @@
 
 ## Dependencies (current)
 - BENC **v2.0.0** (tag `v2.0.0`, commit `bc7f688`) — FIPS 203 ML-KEM-512/768/1024, container v7. Built from read-only `git archive HEAD` export to `/tmp/benc-200-inst`; CMake `find_package(benc 2.0.0 CONFIG)` via `BENC_PREFIX`. Legacy Kyber v5/v6 rejected as unsupported. B-004/B-005 RESOLVED.
-- libsecnet **v0.3.2** (tag `v0.3.2`, commit `e167b04`) — installed `/tmp/sn32-inst`, `secnet::secnet` package; 22/22 upstream tests; 12/12 Securitor transport tests (async transfer progress/pause/resume/cancel, IPv6 transport, dual-stack discovery), controller live loopback with envelope/ACK. CMake pins >= 0.3.2.
+- libsecnet **v1.0.0** (annotated tag `v1.0.0` -> 4636918; reported release commit `37d3183`) — installed `/tmp/sn100-inst`, `secnet::secnet` package; upstream 25/25 tests; 13/13 Securitor transport tests (async transfer progress/pause/resume/cancel/resume, IPv6 transport, dual-stack discovery), controller live loopback with envelope/ACK. CMake pins >= 1.0.0 and rejects older versions.
 
 ## Implemented and verified (Linux)
 - Encrypted vault: in-memory SQLite (`:memory:`, no disk WAL/SHM/journal), BENC-sealed v7 snapshot written atomically with owner-only permissions; wrong password/tamper fail closed. Holds settings, recent files, comm metadata + message bodies, workspace hierarchy + sealed file content, vault documents.
