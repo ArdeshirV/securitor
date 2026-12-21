@@ -186,3 +186,7 @@ Result: PASS 2/2
 - `commTransportMessageIntegration` extended: offline `commRetryMessage` refused (stays Queued), unknown id refused.
 - `liveTransportMessagingLoopback` extended: queued message retried over live session -> Sent; already-sent retry refused; second send -> Sent; server receives both (Delivered) restored after lock/unlock.
 - Config A 4/4; B 3/3; C 4/4; controller_unit 31 passed; secnet_transport 8/8; 0 warnings.
+
+## 2026-12-21 (T-028 file permission hardening)
+- `atomicWriteAndLogPermissions`: PASS — writeFileAtomic and log file have no group/other permission bits; core_unit 44 passed.
+- Config A 4/4; B 3/3; C 4/4; controller_unit 31; secnet_transport 8/8; 0 warnings.

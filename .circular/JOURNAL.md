@@ -328,3 +328,8 @@
 - `commRetryMessage(conversationId, messageId)`: only Failed/Queued outgoing messages; requires Connected; sends via `transport_.sendMessage`, marks Sent (or Failed + peerError), persists state; refuses already-sent/non-outgoing/unknown ids and offline retry (stays Queued, honest error).
 - CommunicationsPage shows per-message state text and a Retry button for queued/failed outgoing messages.
 - Tests: offline retry refused (stays Queued), unknown id refused; live loopback: queued message sent via retry -> Sent, no duplicate resend, fresh send -> Sent; persistence across lock/unlock. Config A 4/4, B 3/3, C 4/4, controller 31, 0 warnings.
+
+## 2026-12-21 — T-028 security review: owner-only file permissions
+- `writeFileAtomic` (vault snapshot `settings.conf.db`, sealed containers, settings) and `Logger::init` now force owner read/write permissions (temp file before rename, log file after open) so sensitive files are not group/world readable under permissive umask.
+- Reviewed logging: app logs contain error context only (no passwords, keys, message bodies, or document content); password buffers zeroed on vault close/lock; keyring password zeroed on lock; clipboard buffer zeroed on forget; legacy plaintext SQLite sidecars removed on migration.
+- Test `atomicWriteAndLogPermissions` asserts group/other bits cleared; core_unit 44 passed; Config A 4/4, B 3/3, C 4/4; 0 warnings.

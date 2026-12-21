@@ -62,7 +62,7 @@ Statuses: NOT_STARTED / READY / IN_PROGRESS / BLOCKED / COMPLETED / CANCELLED / 
 - [NOT_STARTED] T-027 iOS adapter: Keychain, document picker, share sheets, clipboard, notifications.
 
 ## Milestone 11 — Security and Reliability
-- [NOT_STARTED] T-028 Threat review, memory safety, data retention, logging review, concurrency, security tests.
+- [PARTIAL] T-028 Threat review: owner-only file permissions for vault/containers/settings/logs (`atomicWriteAndLogPermissions`), logging secret audit (no secrets/plaintext in logs), password/keyring/clipboard buffer zeroing on close/lock/forget, legacy plaintext sidecar removal. Remaining: formal threat model doc, fuzzing/sanitizer pass, concurrency audit.
 - [PARTIAL] T-029 Vault lock/unlock, Linux keyring, C++ auto-lock (inactivity + lifecycle), safe clipboard clear guard + clipboard ownership tracking (Qt `QClipboard::changed` releases ownership and cancels auto-clear on any external change; editor Ctrl+C/Ctrl+X route through `copySecureText`; test `clipboardOwnershipTracking`) done; platform-specific clipboard/notification adapters pending.
 
 ## Milestone 12 — Cross-Platform Release Preparation

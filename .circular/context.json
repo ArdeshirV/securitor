@@ -1,7 +1,7 @@
 {
   "repository": "ArdeshirV/securitor",
   "branch": "main",
-  "verified_head": "4587c38",
+  "verified_head": "278a90b",
   "remote_synced": true,
   "dependencies": {
     "BENC": {
@@ -38,5 +38,5 @@
     "platform adapters Windows/Android/macOS/iOS",
     "BENC streaming/file API for >16MiB workspace files"
   ],
-  "next": "B-004 remains open (no verified BENC ML-KEM release). Next: peer trust/discovery UI, security/logging review (T-028), platform adapters (Windows/Android/macOS/iOS blocked on Linux-only environment)."
+  "next": "B-004 remains open (no verified BENC ML-KEM release). Next: peer trust/discovery UI, further T-028 review (threat model, SMS bridge), platform adapters (Windows/Android/macOS/iOS blocked on Linux-only environment)."
 }
