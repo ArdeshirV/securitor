@@ -376,3 +376,9 @@
 ## 2026-12-21 — Stage 5/6 documentation: validation procedure + threat model
 - Added `docs/TWO_DEVICE_VALIDATION.md` (manual physical two-device procedure, status PENDING/B-007, prerequisites, steps, evidence to record).
 - Added `docs/THREAT_MODEL.md` (assets, controls with verification status, residual risks).
+
+## 2026-12-21 — Stage 7: QML property exposure fix, install/packaging verification
+- Pairing state exposed as Q_PROPERTY (pairingState, pairingError, pairingOfferPayload, pairedDevices, qrAvailable) so QML binding works without TypeError; CommunicationsPage updated (`app.pairingOfferPayload`).
+- Smoke tests clean (built + installed binary), 0 QML warnings.
+- Install layout verified: `bin/securitor`, `lib/libsecuritor_core.a`, desktop entry, icon. CPack produced `securitor-0.1.0-Linux.tar.gz` and `.deb` (depends Qt6/SQLite/OpenSSL/OpenCV system libs). Note: BENC/libsecnet are static in this build; shared secnet runtime library would be needed if built shared.
+- Final matrix: Config A 3/3, B 3/3, C 4/4; core 47; controller 34; secnet 9; smoke clean; 0 warnings.

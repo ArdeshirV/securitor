@@ -220,3 +220,6 @@ Result: PASS 2/2
 ## 2026-12-21 (platform guards + rebuilt deps)
 - BENC v2.0.0 export `/tmp/benc-200-inst` and libsecnet v0.2.26 export `/tmp/sn26-inst` rebuilt (previous /tmp prefixes missing).
 - Config A 3/3, B 3/3, C 4/4; core_unit 47; controller_unit 34; 0 warnings.
+
+## 2026-12-21 (QML pairing binding fix, packaging)
+- gui_smoke PASS with no QML TypeErrors (built + installed binary). CPack TGZ/DEB generated from Config C; install layout smoke PASS.

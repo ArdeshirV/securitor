@@ -106,6 +106,11 @@ class AppController : public QObject {
     Q_PROPERTY(QVariantList commMessages READ commMessages NOTIFY commChanged)
     Q_PROPERTY(QString commActiveConversation READ commActiveConversationId NOTIFY commChanged)
     Q_PROPERTY(QVariantList discoveredPeers READ discoveredPeers NOTIFY peerChanged)
+    Q_PROPERTY(QString pairingState READ pairingState NOTIFY peerChanged)
+    Q_PROPERTY(QString pairingError READ pairingError NOTIFY peerChanged)
+    Q_PROPERTY(QString pairingOfferPayload READ pairingOfferPayload NOTIFY peerChanged)
+    Q_PROPERTY(QVariantList pairedDevices READ pairedDevices NOTIFY peerChanged)
+    Q_PROPERTY(bool qrAvailable READ qrAvailable CONSTANT)
     Q_PROPERTY(QString discoveryStatus READ discoveryStatus NOTIFY peerChanged)
 
 public:
@@ -240,14 +245,14 @@ public:
     // Secure QR pairing (short-lived one-time token over TLS; no long-term secrets in payload).
     Q_INVOKABLE QString pairingStartOffer(int port, const QString &hostOverride);
     Q_INVOKABLE void pairingCancelOffer();
-    Q_INVOKABLE QString pairingOfferPayload() const { return QString::fromStdString(pairing_.payload()); }
+    QString pairingOfferPayload() const { return QString::fromStdString(pairing_.payload()); }
     Q_INVOKABLE bool pairingSaveQr(const QString &imagePath);
     Q_INVOKABLE bool pairingImportQr(const QString &imagePath);
     Q_INVOKABLE bool pairingAcceptPayload(const QString &payload);
     Q_INVOKABLE bool pairingSendHello();
-    Q_INVOKABLE QVariantList pairedDevices() const;
+    QVariantList pairedDevices() const;
     Q_INVOKABLE bool revokePairedDevice(const QString &id);
-    Q_INVOKABLE QString pairingState() const;
+    QString pairingState() const;
     QString pairingError() const { return pairingError_; }
     bool qrAvailable() const;
     Q_INVOKABLE bool peerSend(const QString &text);

@@ -227,8 +227,8 @@ Page {
                     AppButton { text: "Cancel"; onClicked: app.pairingCancelOffer() }
                 }
                 Label {
-                    visible: app.pairingOfferPayload().length > 0
-                    text: app.pairingOfferPayload()
+                    visible: app.pairingOfferPayload.length > 0
+                    text: app.pairingOfferPayload
                     wrapMode: Text.WrapAnywhere
                     font.family: "monospace"
                     font.pixelSize: Math.max(9, app.fontSize - 2)
@@ -245,7 +245,7 @@ Page {
                     }
                     AppButton {
                         text: "Save QR"
-                        enabled: app.pairingOfferPayload().length > 0 && app.qrAvailable
+                        enabled: app.pairingOfferPayload.length > 0 && app.qrAvailable
                         onClicked: app.pairingSaveQr(pairQrPathField.text)
                     }
                     AppButton {
