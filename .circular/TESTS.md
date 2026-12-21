@@ -160,3 +160,10 @@ Result: PASS 2/2
 - libsecnet `66ffbf2` v0.2.24: build PASS, 19/19.
 - Config A/B/C: 0 warnings; 3/3, 3/3, 4/4; core_unit 43; controller_unit 26; smoke clean.
 - Tests: `autoLockTimeoutLocksVault`, `clipboardGuardOwnership`.
+
+## 2026-12-21 (libsecnet 0.2.26 verification, Securitor-side)
+- Upstream: tag v0.2.26 -> commit 09cc7e8 (HEAD 8e44e22); installed prefix `/tmp/kilo/inst26`; 72 exported SECNET_API symbols.
+- Securitor config C (BENC 1.11.1 + secnet 0.2.26): build 0 warnings; CTest 4/4.
+  - core_unit: PASS; controller_unit: 28 passed, 0 failed, 0 skipped; gui_smoke: PASS.
+  - secnet_transport: 8 passed (availability, tlsMessageAndFileRoundTrip, lanDiscoveryLoopback, relayTlsMessageRoundTrip, relayRejectsWrongSecret, pinnedConnectRejectsMismatch).
+- BENC upstream working tree has uncommitted benc_mlkem.h + src (ML-KEM-512/768/1024) — not committed/released; B-004 remains OPEN and no ML-KEM claim is made.

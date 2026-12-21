@@ -1,24 +1,23 @@
 {
   "repository": "ArdeshirV/securitor",
   "branch": "main",
-  "verified_head": "9a3f597",
+  "verified_head": "4267d19",
   "remote_synced": true,
   "dependencies": {
     "BENC": {
       "version": "1.11.1",
       "commit": "fb956f9",
-      "status": "password container API active; FIPS203 ML-KEM NOT released (B-004)"
+      "status": "password container API active; FIPS203 ML-KEM header exists only as uncommitted local work upstream (not released/verified) -> B-004 stays OPEN"
     },
     "libsecnet": {
-      "version": "0.2.24",
-      "commit": "66ffbf2",
-      "status": "verified 19/19; integrated 4/4 loopback"
+      "version": "0.2.26",
+      "commit": "8e44e22",
+      "tag": "v0.2.26",
+      "status": "verified 72/72 exported symbols; Securitor-side integration 8/8 (TLS message+file, discovery, relay auth, wrong-secret reject, pin mismatch reject)"
     }
   },
   "configs": {
-    "A_no_deps": "build PASS 0 warnings; CTest 3/3",
-    "B_benc": "build PASS 0 warnings; CTest 3/3",
-    "C_benc_secnet": "build PASS 0 warnings; CTest 4/4"
+    "C_benc_secnet": "build PASS 0 warnings; CTest 4/4 (core 44, controller 28, secnet 8, smoke)"
   },
   "implemented": [
     "encrypted vault (in-memory SQLite + BENC snapshot)",
@@ -38,5 +37,5 @@
     "platform adapters Windows/Android/macOS/iOS",
     "BENC streaming/file API for >16MiB workspace files"
   ],
-  "next": "Wire message model<->transport states; clipboard ownership tracking (Stage C); platform adapters; QR pairing; integrate BENC ML-KEM when upstream releases"
+  "next": "B-004 remains open (no verified BENC ML-KEM release). Next: messaging transport->model integration, peer trust/discovery UI, clipboard ownership improvements, platform adapters."
 }

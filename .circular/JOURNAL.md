@@ -301,3 +301,9 @@
 - `97276c6`: WorkspaceStoreSqlite `saveWithContent/removeWithContent` (single SQLite transaction for metadata+content), controller import/save/delete wiring, persist failure injection hooks, test `workspaceFailureInjectionConsistency`.
 - `9a3f597`: SecureDatabase `setSealFailureForTest`/`setUnsealFailureForTest` + `captureImage/restoreImage`; WorkspaceStoreSqlite one-shot mid-transaction write-failure hook. `workspaceSaveFile` rolls back model size + in-memory vault image on failure (compensating rewrite fallback); `workspaceDelete` rolls back model+vault image and reports persist failure honestly (returns false with error) instead of true. Test `workspaceFailureInjectionMorePaths` covers seal failure on import/save, unseal failure fail-closed (simulated corrupt container), mid-transaction store failure on save keeps old content durably, store/persist failure on delete reports failure and keeps node durably.
 - Config A 3/3; B 3/3; C 4/4; controller_unit 28/28 (C); 0 warnings; smoke clean.
+
+## 2026-12-21 — libsecnet 0.2.26 verified; Securitor integration re-verified
+- Verified upstream tag `v0.2.26` (09cc7e8) / HEAD 8e44e22, 72/72 exported symbols, installed tree `/tmp/kilo/inst26` (`bin/secnet`, `libsecnet.so.0.2.26`, CMake package, pkg-config).
+- Securitor rebuilt with `-DSECNET_PREFIX=/tmp/kilo/inst26 -DBENC_ROOT=<benc>` + Qt 6.12: 0 warnings; CTest 4/4; controller 28/28; secnet_transport 8/8 (TLS message+file, discovery, authenticated relay, wrong-secret rejection, pinned fingerprint mismatch rejection).
+- Note: build must export `LD_LIBRARY_PATH=$QT/lib` so Qt 6.12 `rcc` runs; tests need offscreen platform (`QT_QPA_PLATFORM=offscreen`) and Qt lib path.
+- BENC: inspected read-only; working tree contains uncommitted `benc_mlkem.h`/`benc_mlkem.c` (ML-KEM-512/768/1024, vendored mlkem-native v2.1.0) not committed or released (tag v1.11.1 = fb956f9 has no ML-KEM). B-004 stays OPEN; Securitor makes no ML-KEM claim.
