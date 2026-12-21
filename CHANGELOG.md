@@ -20,7 +20,7 @@
 - CLI flags: `--smoke`, `--version`; CPack TGZ/DEB packaging; CI workflow (core/full/sanitizer).
 
 ### Security
-- Auto-lock (inactivity + lifecycle), Linux Secret Service keyring with manual fallback, clipboard ownership tracking and safe auto-clear, owner-only file permissions, mTLS device identity, revoked-device authorization gate, no secrets in logs.
+- Auto-lock (inactivity + lifecycle), Linux Secret Service keyring with manual fallback, Windows Credential Manager and Apple Keychain keyring adapters (source only; not compiled here), clipboard ownership tracking and safe auto-clear, owner-only file permissions, mTLS device identity, revoked-device authorization gate, no secrets in logs.
 
 ### Known limitations
 - B-006: BENC v2.0.0 public API is whole-buffer only; workspace files capped at 16 MiB, File Encryption at 64 MiB.

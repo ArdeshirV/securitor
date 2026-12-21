@@ -10,9 +10,12 @@ jobs:
   linux-core:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.ref }}
+      - name: Checkout (SHA-256 object format)
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/ArdeshirV/securitor.git"
+          git fetch --depth=1 origin "${GITHUB_REF}"
+          git checkout FETCH_HEAD
       - name: Install SQLite and OpenSSL dev
         run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev libssl-dev
       - uses: jurplel/install-qt-action@v4
@@ -34,9 +37,12 @@ jobs:
   linux-full:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.ref }}
+      - name: Checkout (SHA-256 object format)
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/ArdeshirV/securitor.git"
+          git fetch --depth=1 origin "${GITHUB_REF}"
+          git checkout FETCH_HEAD
       - name: Install build deps
         run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev libssl-dev libopencv-dev
       - uses: jurplel/install-qt-action@v4
@@ -55,12 +61,14 @@ jobs:
             -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/benc-inst"
           cmake --build deps/benc-build -j
           cmake --install deps/benc-build
-      - name: Build libsecnet v1.0.0 (pinned release tag)
-        uses: actions/checkout@v4
-        with:
-          repository: ArdeshirV/secnet
-          ref: v1.0.0
-          path: deps/secnet
+      - name: Fetch libsecnet v1.0.0 (SHA-256 object format)
+        run: |
+          mkdir -p deps/secnet
+          cd deps/secnet
+          git init --object-format=sha256 .
+          git remote add origin https://github.com/ArdeshirV/secnet.git
+          git fetch --depth=1 origin refs/tags/v1.0.0
+          git checkout FETCH_HEAD
       - name: Configure/build/install libsecnet
         run: |
           cmake -S deps/secnet -B deps/secnet-build -DCMAKE_BUILD_TYPE=Release \
@@ -85,9 +93,12 @@ jobs:
   linux-sanitizers:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.ref }}
+      - name: Checkout (SHA-256 object format)
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/ArdeshirV/securitor.git"
+          git fetch --depth=1 origin "${GITHUB_REF}"
+          git checkout FETCH_HEAD
       - name: Install deps
         run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev libssl-dev
       - uses: jurplel/install-qt-action@v4
