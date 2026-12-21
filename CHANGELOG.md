@@ -1,0 +1,29 @@
+# Changelog
+
+## 1.0.0 — unreleased
+
+### Dependencies
+- BENC v2.0.0 (`v2.0.0`, `bc7f688`): container format v7, FIPS 203 ML-KEM-512/768/1024, hybrid password + ML-KEM mode; legacy Kyber v5/v6 rejected with a clear unsupported-format error.
+- libsecnet v1.0.0 (annotated tag `v1.0.0` -> `4636918`; release records `37d3183`): ABI 2, 77 public `SECNET_API` functions; async file transfer (progress/pause/resume/cancel), IPv4/IPv6 transport, dual-stack discovery (IPv4 broadcast + IPv6 loopback/link-local multicast), authenticated relay, certificate pinning.
+- CMake requires `find_package(benc 2.0.0 CONFIG)` and `find_package(secnet 1.0.0 CONFIG)`; older versions rejected.
+
+### Added
+- Encrypted vault (in-memory SQLite + BENC-sealed snapshot, atomic owner-only writes, fail-closed).
+- Encrypted workspace (nested folders, sealed file contents, atomic metadata+content transactions, failure-injection rollback tests).
+- Encrypted documents and message history in the vault.
+- Password and hybrid (password + ML-KEM) file encryption (`.bcb` binary / `.bct` text) with explicit approval dialog and ML-KEM key-file generation.
+- Encrypted crash recovery of unsaved editor drafts (in-vault `recovery-draft`, recover/discard banner; no plaintext temp files).
+- Secure QR device pairing: `SECURITOR-PAIR|v1|host|port|token|expiry` short-lived one-time token over TLS, vault-persisted paired devices with revocation, OpenCV QR encode/decode with text fallback.
+- Messaging envelopes `SECURITOR-MSG|v1|<id>|<body>` with `SECURITOR-ACK|v1|<id>` ACK-based Delivered state, duplicate suppression, retry, interrupted-send recovery.
+- Async file transfer UI (progress, pause/resume/cancel) and 100 MiB loopback transfer test.
+- SMS `.bct` payload layer (`SC1|` fragments <= 160 chars) with manual-send workflow (no OS SMS sending).
+- CLI flags: `--smoke`, `--version`; CPack TGZ/DEB packaging; CI workflow (core/full/sanitizer).
+
+### Security
+- Auto-lock (inactivity + lifecycle), Linux Secret Service keyring with manual fallback, clipboard ownership tracking and safe auto-clear, owner-only file permissions, mTLS device identity, revoked-device authorization gate, no secrets in logs.
+
+### Known limitations
+- B-006: BENC v2.0.0 public API is whole-buffer only; workspace files capped at 16 MiB, File Encryption at 64 MiB.
+- Linux x86_64 runtime-verified only; Windows/Android/macOS/iOS not built/runtime-tested; native secure storage not implemented on those platforms.
+- B-007: physical two-device LAN validation pending.
+- OS SMS transport bridge not implemented.
