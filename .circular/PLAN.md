@@ -40,7 +40,7 @@ Statuses: NOT_STARTED / READY / IN_PROGRESS / BLOCKED / COMPLETED / CANCELLED / 
 
 ## Milestone 5 — Encrypted Workspace
 - [COMPLETED] T-016 Encrypted workspace: vault hierarchy + per-file BENC-sealed content (import/open/save/delete), survives lock/unlock; 16 MiB in-memory cap documented (BENC has no streaming API).
-  + [COMPLETED] T-016a Workspace metadata+content atomic transactions (saveWithContent/removeWithContent) with failure-injection rollback tests committed `97276c6`; remaining failure paths (BENC seal failure, SQLite failure, lock-during-save, corrupt container) pending.
+  + [COMPLETED] T-016a Workspace metadata+content atomic transactions (saveWithContent/removeWithContent) with failure-injection rollback tests (`97276c6`, `9a3f597`): persist failure, BENC seal/unseal failure (simulated corrupt container), mid-transaction SQLite failure, recursive-delete rollback, honest delete failure reporting. Lock-during-save not reachable (all workspace ops run synchronously on the main thread; auto-lock timer cannot interleave).
 - [BLOCKED] T-017 Workspace metadata privacy (B-003). Opaque IDs implemented in model; encrypted metadata store pending.
 
 ## Milestone 6 — Document Editor

@@ -1,7 +1,7 @@
 {
   "repository": "ArdeshirV/securitor",
   "branch": "main",
-  "verified_head": "97276c6",
+  "verified_head": "9a3f597",
   "remote_synced": true,
   "dependencies": {
     "BENC": {
@@ -38,5 +38,5 @@
     "platform adapters Windows/Android/macOS/iOS",
     "BENC streaming/file API for >16MiB workspace files"
   ],
-  "next": "Integrate BENC ML-KEM when upstream releases; wire message transport->vault states; platform adapters; QR pairing"
+  "next": "Wire message model<->transport states; clipboard ownership tracking (Stage C); platform adapters; QR pairing; integrate BENC ML-KEM when upstream releases"
 }

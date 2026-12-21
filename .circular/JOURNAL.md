@@ -296,3 +296,8 @@
 ## 2026-12-20 — Workspace transaction rollback fixes
 - Import failure now removes sealed content row and model node (no orphan); save failure restores previous model size.
 - Config C controller 26/26; 0 warnings.
+
+## 2026-12-21 — Workspace atomic transactions + remaining failure-path coverage
+- `97276c6`: WorkspaceStoreSqlite `saveWithContent/removeWithContent` (single SQLite transaction for metadata+content), controller import/save/delete wiring, persist failure injection hooks, test `workspaceFailureInjectionConsistency`.
+- `9a3f597`: SecureDatabase `setSealFailureForTest`/`setUnsealFailureForTest` + `captureImage/restoreImage`; WorkspaceStoreSqlite one-shot mid-transaction write-failure hook. `workspaceSaveFile` rolls back model size + in-memory vault image on failure (compensating rewrite fallback); `workspaceDelete` rolls back model+vault image and reports persist failure honestly (returns false with error) instead of true. Test `workspaceFailureInjectionMorePaths` covers seal failure on import/save, unseal failure fail-closed (simulated corrupt container), mid-transaction store failure on save keeps old content durably, store/persist failure on delete reports failure and keeps node durably.
+- Config A 3/3; B 3/3; C 4/4; controller_unit 28/28 (C); 0 warnings; smoke clean.
