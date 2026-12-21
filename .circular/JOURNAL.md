@@ -440,3 +440,7 @@
 - CI: discovered remote CI failures were environment-level, not code: (1) immediate push triggered checkout by raw SHA before GitHub propagated; (2) `actions/checkout` initializes SHA-1 while Securitor/libsecnet repos use git SHA-256 object format (`fatal: mismatched algorithms: client sha1; server sha256`). Workflow now init `--object-format=sha256` + fetch `${GITHUB_REF}` for Securitor and libsecnet v1.0.0; BENC (SHA-1) keeps actions/checkout. Added `workflow_dispatch`, CHANGELOG.md.
 - TSan isolation: Config A TSan `core_tests` runs clean (0 warnings); `controller_tests` warnings are inside uninstrumented Qt6Core/Qt6Qml/libdbus (e.g. `QObjectPrivate::~QObjectPrivate`, `QCoreApplicationPrivate::sendPostedEvents`, `dbus_connection_get_is_connected`), with zero frames in `src/` (verified grep). Not claimed as fully passing.
 - Config C (BENC 2.0.0 + libsecnet 1.0.0) 4/4 after all changes.
+
+## 2026-12-21 — Remote CI verified green
+- GitHub Actions run 50919970728 (HEAD 3f4610c) and 50919260127 (15f4dff): all three jobs success — linux-core, linux-full (BENC v2.0.0 + libsecnet v1.0.0 pinned tag builds), linux-sanitizers (ASan/UBSan). Root cause of earlier failures was checkout tooling: SHA-1 actions/checkout against SHA-256 repos; fixed with explicit sha256 init/fetch.
+- Final local verification: Config A 3/3, B 3/3, C 4/4 (core 48, controller 38, secnet 13, smoke).

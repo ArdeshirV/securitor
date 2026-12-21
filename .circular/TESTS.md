@@ -261,3 +261,6 @@ Result: PASS 2/2
 ## 2026-12-21 (TSan isolation + CI)
 - TSan Config A `core_tests`: clean (0 ThreadSanitizer warnings). `controller_tests` under TSan: warnings only in uninstrumented Qt/libdbus; no `src/` frame. External-tooling limitation documented, not suppressed.
 - Remote GitHub Actions: initial runs failed at checkout (SHA-256 object format vs actions/checkout SHA-1; then corrected); workflow updated to init sha256 and fetch ref.
+
+## 2026-12-21 (remote CI)
+- GitHub Actions run 50919970728 at HEAD 3f4610c: SUCCESS all 3 jobs (linux-core, linux-full with BENC v2.0.0 + libsecnet v1.0.0, linux-sanitizers ASan/UBSan). Not a platform-runtime claim beyond Linux x86_64.

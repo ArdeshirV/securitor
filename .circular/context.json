@@ -1,7 +1,7 @@
 {
   "repository": "ArdeshirV/securitor",
   "branch": "main",
-  "verified_head": "a7ec29b",
+  "verified_head": "3f4610c",
   "remote_synced": true,
   "dependencies": {
     "BENC": {
@@ -43,5 +43,5 @@
     "platform adapters Windows/Android/macOS/iOS (docs/PLATFORM_SUPPORT.md; only Linux runtime-verified; keyring Linux-guarded)",
     "real 2-device LAN validation (B-007)"
   ],
-  "next": "Open blockers B-006 (BENC streaming API) and B-007 (physical two-device LAN validation). Next: platform adapters (Windows/Android/macOS/iOS) native builds; remote CI run; TSan isolation; release readiness assessment."
+  "next": "Remote CI verified green 3/3 (run 50919970728). Next: platform native builds (Windows/Android/macOS/iOS), physical two-device validation (B-007), Android Keystore adapter; release tag decision for v1.0.0 (Linux-validated scope)."
 }
