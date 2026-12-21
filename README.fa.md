@@ -15,7 +15,7 @@
 
 ## ساخت (لینوکس)
 ```sh
-cmake -S . -B build -DCMAKE_PREFIX_PATH=/home/asohishn/Documents/Apps/Qt/6.12/6.12.1/gcc_64
+cmake -S . -B build -DCMAKE_PREFIX_PATH=/path/to/Qt/6.12.1/gcc_64
 cmake --build build -j
 ctest --test-dir build --output-on-failure
 QT_QPA_PLATFORM=offscreen ./build/securitor --smoke
@@ -25,7 +25,7 @@ QT_QPA_PLATFORM=offscreen ./build/securitor --smoke
 یکپارچه‌سازی اختیاری BENC 2.0.0 (رمزنگاری واقعی محتوا + ML-KEM):
 ```sh
 cmake -S . -B build \
-  -DCMAKE_PREFIX_PATH=/home/asohishn/Documents/Apps/Qt/6.12/6.12.1/gcc_64 \
+  -DCMAKE_PREFIX_PATH=/path/to/Qt/6.12.1/gcc_64 \
   -DBENC_PREFIX=/path/to/benc-2.0.0/install
 ```
 `BENC_PREFIX` پیشوند نصب بسته‌ی CMake کتابخانه‌ی BENC 2.0.0 است (`benc::benc`)؛ `find_package(benc 2.0.0 CONFIG)` الزامی است. جایگزین: `BENC_ROOT` به یک خروجی نسخه‌ی 2.x اشاره کند (`libbenc/include/benc/benc.h`، `libbenc/dist/native/libbenc.a`) و اگر `BENC_VERSION_MAJOR` برابر 2 نباشد رد می‌شود. بدون BENC، `BencAdapter` وضعیت `Unavailable` گزارش می‌کند و رمزنگاری خطا برمی‌گرداند. BENC 2.0.0 را از خروجی `git archive HEAD` فقط‌خواندنی در یک پیشوند موقت بسازید؛ هرگز داخل مخزن وابستگی build نکنید.
@@ -34,11 +34,11 @@ cmake -S . -B build \
 ```sh
 # بسته‌ی CMake نصب‌شده‌ی libsecnet (secnet::secnet)
 cmake -S . -B build \
-  -DCMAKE_PREFIX_PATH="/home/asohishn/Documents/Apps/Qt/6.12/6.12.1/gcc_64;/path/to/secnet-1.0.0/install" \
+  -DCMAKE_PREFIX_PATH="/path/to/Qt/6.12.1/gcc_64;/path/to/secnet-1.0.0/install" \
   -DSECNET_PREFIX=/path/to/secnet-1.0.0/install
 # یا مسیر checkout قدیمی
 cmake -S . -B build \
-  -DCMAKE_PREFIX_PATH=/home/asohishn/Documents/Apps/Qt/6.12/6.12.1/gcc_64 \
+  -DCMAKE_PREFIX_PATH=/path/to/Qt/6.12.1/gcc_64 \
   -DSECNET_ROOT=/path/to/readonly/secnet \
   -DSECNET_LIBRARY=/path/to/secnet/build/libsecnet.a
 ```
@@ -50,6 +50,8 @@ cmake -S . -B build \
 - `controller_unit` — تست‌های یکپارچگی `AppController` (گاوصندوق، keyring، اسناد، workspace، پیام‌رسانی/انتقال، تزریق خطا، مالکیت clipboard، auto-lock؛ نیازمند پلتفرم GUI؛ CTest مقدار `QT_QPA_PLATFORM=offscreen` را تنظیم می‌کند).
 - `gui_smoke` — راه‌اندازی/خاتمه‌ی offscreen رابط Qt Quick.
 - `secnet_transport` (در صورت لینک libsecnet) — TLS 1.3 loopback، fingerprint، انتقال پیام/فایل، discovery، احراز هویت relay، رد secret اشتباه و pin نامطابق.
+
+راهنمای گردش‌کارها در `docs/USER_GUIDE.md` (گاوصندوق، ویرایشگر، workspace، رمزنگاری فایل، جفت‌سازی، پیام‌رسانی، انتقال فایل، بار مفید SMS).
 
 ## محدودیت‌های فعلی
 - FIPS 203 ML-KEM یکپارچه شده است: API تولید کلید/حالت هیبریدی در `BencAdapter`، توابع `FileEncryption::encryptFileHybrid/decryptFileHybrid`، کنترلر `generateMlkemKeyFiles`/`encryptFileHybridTo`/`decryptFileHybridTo` و کنترل‌های تولید کلید PQ و رمزنگاری/رمزگشایی هیبریدی در صفحه فایل‌ها (فایل‌های کلید base64 با مجوز فقط مالک و رد بازنویسی). هیچ ادعای اعتبارسنجی FIPS 140/NIST وجود ندارد.

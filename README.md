@@ -15,7 +15,7 @@ Neither dependency repository may be modified from this repository. See `docs/RE
 
 ## Build (Linux)
 ```sh
-cmake -S . -B build -DCMAKE_PREFIX_PATH=/home/asohishn/Documents/Apps/Qt/6.12/6.12.1/gcc_64
+cmake -S . -B build -DCMAKE_PREFIX_PATH=/path/to/Qt/6.12.1/gcc_64
 cmake --build build -j
 ctest --test-dir build --output-on-failure
 QT_QPA_PLATFORM=offscreen ./build/securitor --smoke
@@ -25,7 +25,7 @@ Qt 6.12 tooling (`rcc`) and test binaries need `LD_LIBRARY_PATH=<Qt prefix>/lib`
 Optional BENC 2.0.0 integration (real content encryption + ML-KEM):
 ```sh
 cmake -S . -B build \
-  -DCMAKE_PREFIX_PATH=/home/asohishn/Documents/Apps/Qt/6.12/6.12.1/gcc_64 \
+  -DCMAKE_PREFIX_PATH=/path/to/Qt/6.12.1/gcc_64 \
   -DBENC_PREFIX=/path/to/benc-2.0.0/install
 ```
 `CMake` requires libsecnet >= 1.0.0 (`find_package(secnet 1.0.0 CONFIG)`); older versions are rejected with a clear warning. `BENC_PREFIX` is the install prefix of the BENC 2.0.0 CMake package (`benc::benc`); `find_package(benc 2.0.0 CONFIG)` is required. Fallback: `BENC_ROOT` pointing at a v2.x source/export (`libbenc/include/benc/benc.h`, `libbenc/dist/native/libbenc.a`), rejected if `BENC_VERSION_MAJOR` is not 2. Without BENC, `BencAdapter` reports `Unavailable` and encryption returns an error. Build BENC 2.0.0 from a read-only `git archive HEAD` export into a temp prefix; never build inside the dependency repository.
@@ -34,11 +34,11 @@ Optional libsecnet integration (requires OpenSSL 3.x):
 ```sh
 # Preferred: installed libsecnet CMake package (secnet::secnet)
 cmake -S . -B build \
-  -DCMAKE_PREFIX_PATH="/home/asohishn/Documents/Apps/Qt/6.12/6.12.1/gcc_64;/path/to/secnet-1.0.0/install" \
+  -DCMAKE_PREFIX_PATH="/path/to/Qt/6.12.1/gcc_64;/path/to/secnet-1.0.0/install" \
   -DSECNET_PREFIX=/path/to/secnet-1.0.0/install
 # or legacy checkout fallback
 cmake -S . -B build \
-  -DCMAKE_PREFIX_PATH=/home/asohishn/Documents/Apps/Qt/6.12/6.12.1/gcc_64 \
+  -DCMAKE_PREFIX_PATH=/path/to/Qt/6.12.1/gcc_64 \
   -DSECNET_ROOT=/path/to/readonly/secnet \
   -DSECNET_LIBRARY=/path/to/secnet/build/libsecnet.a
 ```
@@ -48,7 +48,7 @@ BENC adapter API (`src/infrastructure/benc_adapter.*`): `capabilities()` (includ
 
 ## Linux packaging
 ```sh
-cmake -S . -B build -DCMAKE_PREFIX_PATH=/home/asohishn/Documents/Apps/Qt/6.12/6.12.1/gcc_64
+cmake -S . -B build -DCMAKE_PREFIX_PATH=/path/to/Qt/6.12.1/gcc_64
 cmake --build build -j
 cd build && cpack        # generates securitor-<ver>-Linux.tar.gz and .deb (on Debian-like systems)
 ```
@@ -60,6 +60,8 @@ Packages include `bin/securitor`, desktop entry (`share/applications/securitor.d
 - `controller_unit` — `AppController` integration tests (vault, keyring, documents, workspace, messaging/transport, failure injection, clipboard ownership, auto-lock; requires GUI platform, CTest sets `QT_QPA_PLATFORM=offscreen`).
 - `gui_smoke` — offscreen Qt Quick startup/shutdown.
 - `secnet_transport` (when libsecnet linked) — loopback TLS 1.3 connect/listen, fingerprint, message/file transfer, discovery, relay auth, wrong-secret and pin mismatch rejection.
+
+See `docs/USER_GUIDE.md` for workflow instructions (vault, editor, workspace, file encryption, pairing, messaging, transfers, SMS payload).
 
 ## Current limitations
 - FIPS 203 ML-KEM is integrated: `BencAdapter` keygen/hybrid API, `FileEncryption::encryptFileHybrid/decryptFileHybrid`, controller `generateMlkemKeyFiles`/`encryptFileHybridTo`/`decryptFileHybridTo`, and FilesPage PQ key generation + hybrid encrypt/decrypt controls (key files base64, owner-only permissions, refuse overwrite). No FIPS 140/NIST validation claim is made.

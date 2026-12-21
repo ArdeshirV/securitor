@@ -5,7 +5,7 @@ Dependency repositories are never modified, built into, or cleaned from this rep
 Build dependency artifacts from a read-only `git archive HEAD` export into a temporary directory.
 
 ## BENC (`ArdeshirV/benc`)
-- Local checkout: `/home/asohishn/Documents/Projects/C-C++/Plain C++/benc` (read-only use)
+- Local checkout: path to a read-only `ArdeshirV/benc` clone (never modified or built in place)
 - Consumed version: **v2.0.0** (release tag `v2.0.0`, commit `bc7f688`; clean-origin `git archive HEAD` export, local working tree had only README edits which are not part of the build)
 - Public API used (`<benc/benc.h>`, `<benc/benc_mlkem.h>`, `<benc/benc_crypto.h>`):
   - `benc_encrypt`, `benc_decrypt`, `benc_encrypt_string`, `benc_decrypt_string`, `benc_container_info`
@@ -20,7 +20,7 @@ Build dependency artifacts from a read-only `git archive HEAD` export into a tem
 - Previous versions: v1.11.1 (`fb956f9`) was verified earlier (legacy Kyber round-3, container v6); replaced by v2.0.0. B-003 (v1.10.0 ChaCha20 partial-block defect) is resolved upstream and the obsolete probe was removed.
 
 ## libsecnet (`ArdeshirV/secnet`)
-- Local checkout: `/home/asohishn/Documents/Projects/C-C++/Plain C++/secnet` (read-only use)
+- Local checkout: path to a read-only `ArdeshirV/secnet` clone (never modified or built in place)
 - Consumed version: **v1.0.0** (annotated tag `v1.0.0` -> commit `4636918`; reported release records commit `37d3183`); installed prefix used for verification `/tmp/sn100-inst` (`secnet::secnet` CMake package, ABI 2, 77 exported `SECNET_API` symbols, static + shared; upstream 25/25 tests PASS from read-only `git archive v1.0.0` export).
 - v1.0.0 changes relevant to Securitor: hardened async transfer state machine (one bounded step per poll, partial-frame retention, cancel in all non-terminal states, pause/resume restoring exact state, malformed META rejection, stale `.part` cleanup, publish-once guard, lost final ACK after verified publication no longer rolls back COMPLETED), 64-bit overflow-safe offset/total arithmetic, zero-length async transfer, IPv6 discovery malformed-packet sweep/multi-peer dedupe/repeated start-stop, Windows publication security; API/ABI unchanged (77 symbols, ABI 2).
 - Async transfer / IPv6 APIs introduced in v0.3.2 and carried in v1.0.0: async file transfer (`secnet_file_start_async/poll_async/pause_async/resume_async/async_state_of`) driven on the worker thread with progress callback and pause/resume/cancel; IPv6 UDP transport + dual-stack discovery (`::1` / `ff02::1` multicast, link-local zone suffix preserved via `getaddrinfo`).
@@ -29,7 +29,7 @@ Build dependency artifacts from a read-only `git archive HEAD` export into a tem
 - Verification: upstream 72/72 exported symbols; Securitor `secnet_transport` 8/8 (availability, TLS message+file round trip, LAN discovery loopback, relay TLS message round trip, relay wrong-secret rejection, pinned fingerprint mismatch rejection) plus controller live two-controller loopback test. Linux x86_64 loopback only; real LAN/WAN and physical device validation pending.
 
 ## Qt
-- Qt 6.12.1 at `/home/asohishn/Documents/Apps/Qt/6.12/6.12.1/gcc_64`; `LD_LIBRARY_PATH` required for `rcc` and test binaries; `QT_QPA_PLATFORM=offscreen` for headless tests/smoke.
+- Qt 6.12.1 (tested with Qt 6.12.1 at a local install prefix, e.g. `$QT_ROOT`); `LD_LIBRARY_PATH=$QT_ROOT/lib` required for `rcc` and test binaries; `QT_QPA_PLATFORM=offscreen` for headless tests/smoke.
 
 ## SQLite
 - System SQLite via `SQLite::SQLite3`; in-memory databases (`:memory:`, `temp_store=MEMORY`, `journal_mode=MEMORY`) for the encrypted vault.
