@@ -64,6 +64,7 @@ struct SecnetTransport::Impl {
         bool enableBroadcast = true;
         bool tlsIsServer = false;
         std::string authSecret;
+        std::string correlationId;
     };
 
     std::mutex mutex;
@@ -353,10 +354,11 @@ struct SecnetTransport::Impl {
         secnet_status_t st = secnet_connection_send_message(
             conn, c.text.data(), c.text.size(), c.timeoutMs);
         if (st != SECNET_OK) {
-            if (error) *error = std::string("send: ") + secnet_status_string(st);
+            emitEvent(SecnetEvent::Type::Error,
+                      std::string("send: ") + secnet_status_string(st), c.correlationId, 1);
             return;
         }
-        emitEvent(SecnetEvent::Type::State, "MessageSent");
+        emitEvent(SecnetEvent::Type::State, "MessageSent", c.correlationId);
     }
 
     void runReceiveMessage(const Command &c, std::string *error) {
@@ -772,15 +774,17 @@ bool SecnetTransport::connect(const std::string &host, uint16_t port,
 #endif
 }
 
-bool SecnetTransport::sendMessage(const std::string &text, std::string *error) {
+bool SecnetTransport::sendMessage(const std::string &text, std::string *error,
+                                  const std::string &correlationId) {
 #if !defined(SECURITOR_HAVE_SECNET)
-    (void)text;
+    (void)text; (void)correlationId;
 #endif
 #if defined(SECURITOR_HAVE_SECNET)
     if (!running()) { if (error) *error = "transport not started"; return false; }
     Impl::Command c;
     c.kind = Impl::Cmd::SendMessage;
     c.text = text;
+    c.correlationId = correlationId;
     c.timeoutMs = 5000;
     { std::lock_guard<std::mutex> lock(impl_->mutex); impl_->commands.push_back(std::move(c)); }
     impl_->cv.notify_all();

@@ -929,8 +929,12 @@ void CoreTests::communicationModelBasics() {
     QVERIFY(m.appendMessage(conv, idn, "", true, 101, &err).empty());
     const auto mid2 = m.appendMessage(conv, cid, "reply", false, 102, &err);
     QVERIFY(!mid2.empty());
-
-    QCOMPARE(m.messagesIn(conv).size(), size_t(2));
+    // Stable-id append for peer deduplication: rejects duplicates, preserves id.
+    const auto stable = m.appendMessageWithId("peer:abc", conv, "peer", "dedupe", false, 103, &err);
+    QCOMPARE(stable, std::string("peer:abc"));
+    QVERIFY(m.message("peer:abc") != nullptr);
+    QVERIFY(m.appendMessageWithId("peer:abc", conv, "peer", "again", false, 104, &err).empty());
+    QCOMPARE(m.messagesIn(conv).size(), size_t(3));
     QCOMPARE(m.messagesIn(conv)[0].body, std::string("hello"));
     auto pending = m.pendingOutgoing();
     QCOMPARE(pending.size(), size_t(1));

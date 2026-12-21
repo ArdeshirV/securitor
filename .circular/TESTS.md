@@ -232,3 +232,8 @@ Result: PASS 2/2
 - Config C (BENC 2.0.0 + libsecnet 0.3.2 + OpenCV 4.10): configure finds `libsecnet 0.3.2` and `benc 2.0.0`; build 0 warnings; CTest 4/4.
   - `secnet_transport`: 12 passed (availability runtime version 0.3.2 assertion, TLS message/file, LAN discovery, relay/auth, pin mismatch, 100 MiB transfer, async pause/resume/cancel, IPv6 connect/listen, IPv6 discovery + dedupe).
   - `controller_unit`: 34 passed; `core_unit`: 47 passed; `gui_smoke`: PASS.
+
+## 2026-12-21 (Stage D messaging reliability)
+- `liveTransportMessagingLoopback`: PASS with envelope/ACK semantics (client Delivered only after ACK; duplicate inbound envelope ignored; persistence intact).
+- `communicationModelBasics`: PASS with `appendMessageWithId` duplicate rejection.
+- Config C: CTest 4/4; controller 34; core 47; secnet 12; 0 warnings.

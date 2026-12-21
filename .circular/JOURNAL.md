@@ -393,3 +393,11 @@
 - Controller: `peerSendFileAsync`/`peerReceiveFileAsync`/`peerPauseTransfer`/`peerResumeTransfer`/`peerCancelTransfer`, `peerTransferActive`/`peerTransferProgress`/`peerTransferState` properties; transfer state changes emit `peerChanged`. CommunicationsPage: async send/recv, progress bar, Pause/Resume/Cancel.
 - Adapter status detail updated; README en/fa, DEPENDENCIES, CI pinned to v0.3.2.
 - Tests: `asyncFileTransferProgressPauseCancel` (8 MiB async transfer, paused state observed, resume, completion + SHA-256, cancellation terminal state + no published file), `ipv6ConnectListens` (IPv6 `::1` bind/connect/TLS/message), `discoveryIpv6AndDedupe` (dual-stack discovery, peer dedupe, IPv6 host observed). secnet_transport 12 passed; controller 34; core 47; Config A/B need re-verify.
+
+## 2026-12-21 — Stage D: messaging reliability (envelopes, ACK delivery, dedupe)
+- Wire format: `SECURITOR-MSG|v1|<msgId>|<body>` and `SECURITOR-ACK|v1|<msgId>`; protocol frames intercepted before chat handling and never surfaced as chat text. Stable message ids are carried in envelopes; inbound message stored with local id `peer:<msgId>`.
+- Delivery semantics: socket write success -> `Sending` then transport `MessageSent` correlation -> `Sent`; `Delivered` only on peer ACK; failed send correlation -> `Failed`. Duplicate inbound envelopes ignored (same stable id; ACK still sent idempotently for retried messages). Retry refuses duplicate send while in flight and accepts Failed/Queued/Sending (not Sent/Delivered).
+- `CommunicationModel::appendMessageWithId` for stable-id insertion (rejects duplicate ids).
+- `SecnetTransport::sendMessage(text, error, correlationId)`; async send result reported via State("MessageSent", correlationId) or Error(detail=correlationId).
+- Tests updated/added: `liveTransportMessagingLoopback` (queued retry -> ACK Delivered, fresh send Delivered, duplicate envelope ignored, persisted), `communicationModelBasics` (stable-id dedupe). SECURITOR-MSG frame prefix fix verified.
+- Config C (BENC 2.0.0 + secnet 0.3.2): CTest 4/4; controller 34; core 47; secnet 12; 0 warnings.

@@ -66,6 +66,12 @@ public:
     std::string appendMessage(const std::string &conversationId, const std::string &senderId,
                               std::string body, bool outgoing, int64_t timestamp,
                               std::string *error = nullptr);
+    // Append with a caller-provided stable id (e.g. peer message id for
+    // deduplication). Returns empty and sets error if the id already exists.
+    std::string appendMessageWithId(const std::string &id, const std::string &conversationId,
+                                    const std::string &senderId, std::string body,
+                                    bool outgoing, int64_t timestamp,
+                                    std::string *error = nullptr);
     bool setMessageState(const std::string &messageId, MessageState state,
                          std::string *error = nullptr);
     bool setAttachment(const std::string &messageId, std::string attachmentId,

@@ -191,6 +191,15 @@ std::string CommunicationModel::appendMessage(const std::string &conversationId,
                                               const std::string &senderId, std::string body,
                                               bool outgoing, int64_t timestamp,
                                               std::string *error) {
+    return appendMessageWithId({}, conversationId, senderId, std::move(body), outgoing,
+                               timestamp, error);
+}
+
+std::string CommunicationModel::appendMessageWithId(const std::string &id,
+                                                    const std::string &conversationId,
+                                                    const std::string &senderId, std::string body,
+                                                    bool outgoing, int64_t timestamp,
+                                                    std::string *error) {
     auto cit = conversations_.find(conversationId);
     if (cit == conversations_.end()) {
         setErr(error, "conversation not found");
@@ -200,8 +209,12 @@ std::string CommunicationModel::appendMessage(const std::string &conversationId,
         setErr(error, "message body must not be empty");
         return {};
     }
+    if (!id.empty() && messages_.count(id)) {
+        setErr(error, "duplicate message id");
+        return {};
+    }
     Message m;
-    m.id = opaqueId();
+    m.id = id.empty() ? opaqueId() : id;
     m.conversationId = conversationId;
     m.senderId = senderId;
     m.body = std::move(body);

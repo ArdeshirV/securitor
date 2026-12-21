@@ -65,7 +65,8 @@ public:
     bool connect(const std::string &host, uint16_t port, const SecnetTlsParams &tls,
                  uint32_t timeoutMs = 5000, std::string *error = nullptr);
 
-    bool sendMessage(const std::string &text, std::string *error = nullptr);
+    bool sendMessage(const std::string &text, std::string *error = nullptr,
+                     const std::string &correlationId = {});
     bool receiveMessage(uint32_t timeoutMs = 5000, std::string *error = nullptr);
 
     // File transfer: sender runs one file send; receiver waits for one file to

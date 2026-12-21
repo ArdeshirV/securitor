@@ -177,7 +177,27 @@ AppController::AppController(QObject *parent)
                 emit peerChanged();
             } else if (ev.type == SecnetEvent::Type::Error) {
                 peerError_ = QString::fromStdString(ev.message);
+                if (!ev.detail.empty()) {
+                    const auto it = pendingSends_.find(ev.detail);
+                    if (it != pendingSends_.end()) {
+                        comm_.setMessageState(it->second, core::MessageState::Failed, nullptr);
+                        pendingSends_.erase(it);
+                        persistCommQuiet();
+                        emit commChanged();
+                    }
+                }
                 emit peerChanged();
+            } else if (ev.type == SecnetEvent::Type::State && ev.message == "MessageSent") {
+                if (!ev.detail.empty()) {
+                    const auto it = pendingSends_.find(ev.detail);
+                    if (it != pendingSends_.end()) {
+                        // Socket write accepted; still not "Delivered" (needs ACK).
+                        comm_.setMessageState(it->second, core::MessageState::Sent, nullptr);
+                        pendingSends_.erase(it);
+                        persistCommQuiet();
+                        emit commChanged();
+                    }
+                }
             }
         }
         {
@@ -206,8 +226,55 @@ AppController::AppController(QObject *parent)
 }
 
 void AppController::handleInboundPeerMessage(const QString &text) {
+    const QString frame = text;
+    const QString msgPrefix = QStringLiteral("SECURITOR-MSG|v1|");
+        if (frame.startsWith(msgPrefix)) {
+            const int sep = frame.indexOf(QLatin1Char('|'), msgPrefix.size());
+            if (sep > msgPrefix.size()) {
+                const QString peerId = frame.mid(msgPrefix.size(), sep - msgPrefix.size());
+                const QString body = frame.mid(sep + 1);
+                if (!peerId.isEmpty() && !peerId.contains(QLatin1Char('|')) && !body.isEmpty()) {
+                    const std::string localId = "peer:" + peerId.toStdString();
+                    if (!commActiveConversation_.empty() && !comm_.message(localId)) {
+                        std::string cerr;
+                        const auto mid = comm_.appendMessageWithId(
+                            localId, commActiveConversation_, "peer", body.toStdString(),
+                            false, 0, &cerr);
+                        if (!mid.empty()) {
+                            persistCommQuiet();
+                            emit commChanged();
+                        }
+                    }
+                    // Always acknowledge (idempotent ACK), so a retried message
+                    // resolves on the sender without duplicating it here.
+                    if (peerState_ == QStringLiteral("Connected")) {
+                        std::string terr;
+                        transport_.sendMessage("SECURITOR-ACK|v1|" + peerId.toStdString(), &terr);
+                    }
+                }
+                emit peerChanged();
+                return;
+            }
+        }
+        if (frame.startsWith(QStringLiteral("SECURITOR-ACK|v1|"))) {
+            const QString ackId = frame.mid(QStringLiteral("SECURITOR-ACK|v1|").size());
+            if (!ackId.isEmpty()) {
+                if (comm_.message(ackId.toStdString())) {
+                    const auto *msg = comm_.message(ackId.toStdString());
+                    if (msg && msg->outgoing &&
+                        (msg->state == core::MessageState::Sent ||
+                         msg->state == core::MessageState::Sending)) {
+                        comm_.setMessageState(ackId.toStdString(),
+                                              core::MessageState::Delivered, nullptr);
+                        persistCommQuiet();
+                        emit commChanged();
+                    }
+                }
+            }
+            emit peerChanged();
+            return;
+        }
     if (text.startsWith(QStringLiteral("SECURITOR-PAIR-"))) {
-        const QString frame = text;
         const int64_t now = QDateTime::currentSecsSinceEpoch();
         if (frame.startsWith(QStringLiteral("SECURITOR-PAIR-HELLO|v1|"))) {
             const std::string token = frame.mid(QStringLiteral("SECURITOR-PAIR-HELLO|v1|").size()).trimmed().toStdString();
@@ -903,6 +970,14 @@ QString AppController::commOpenConversation(const QString &contactId) {
     return QString::fromStdString(id);
 }
 
+void AppController::persistCommQuiet() {
+    std::string err;
+    if (!saveCommMetadata(&err)) {
+        qWarning() << "Message persist failed:" << QString::fromStdString(err);
+        peerError_ = tr("Message state could not be persisted");
+    }
+}
+
 QString AppController::commSendMessage(const QString &conversationId, const QString &body) {
     std::string err;
     const auto id = comm_.appendMessage(conversationId.toStdString(), "local",
@@ -917,18 +992,16 @@ QString AppController::commSendMessage(const QString &conversationId, const QStr
     // never reported as delivered.
     if (peerState_ == QStringLiteral("Connected")) {
         std::string terr;
-        if (transport_.sendMessage(body.toStdString(), &terr)) {
-            comm_.setMessageState(id, core::MessageState::Sent, nullptr);
+        const std::string envelope = "SECURITOR-MSG|v1|" + id + "|" + body.toStdString();
+        if (transport_.sendMessage(envelope, &terr, id)) {
+            comm_.setMessageState(id, core::MessageState::Sending, nullptr);
+            pendingSends_[id] = id;
         } else {
             comm_.setMessageState(id, core::MessageState::Failed, nullptr);
             peerError_ = QString::fromStdString(terr);
         }
     }
-    {
-        std::string saveErr;
-        if (!saveCommMetadata(&saveErr)) qWarning() << "Message persist failed:"
-                                                     << QString::fromStdString(saveErr);
-    }
+    persistCommQuiet();
     emit commChanged();
     return QString::fromStdString(id);
 }
@@ -945,8 +1018,14 @@ bool AppController::commRetryMessage(const QString &conversationId, const QStrin
         return false;
     }
     if (found->state != core::MessageState::Failed &&
-        found->state != core::MessageState::Queued) {
+        found->state != core::MessageState::Queued &&
+        found->state != core::MessageState::Sending) {
         peerError_ = tr("Message already sent");
+        emit commChanged();
+        return false;
+    }
+    if (pendingSends_.count(found->id)) {
+        peerError_ = tr("Message is already being sent");
         emit commChanged();
         return false;
     }
@@ -956,20 +1035,18 @@ bool AppController::commRetryMessage(const QString &conversationId, const QStrin
         return false;
     }
     std::string terr;
-    if (!transport_.sendMessage(found->body, &terr)) {
+    const std::string envelope = "SECURITOR-MSG|v1|" + found->id + "|" + found->body;
+    if (!transport_.sendMessage(envelope, &terr, found->id)) {
         comm_.setMessageState(messageId.toStdString(), core::MessageState::Failed, nullptr);
         peerError_ = QString::fromStdString(terr);
-        std::string saveErr;
-        if (!saveCommMetadata(&saveErr)) qWarning() << "Message persist failed:"
-                                                     << QString::fromStdString(saveErr);
+        persistCommQuiet();
         emit commChanged();
         return false;
     }
-    comm_.setMessageState(messageId.toStdString(), core::MessageState::Sent, nullptr);
+    comm_.setMessageState(messageId.toStdString(), core::MessageState::Sending, nullptr);
+    pendingSends_[found->id] = found->id;
     peerError_.clear();
-    std::string saveErr;
-    if (!saveCommMetadata(&saveErr)) qWarning() << "Message persist failed:"
-                                                 << QString::fromStdString(saveErr);
+    persistCommQuiet();
     emit commChanged();
     return true;
 }
@@ -1389,6 +1466,7 @@ void AppController::lockVault() {
     documentStore_.reset();
     pairingStore_.reset();
     pairedDevices_.clear();
+    pendingSends_.clear();
     pairing_ = PairingManager();
     pairingError_.clear();
     vaultDocumentId_.clear();

@@ -1071,16 +1071,19 @@ void ControllerTests::liveTransportMessagingLoopback() {
     }
     QVERIFY2(connected, qPrintable(client.peerError() + " / " + server.peerError()));
 
-    // Server arms a receive; client retries the queued message over the live
-    // session, then sends a fresh one.
+    // Server arms a receive; client arms receive for ACKs; client retries the
+    // queued message over the live session (envelope + ACK -> Delivered), then
+    // sends a fresh one.
     QVERIFY(server.peerReceiveMessage());
     QVERIFY(client.commRetryMessage(cConv, queuedId));
     QTRY_VERIFY_WITH_TIMEOUT(server.commMessages().size() >= 1, 8000);
     QCOMPARE(server.commMessages()[0].toMap()["body"].toString(),
              QStringLiteral("queued-live"));
-    QCOMPARE(client.commMessages()[0].toMap()["state"].toInt(),
-             static_cast<int>(core::MessageState::Sent));
-    // Already-sent message must not be re-sent.
+    // Server sent ACK; client receives it and marks Delivered.
+    QVERIFY(client.peerReceiveMessage());
+    QTRY_COMPARE_WITH_TIMEOUT(client.commMessages()[0].toMap()["state"].toInt(),
+                              static_cast<int>(core::MessageState::Delivered), 8000);
+    // Already-delivered message must not be re-sent.
     QVERIFY(!client.commRetryMessage(cConv, queuedId));
 
     QVERIFY(server.peerReceiveMessage());
@@ -1092,12 +1095,22 @@ void ControllerTests::liveTransportMessagingLoopback() {
     QCOMPARE(smsgs[1].toMap()["outgoing"].toBool(), false);
     QCOMPARE(smsgs[1].toMap()["state"].toInt(),
              static_cast<int>(core::MessageState::Delivered));
+    QVERIFY(client.peerReceiveMessage());
+    QTRY_COMPARE_WITH_TIMEOUT(client.commMessages()[1].toMap()["state"].toInt(),
+                              static_cast<int>(core::MessageState::Delivered), 8000);
 
-    // Client side recorded both outgoing messages; both were sent while connected.
+    // Duplicate delivery of the same envelope must be ignored (stable peer id).
+    const QString firstPeerId = msgId; // outbound id equals envelope id
+    server.peerInjectMessageForTest(QStringLiteral("SECURITOR-MSG|v1|") + firstPeerId +
+                                    QStringLiteral("|live-hello"));
+    QTest::qWait(50);
+    QCOMPARE(server.commMessages().size(), 2);
+
+    // Client side recorded both outgoing messages; both delivered.
     const auto cmsgs = client.commMessages();
     QCOMPARE(cmsgs.size(), 2);
-    QCOMPARE(cmsgs[0].toMap()["state"].toInt(), static_cast<int>(core::MessageState::Sent));
-    QCOMPARE(cmsgs[1].toMap()["state"].toInt(), static_cast<int>(core::MessageState::Sent));
+    QCOMPARE(cmsgs[0].toMap()["state"].toInt(), static_cast<int>(core::MessageState::Delivered));
+    QCOMPARE(cmsgs[1].toMap()["state"].toInt(), static_cast<int>(core::MessageState::Delivered));
 
     // Inbound messages survived encrypted persistence.
     server.peerDisconnect();

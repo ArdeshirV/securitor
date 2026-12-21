@@ -26,6 +26,7 @@
 #include <QString>
 #include <QVariantList>
 #include <vector>
+#include <map>
 #include <memory>
 
 using securitor::core::Settings;
@@ -388,8 +389,10 @@ private:
     std::unique_ptr<PairingStoreSqlite> pairingStore_;
     std::vector<PairedDevice> pairedDevices_;
     QString pairingError_;
+    std::map<std::string, std::string> pendingSends_; // correlation id -> message id
     std::string lastTransferState_;
     bool lastTransferActive_ = false;
     uint64_t lastTransferTransferred_ = 0;
     void savePairingDevices();
+    void persistCommQuiet();
 };
