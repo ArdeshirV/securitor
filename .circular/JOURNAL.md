@@ -405,3 +405,9 @@
 ## 2026-12-21 — Stage E/I: tamper rejection + bounded parser fuzz sweep
 - Test `tamperedContainerRejectedAndFuzzSweep`: bit-flipped sealed containers (start/middle/end) and truncated container rejected; tampered .bcb file decrypt fails with no plaintext output; 80 random inputs through BENC decrypt/containerInfo, PairingManager::parsePayload, SmsPayload::reassemble; 40 mutated valid containers rejected.
 - Config A 3/3, B 3/3, C 4/4 (core 48, controller 34, secnet 12, smoke); 0 warnings.
+
+## 2026-12-21 — Stage J: SMS .bct payload workflow (no OS SMS transport)
+- Controller `smsEncryptToFragments` (BENC text container v7 -> SmsPayload SC1 fragments <=160 chars; refuses empty plaintext/password; unavailable BENC reported honestly) and `smsDecryptFragments` (reassemble with missing/duplicate/corrupt/incomplete reporting -> BENC decryptString; wrong password fails).
+- CommunicationsPage "SMS Payload (.bct, BENC text container)" group: encrypt-to-fragments, fragment text area, reassemble & decrypt with explicit "confirm before sending; OS SMS sending not implemented" note.
+- Test `smsBctPayloadWorkflow`: round-trip unicode, fragment prefix/size/no plaintext leak, wrong password, duplicate, missing, corrupted fragment, empty inputs. Configuration A/B still green.
+- OS SMS bridge remains NOT_IMPLEMENTED (platform mobile APIs/permissions unavailable); classified DEFERRED.

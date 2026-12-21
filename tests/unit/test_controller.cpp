@@ -94,6 +94,7 @@ private slots:
     void mlkemKeyFileHybridWorkflow();
     void fileEncryptionOver16MiB();
     void pairingControllerWorkflow();
+    void smsBctPayloadWorkflow();
 };
 
 void ControllerTests::initTestCase() {
@@ -1355,6 +1356,46 @@ void ControllerTests::pairingControllerWorkflow() {
         host.lockVault();
     }
     qputenv("SECURITOR_CONFIG_DIR", prev);
+}
+
+void ControllerTests::smsBctPayloadWorkflow() {
+    if (infrastructure::BencAdapter::capabilities().memoryApi
+        != infrastructure::EncryptionAvailability::Available) {
+        QSKIP("BENC content encryption unavailable (not configured)");
+    }
+    AppController c;
+    const QString msg = QStringLiteral("SMS secret payload with unicode café — line2\nline3");
+    const QVariantList frags = c.smsEncryptToFragments(msg, "sms-pw");
+    QVERIFY(!frags.isEmpty());
+    for (const auto &f : frags) {
+        QVERIFY(f.toString().size() <= 160);
+        QVERIFY(f.toString().startsWith("SC1|"));
+        QVERIFY(!f.toString().contains("SMS secret"));
+    }
+    QCOMPARE(c.smsDecryptFragments(frags, "sms-pw"), msg);
+    // Wrong password fails honestly and yields no plaintext.
+    QVERIFY(c.smsDecryptFragments(frags, "wrong-pw").isEmpty());
+    // Duplicate fragment rejected.
+    QVariantList dup = frags;
+    dup.append(frags[0]);
+    QVERIFY(c.smsDecryptFragments(dup, "sms-pw").isEmpty());
+    // Missing fragment rejected.
+    if (frags.size() > 1) {
+        QVariantList missing = frags;
+        missing.removeLast();
+        QVERIFY(c.smsDecryptFragments(missing, "sms-pw").isEmpty());
+    }
+    // Corrupted fragment rejected.
+    QVariantList corrupt = frags;
+    QString bad = corrupt[0].toString();
+    bad[bad.size() - 1] = bad[bad.size() - 1] == QLatin1Char('A') ? QLatin1Char('B') : QLatin1Char('A');
+    corrupt[0] = bad;
+    QVERIFY(c.smsDecryptFragments(corrupt, "sms-pw").isEmpty());
+    // Empty inputs.
+    QVERIFY(c.smsEncryptToFragments("", "pw").isEmpty());
+    QVERIFY(c.smsEncryptToFragments("x", "").isEmpty());
+    QVERIFY(c.smsDecryptFragments({}, "pw").isEmpty());
+    QVERIFY(c.smsDecryptFragments(frags, "").isEmpty());
 }
 
 QTEST_MAIN(ControllerTests)

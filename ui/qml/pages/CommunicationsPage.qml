@@ -334,6 +334,72 @@ Page {
 
         GroupBox {
             Layout.fillWidth: true
+            title: "SMS Payload (.bct, BENC text container)"
+            ColumnLayout {
+                anchors.fill: parent
+                spacing: 6
+                Label {
+                    text: "Encrypts text through BENC into a text container and splits it into <=160-char fragments (SC1). OS SMS sending is not implemented; copy fragments to your SMS app manually. Always confirm before sending."
+                    wrapMode: Text.WordWrap
+                    Layout.fillWidth: true
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    TextField {
+                        id: smsPlainField
+                        Layout.fillWidth: true
+                        placeholderText: "Plaintext to encrypt"
+                        font.pixelSize: app.fontSize
+                    }
+                    TextField {
+                        id: smsPasswordField
+                        Layout.preferredWidth: 160
+                        echoMode: TextInput.Password
+                        placeholderText: "Password"
+                        font.pixelSize: app.fontSize
+                    }
+                    AppButton {
+                        text: "Encrypt to Fragments"
+                        enabled: app.bencStatus === "Available" && smsPlainField.text.length > 0
+                        onClicked: {
+                            var f = app.smsEncryptToFragments(smsPlainField.text, smsPasswordField.text)
+                            smsFragmentsView.text = f.join("\n")
+                        }
+                    }
+                }
+                ScrollView {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 90
+                    TextArea {
+                        id: smsFragmentsView
+                        placeholderText: "Fragments (one per line) — paste received fragments here"
+                        font.pixelSize: app.fontSize
+                    }
+                }
+                RowLayout {
+                    spacing: 6
+                    AppButton {
+                        text: "Reassemble & Decrypt"
+                        enabled: app.bencStatus === "Available" && smsFragmentsView.text.length > 0
+                        onClicked: {
+                            var lines = smsFragmentsView.text.split("\n").filter(function(l) { return l.length > 0 })
+                            var out = app.smsDecryptFragments(lines, smsPasswordField.text)
+                            smsPlainField.text = out
+                        }
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        text: app.statusMessage
+                        elide: Text.ElideRight
+                        font.pixelSize: Math.max(9, app.fontSize - 2)
+                    }
+                }
+            }
+        }
+
+        GroupBox {
+            Layout.fillWidth: true
             title: "LAN Discovery (libsecnet SNPD, not authentication)"
             ColumnLayout {
                 anchors.fill: parent

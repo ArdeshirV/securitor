@@ -224,6 +224,12 @@ public:
     Q_INVOKABLE bool decryptFileHybridTo(const QString &inputPath, const QString &outputPath,
                                          const QString &password, const QString &secretKeyPath,
                                          bool overwriteApproved);
+    // SMS bridge payload layer: BENC text container (.bct) fragmented for SMS.
+    // No OS SMS transport here; caller must show an explicit confirmation before sending.
+    Q_INVOKABLE QVariantList smsEncryptToFragments(const QString &plaintext,
+                                                  const QString &password);
+    Q_INVOKABLE QString smsDecryptFragments(const QVariantList &fragments,
+                                            const QString &password);
     Q_INVOKABLE QVariantList fileCryptoPreflight(const QString &kind, const QString &inputPath,
                                                  const QString &outputPath, bool overwriteApproved) const;
     Q_INVOKABLE void workspaceOpenFolder(const QString &id);

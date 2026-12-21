@@ -12,6 +12,7 @@ using securitor::infrastructure::SecnetTlsParams;
 #include "securitor/core/settings_store_sqlite.hpp"
 #include "securitor/core/recent_files_store_sqlite.hpp"
 #include "securitor/infrastructure/file_store.hpp"
+#include "securitor/core/sms_payload.hpp"
 #include "securitor/infrastructure/file_encryption.hpp"
 #include "securitor/infrastructure/secnet_adapter.hpp"
 #include "securitor/infrastructure/qr_code.hpp"
@@ -2121,6 +2122,76 @@ bool AppController::decryptFileTo(const QString &inputPath, const QString &outpu
     }
     setStatus(tr("Decrypted %1 bytes to %2").arg(r.outputBytes).arg(outputPath));
     return true;
+}
+
+QVariantList AppController::smsEncryptToFragments(const QString &plaintext,
+                                                 const QString &password) {
+    QVariantList out;
+    if (plaintext.isEmpty()) {
+        setStatus(tr("SMS payload is empty"));
+        return out;
+    }
+    if (password.isEmpty()) {
+        setStatus(tr("SMS payload requires a password (BENC text container)"));
+        return out;
+    }
+    auto caps = infrastructure::BencAdapter::capabilities();
+    if (caps.memoryApi != infrastructure::EncryptionAvailability::Available) {
+        setStatus(tr("SMS payload encryption unavailable: %1")
+                      .arg(QString::fromStdString(caps.detail)));
+        return out;
+    }
+    auto enc = infrastructure::BencAdapter::encryptString(plaintext.toStdString(),
+                                                          password.toStdString());
+    if (!enc.ok) {
+        setStatus(tr("SMS payload encryption failed: %1")
+                      .arg(QString::fromStdString(enc.error)));
+        return out;
+    }
+    const std::string container(enc.ciphertext.begin(), enc.ciphertext.end());
+    std::vector<std::string> fragments;
+    std::string err;
+    if (!core::SmsPayload::fragment(container, core::SmsPayload::kMaxSmsChars, &fragments, &err)) {
+        setStatus(tr("SMS fragmentation failed: %1").arg(QString::fromStdString(err)));
+        return out;
+    }
+    for (const auto &f : fragments) out.append(QString::fromStdString(f));
+    setStatus(tr("Encrypted SMS payload: %1 fragment(s) of <=160 chars; confirm before sending")
+                  .arg(out.size()));
+    return out;
+}
+
+QString AppController::smsDecryptFragments(const QVariantList &fragments,
+                                           const QString &password) {
+    if (fragments.isEmpty()) {
+        setStatus(tr("No SMS fragments to reassemble"));
+        return {};
+    }
+    if (password.isEmpty()) {
+        setStatus(tr("SMS payload requires a password"));
+        return {};
+    }
+    std::vector<std::string> in;
+    in.reserve(static_cast<size_t>(fragments.size()));
+    for (const auto &v : fragments) in.push_back(v.toString().toStdString());
+    auto r = core::SmsPayload::reassemble(in);
+    if (!r.ok) {
+        QString why = QString::fromStdString(r.error);
+        if (r.missing) why += tr(" (missing fragments)");
+        if (r.duplicate) why += tr(" (duplicate fragments)");
+        if (r.corrupt) why += tr(" (corrupted fragments)");
+        if (r.incomplete) why += tr(" (incomplete set)");
+        setStatus(tr("SMS reassembly failed: %1").arg(why));
+        return {};
+    }
+    auto dec = infrastructure::BencAdapter::decryptString(r.payload, password.toStdString());
+    if (!dec.ok) {
+        setStatus(tr("SMS payload decryption failed: %1")
+                      .arg(QString::fromStdString(dec.error)));
+        return {};
+    }
+    setStatus(tr("SMS payload decrypted"));
+    return QString::fromStdString(std::string(dec.plaintext.begin(), dec.plaintext.end()));
 }
 
 bool AppController::generateMlkemKeyFiles(const QString &publicKeyPath,

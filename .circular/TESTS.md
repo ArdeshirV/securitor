@@ -240,3 +240,6 @@ Result: PASS 2/2
 
 ## 2026-12-21 (tamper + fuzz sweep)
 - `tamperedContainerRejectedAndFuzzSweep`: PASS (core_unit 48 passed).
+
+## 2026-12-21 (SMS .bct payload)
+- `smsBctPayloadWorkflow`: PASS — encrypt-to-fragments round-trip, fragment invariants, wrong password/duplicate/missing/corrupt rejection, empty input refusal.
