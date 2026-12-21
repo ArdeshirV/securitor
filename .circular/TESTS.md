@@ -253,3 +253,7 @@ Result: PASS 2/2
 - libsecnet v1.0.0 annotated tag (4636918) export built/installed `/tmp/sn100-inst`; upstream CTest 25/25.
 - Config C (BENC 2.0.0 + secnet 1.0.0 + OpenCV): build 0 warnings; CTest 4/4; core 48; controller 37; secnet_transport 13 (incl. asyncFileTransferResumeAfterCancel); gui_smoke PASS.
 - Old-version rejection: CMake with `/tmp/sn32-inst` (0.3.2) warns "libsecnet >= 1.0.0 not found", secnet disabled; no secnet_transport test registered.
+
+## 2026-12-21 (encrypted crash recovery + libsecnet v1.0.0 ASan)
+- `encryptedCrashRecovery`: PASS — sealed draft persisted, no plaintext in vault file, recover/discard/save-clear.
+- Config C (BENC 2.0.0 + libsecnet 1.0.0 + OpenCV): CTest 4/4; controller 38; secnet 13; core 48; ASan/UBSan 4/4.

@@ -154,6 +154,11 @@ AppController::AppController(QObject *parent)
         }
     }
 
+    recoveryTimer_ = new QTimer(this);
+    recoveryTimer_->setSingleShot(true);
+    recoveryTimer_->setInterval(3000);
+    connect(recoveryTimer_, &QTimer::timeout, this, [this] { saveRecoveryDraftNow(); });
+
     autoLockTimer_ = new QTimer(this);
     autoLockTimer_->setSingleShot(true);
     connect(autoLockTimer_, &QTimer::timeout, this, [this] {
@@ -1262,6 +1267,9 @@ void AppController::setDocumentText(const QString &v) {
     emit searchMatchChanged();
     emit documentChanged();
     emit tabsChanged();
+    if (vault_.isOpen() && documentStore_ && doc && doc->state() != core::DocumentState::Saved) {
+        if (recoveryTimer_) recoveryTimer_->start();
+    }
 }
 
 QString AppController::documentText() const {
@@ -1474,6 +1482,7 @@ bool AppController::unlockVault(const QString &password) {
     }
     vaultError_.clear();
     scheduleAutoLock();
+    refreshRecoveryState();
     emit vaultChanged();
     emit settingsChanged();
     emit recentFilesChanged();
@@ -1600,6 +1609,11 @@ void AppController::lockVault() {
     pairingError_.clear();
     vaultDocumentId_.clear();
     workspaceFileId_.clear();
+    recoveryAvailable_ = false;
+    recoveryName_.clear();
+    recoveryPreview_.clear();
+    if (recoveryTimer_) recoveryTimer_->stop();
+    emit recoveryChanged();
     recentFilesCache_.clear();
     comm_ = core::CommunicationModel();
     settings_ = core::Settings{};
@@ -1668,6 +1682,7 @@ QString AppController::saveDocumentToVault(const QString &name) {
     }
     vaultDocumentId_ = QString::fromStdString(id);
     doc->markSaved();
+    clearRecoveryDraft(false);
     setStatus(tr("Saved to vault: %1").arg(name));
     emit documentChanged();
     emit tabsChanged();
@@ -1958,6 +1973,7 @@ bool AppController::saveDocumentAsForcedImpl(const QString &path, bool force) {
         }
         target->setDiskStamp(core::TextDocument::statStamp(p));
         target->markSaved();
+        clearRecoveryDraft(false);
     }
     const std::string extUpper = QFileInfo(path).suffix().toUpper().toStdString();
     recentFilesCache_.add(p, extUpper.empty() ? "TXT" : extUpper);
@@ -1969,6 +1985,105 @@ bool AppController::saveDocumentAsForcedImpl(const QString &path, bool force) {
     emit documentChanged();
     emit tabsChanged();
     emit recentFilesChanged();
+    return true;
+}
+
+void AppController::saveRecoveryDraftNow() {
+    if (!vault_.isOpen() || !documentStore_) return;
+    auto *doc = session_.active();
+    if (!doc) return;
+    if (doc->state() == core::DocumentState::Saved) {
+        clearRecoveryDraft(true);
+        return;
+    }
+    DocumentStoreSqlite::DocumentRecord rec;
+    rec.id = "recovery-draft";
+    const std::string path = doc->path();
+    if (!path.empty()) {
+        const auto slash = path.find_last_of("/\\");
+        rec.name = slash == std::string::npos ? path : path.substr(slash + 1);
+    } else {
+        rec.name = "Recovered draft";
+    }
+    rec.format = "txt";
+    rec.encoding = core::TextCodec::name(doc->encoding());
+    rec.lineEnding = "lf";
+    rec.content = doc->content();
+    std::string err;
+    if (documentStore_->save(rec, &err).empty()) return;
+    if (!vault_.persist(&err)) {
+        setStatus(tr("Draft recovery persist failed: %1").arg(QString::fromStdString(err)));
+        return;
+    }
+    refreshRecoveryState();
+}
+
+void AppController::clearRecoveryDraft(bool persistVault) {
+    if (recoveryTimer_) recoveryTimer_->stop();
+    if (recoveryAvailable_) {
+        recoveryAvailable_ = false;
+        recoveryName_.clear();
+        recoveryPreview_.clear();
+        emit recoveryChanged();
+    }
+    if (!vault_.isOpen() || !documentStore_) return;
+    DocumentStoreSqlite::DocumentRecord existing;
+    if (documentStore_->load("recovery-draft", &existing, nullptr)) {
+        std::string err;
+        documentStore_->remove("recovery-draft", &err);
+        if (persistVault) vault_.persist(&err);
+    }
+}
+
+void AppController::refreshRecoveryState() {
+    recoveryAvailable_ = false;
+    recoveryName_.clear();
+    recoveryPreview_.clear();
+    if (vault_.isOpen() && documentStore_) {
+        DocumentStoreSqlite::DocumentRecord rec;
+        if (documentStore_->load("recovery-draft", &rec, nullptr)) {
+            recoveryAvailable_ = true;
+            recoveryName_ = QString::fromStdString(rec.name);
+            recoveryPreview_ = QString::fromStdString(rec.content.substr(0, 80));
+        }
+    }
+    emit recoveryChanged();
+}
+
+void AppController::flushRecoveryDraftForTest() {
+    if (recoveryTimer_ && recoveryTimer_->isActive()) {
+        recoveryTimer_->stop();
+    }
+    saveRecoveryDraftNow();
+}
+
+bool AppController::recoverDraft() {
+    if (!vault_.isOpen() || !documentStore_) return false;
+    DocumentStoreSqlite::DocumentRecord rec;
+    std::string err;
+    if (!documentStore_->load("recovery-draft", &rec, &err)) {
+        refreshRecoveryState();
+        return false;
+    }
+    core::TextEncoding enc = core::TextEncoding::Utf8;
+    core::TextCodec::fromName(rec.encoding, &enc);
+    const int idx = session_.newDocument();
+    session_.setActive(idx);
+    session_.setActiveContent(rec.content);
+    vaultDocumentId_.clear();
+    workspaceFileId_.clear();
+    resetTransientState();
+    clearRecoveryDraft(true);
+    setStatus(tr("Recovered encrypted draft: %1").arg(QString::fromStdString(rec.name)));
+    emit documentChanged();
+    emit tabsChanged();
+    return true;
+}
+
+bool AppController::discardRecovery() {
+    if (!recoveryAvailable_) return false;
+    clearRecoveryDraft(true);
+    setStatus(tr("Discarded recovery draft"));
     return true;
 }
 
@@ -2662,6 +2777,7 @@ bool AppController::workspaceSaveFile() {
         return false;
     }
     doc->markSaved();
+    clearRecoveryDraft(false);
     workspaceError_.clear();
     setStatus(tr("Saved encrypted file"));
     emit documentChanged();

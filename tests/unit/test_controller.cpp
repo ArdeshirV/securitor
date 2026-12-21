@@ -105,6 +105,7 @@ private slots:
     void smsBctPayloadWorkflow();
     void interruptedSendRecovery();
     void revokedDeviceBlocksSending();
+    void encryptedCrashRecovery();
 };
 
 void ControllerTests::initTestCase() {
@@ -1532,6 +1533,65 @@ void ControllerTests::revokedDeviceBlocksSending() {
     client.peerDisconnect();
     server.lockVault();
     client.lockVault();
+    qputenv("SECURITOR_CONFIG_DIR", prev);
+}
+
+void ControllerTests::encryptedCrashRecovery() {
+    if (infrastructure::BencAdapter::capabilities().memoryApi
+        != infrastructure::EncryptionAvailability::Available) {
+        QSKIP("BENC content encryption unavailable (not configured)");
+    }
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QByteArray prev = qgetenv("SECURITOR_CONFIG_DIR");
+    qputenv("SECURITOR_CONFIG_DIR", dir.path().toUtf8());
+    {
+        AppController c;
+        QVERIFY2(c.unlockVault("rec-pw"), qPrintable(c.vaultError()));
+        QVERIFY(!c.recoveryAvailable());
+        QVERIFY(!c.recoverDraft());
+        QVERIFY(!c.discardRecovery());
+        c.newDocument();
+        c.setDocumentText("draft-content-secret-1");
+        c.flushRecoveryDraftForTest();
+        c.lockVault();
+    }
+    // Vault file on disk must be ciphertext only (no plaintext draft leak).
+    {
+        QFile f(dir.filePath("settings.conf.db"));
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        const QByteArray blob = f.readAll();
+        QVERIFY(!blob.isEmpty());
+        QVERIFY(!blob.contains("draft-content-secret-1"));
+    }
+    {
+        AppController c;
+        QVERIFY2(c.unlockVault("rec-pw"), qPrintable(c.vaultError()));
+        QVERIFY(c.recoveryAvailable());
+        QVERIFY(c.recoveryPreview().contains("draft-content-secret-1"));
+        c.newDocument();
+        QVERIFY(c.recoverDraft());
+        QCOMPARE(c.documentText(), QStringLiteral("draft-content-secret-1"));
+        QVERIFY(!c.recoveryAvailable());
+        c.setDocumentText("draft-content-secret-2");
+        c.flushRecoveryDraftForTest();
+        QVERIFY(c.discardRecovery());
+        QVERIFY(!c.recoveryAvailable());
+        c.lockVault();
+    }
+    {
+        AppController c;
+        QVERIFY2(c.unlockVault("rec-pw"), qPrintable(c.vaultError()));
+        QVERIFY(!c.recoveryAvailable());
+        // Saving a document clears any pending recovery draft.
+        c.newDocument();
+        c.setDocumentText("will-save");
+        c.flushRecoveryDraftForTest();
+        QVERIFY(c.recoveryAvailable());
+        QVERIFY(!c.saveDocumentToVault("saved.txt").isEmpty());
+        QVERIFY(!c.recoveryAvailable());
+        c.lockVault();
+    }
     qputenv("SECURITOR_CONFIG_DIR", prev);
 }
 

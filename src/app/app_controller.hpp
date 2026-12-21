@@ -57,6 +57,9 @@ class AppController : public QObject {
     Q_PROPERTY(int autoLockMinutes READ autoLockMinutes WRITE setAutoLockMinutes NOTIFY settingsChanged)
     Q_PROPERTY(int clipboardClearSeconds READ clipboardClearSeconds WRITE setClipboardClearSeconds NOTIFY settingsChanged)
     Q_PROPERTY(QString documentText READ documentText WRITE setDocumentText NOTIFY documentChanged)
+    Q_PROPERTY(bool recoveryAvailable READ recoveryAvailable NOTIFY recoveryChanged)
+    Q_PROPERTY(QString recoveryName READ recoveryName NOTIFY recoveryChanged)
+    Q_PROPERTY(QString recoveryPreview READ recoveryPreview NOTIFY recoveryChanged)
     Q_PROPERTY(QString documentPath READ documentPath NOTIFY documentChanged)
     Q_PROPERTY(QString documentState READ documentState NOTIFY documentChanged)
     Q_PROPERTY(QString documentError READ documentError NOTIFY documentChanged)
@@ -191,6 +194,13 @@ public:
     Q_INVOKABLE bool saveDocumentAs(const QString &path);
     Q_INVOKABLE bool saveDocumentAsForced(const QString &path);
     Q_INVOKABLE void newDocument();
+    // Encrypted crash recovery: sealed draft kept inside the vault snapshot only.
+    Q_INVOKABLE bool recoverDraft();
+    Q_INVOKABLE bool discardRecovery();
+    Q_INVOKABLE void flushRecoveryDraftForTest();
+    bool recoveryAvailable() const { return recoveryAvailable_; }
+    QString recoveryName() const { return recoveryName_; }
+    QString recoveryPreview() const { return recoveryPreview_; }
     Q_INVOKABLE void selectTab(int index);
     Q_INVOKABLE void closeTab(int index);
     Q_INVOKABLE bool isTabModified(int index) const;
@@ -331,6 +341,7 @@ public:
 signals:
     void settingsChanged();
     void documentChanged();
+    void recoveryChanged();
     void tabsChanged();
     void recentFilesChanged();
     void searchChanged();
@@ -403,6 +414,13 @@ private:
     std::vector<PairedDevice> pairedDevices_;
     QString pairingError_;
     std::map<std::string, std::string> pendingSends_; // correlation id -> message id
+    bool recoveryAvailable_ = false;
+    QString recoveryName_;
+    QString recoveryPreview_;
+    QTimer *recoveryTimer_ = nullptr;
+    void saveRecoveryDraftNow();
+    void clearRecoveryDraft(bool persistVault);
+    void refreshRecoveryState();
     std::string lastTransferState_;
     bool lastTransferActive_ = false;
     uint64_t lastTransferTransferred_ = 0;

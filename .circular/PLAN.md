@@ -46,7 +46,7 @@ Statuses: NOT_STARTED / READY / IN_PROGRESS / BLOCKED / COMPLETED / CANCELLED / 
 ## Milestone 6 — Document Editor
 - [PARTIAL] T-018 Document editor: TXT/Markdown/RTF open/save, multi-tab, Markdown preview, line-ending preservation, line-number gutter, tab size, wrap, font size/theme, cursor line/column, Ctrl+S/Ctrl+F shortcuts, undo/redo buttons, binary-file rejection; RTF save-state/destination parsing fixed (F-002/F-003). Encoding selection and advanced RTF formatting pending.
 - [COMPLETED] T-019 Search/replace UI with flags; go-to-line, line-number gutter, cursor tracking; current-match highlighting; find-wrap; multi-match finding (`findAll`/`findAllMatches`); Find Next/Previous advance from current match (F-004); zero-length regex termination (F-005).
-- [PARTIAL] T-020 Documents saved to vault (`saveDocumentToVault`, `openVaultDocument`, `removeVaultDocument`) and workspace file save/open encrypted; explicit save, no plaintext autosave/crash recovery; automatic crash recovery NOT_IMPLEMENTED.
+- [COMPLETED] T-020 Documents saved to vault (`saveDocumentToVault`, `openVaultDocument`, `removeVaultDocument`) and workspace file save/open encrypted; explicit save, encrypted crash recovery of unsaved drafts inside the sealed vault (`recovery-draft`, debounced; recover/discard banner; no plaintext temp files; test `encryptedCrashRecovery`).
 
 ## Milestone 7 — libsecnet Integration
 - [COMPLETED] T-021 libsecnet adapter: `SecnetAdapter::status()` reports linked capabilities; `SecnetTransport` implements real libsecnet usage (context lifecycle, TLS 1.3, session, framed messages, framed file transfer) on a worker thread with UI-thread event queue. Loopback verified.

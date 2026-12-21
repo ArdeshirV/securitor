@@ -8,7 +8,7 @@ Status terms: source-compatible / configured / compiled / cross-compiled / packa
 | Qt 6 / QML app | compiled + native-runtime-tested (Qt 6.12.1, offscreen smoke + interactive build via controller tests) | configured only (Qt 6.5+ CMake path; no native toolchain run) | configured only (`ANDROID` package dir referenced; no Qt Android build run) | configured only | configured only |
 | Encrypted vault (SQLite in-memory + BENC snapshot) | native-runtime-tested | source-compatible | source-compatible | source-compatible | source-compatible |
 | BENC v2.0.0 (ML-KEM + container v7) | compiled + native-runtime-tested (`bencMlkemHybridRoundTrip`, controller hybrid file workflow) | dependency cross-build not run | not run | not run | not run |
-| libsecnet v0.2.26 (TLS 1.3, discovery, relay, file) | compiled + native-runtime-tested (loopback tests incl. 100 MiB transfer) | dependency cross-build not run | not run | not run | not run |
+| libsecnet v1.0.0 (TLS 1.3, discovery, relay, file) | compiled + native-runtime-tested (loopback tests incl. 100 MiB transfer) | dependency cross-build not run | not run | not run | not run |
 | Secure storage / keyring | Linux Secret Service (D-Bus) native-runtime-tested; fallback manual password | NOT_IMPLEMENTED (honest unavailable; DPAPI/Credential Manager adapter pending) | NOT_IMPLEMENTED (Keystore pending) | NOT_IMPLEMENTED (Keychain pending) | NOT_IMPLEMENTED (Keychain pending) |
 | Filesystem permissions (owner-only) | native-runtime-tested (`atomicWriteAndLogPermissions`) | POSIX-only enforcement compiled out (`_WIN32`); ACL handling pending | POSIX perms apply to app-private storage; runtime not tested | POSIX perms; runtime not tested | POSIX perms; runtime not tested |
 | Clipboard ownership / auto-clear | native-runtime-tested (`clipboardOwnershipTracking`, offscreen Qt) | source-compatible (Qt clipboard) | source-compatible (Qt clipboard; lifecycle pending) | source-compatible | source-compatible |
@@ -24,7 +24,7 @@ Status terms: source-compatible / configured / compiled / cross-compiled / packa
 - Paths: `QStandardPaths` / `SECURITOR_CONFIG_DIR`; no hardcoded developer paths in product code.
 - Clipboard: Qt `QClipboard` change notifications; no platform-specific code.
 - Notifications: NOT_IMPLEMENTED.
-- Background operations: libsecnet worker thread; file encryption runs on the UI thread (whole-file synchronous; see B-006).
+- Background operations: libsecnet worker thread; file encryption runs on the UI thread (whole-file synchronous; see B-006). Encrypted crash recovery keeps drafts in the vault snapshot only (no platform temp files).
 
 ## Honest classification summary
 

@@ -423,3 +423,9 @@
 - Verified unchanged 77-symbol API/ABI against v1.0.0; async transfer engine, IPv6 transport, discovery, pairing, messaging all pass unchanged.
 - New test `asyncFileTransferResumeAfterCancel`: 6 MiB transfer cancelled mid-way, `.part` retained, no published file; fresh async transfer resumes from `.part` and completes byte-equal with SHA-256, `.part` removed. Note: receiver peer gives up after its timeout (short timeout in test) before a new receiver can resume the same session.
 - Config C (BENC 2.0.0 + libsecnet 1.0.0 + OpenCV): build 0 warnings, CTest 4/4, secnet_transport 13.
+
+## 2026-12-21 — Stage J: encrypted crash recovery (in-vault sealed drafts)
+- Controller debounced recovery timer (3 s) saves unsaved active draft into DocumentStoreSqlite record `recovery-draft` (content stored only in in-memory SQLite + BENC-sealed vault snapshot; no plaintext temp/autosave files). `refreshRecoveryState` on unlock, `recoverDraft` (opens modified document), `discardRecovery`, `flushRecoveryDraftForTest`, properties `recoveryAvailable`/`recoveryName`/`recoveryPreview`; recovery cleared on save (vault/file/workspace) and on lock in-memory state.
+- EditorPage amber recovery banner with Recover/Discard.
+- Test `encryptedCrashRecovery`: draft persisted, vault file ciphertext-only (no plaintext), unlock banner state, recover content, discard, save clears draft.
+- Config C (BENC 2.0.0 + libsecnet 1.0.0): CTest 4/4 (core 48, controller 38, secnet 13, smoke); ASan/UBSan 4/4 (rebuilt with v1.0.0).

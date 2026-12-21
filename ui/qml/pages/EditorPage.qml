@@ -133,6 +133,31 @@ Page {
         anchors.fill: parent
         spacing: 8
 
+        Rectangle {
+            visible: app.recoveryAvailable
+            Layout.fillWidth: true
+            implicitHeight: recoveryRow.implicitHeight + 12
+            color: "#fff3cd"
+            radius: 4
+            border.color: "#e0a800"
+            RowLayout {
+                id: recoveryRow
+                anchors.fill: parent
+                anchors.margins: 6
+                spacing: 6
+                Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    text: "Encrypted draft recovered from vault: " + app.recoveryName
+                          + (app.recoveryPreview.length > 0 ? " — \"" + app.recoveryPreview + "…\"" : "")
+                    font.pixelSize: app.fontSize
+                    color: "#000000"
+                }
+                AppButton { text: "Recover"; onClicked: app.recoverDraft() }
+                AppButton { text: "Discard"; onClicked: app.discardRecovery() }
+            }
+        }
+
         RowLayout {
             Layout.fillWidth: true
             spacing: 6

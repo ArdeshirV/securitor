@@ -3,7 +3,7 @@
 ## Principles
 - All content encryption/decryption must use BENC's verified public API. No duplicate crypto in Securitor.
 - No plaintext temporary files without explicit user consent.
-- No plaintext autosave or crash recovery.
+- No plaintext autosave or crash recovery: crash recovery drafts are stored only as an in-vault sealed record (`recovery-draft` inside the BENC-encrypted snapshot), never as plaintext temporary/autosave files.
 - No passwords, private keys, or document content in logs or recent-file history.
 - Explicit plaintext export with visible user-facing confirmation.
 - Auto-lock and lock-now are required product features and are implemented (inactivity timer + lifecycle lock).
