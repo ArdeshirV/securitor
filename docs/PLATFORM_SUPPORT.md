@@ -16,7 +16,7 @@ Status terms: source-compatible / configured / compiled / cross-compiled / packa
 | QR pairing | native-runtime-tested via controller tests + OpenCV QR round-trip (loopback, not physical devices) | not run | not run | not run | not run |
 | File dialogs | Qt Quick Dialogs (compiled); interactive dialog flow not automated | Qt Quick Dialogs | Qt Quick Dialogs | Qt Quick Dialogs | Qt Quick Dialogs |
 | Packaging | CPack TGZ + DEB verified locally | NOT_DONE | NOT_DONE | NOT_DONE | NOT_DONE |
-| CI | GitHub Actions workflow defined (linux core/full/sanitizer); remote run NOT verified | none | none | none | none |
+| CI | GitHub Actions verified green: linux-core, linux-full (BENC v2.0.0 + libsecnet v1.0.0 + install smoke + CPack), linux-sanitizers (ASan/UBSan), linux-tsan (core tests) — run 50929565613 | none | none | none | none |
 
 ## Platform adapter status (source)
 

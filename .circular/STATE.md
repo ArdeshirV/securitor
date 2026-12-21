@@ -25,6 +25,7 @@
 - Config A (no deps): build PASS 0 warnings; CTest 3/3.
 - Config B (BENC 2.0.0): build PASS 0 warnings; CTest 3/3.
 - Config C (BENC 2.0.0 + secnet 1.0.0 + OpenCV 4.10): build PASS 0 warnings; CTest 4/4 (core_unit 48, controller_unit 38, secnet_transport 13, gui_smoke); ASan/UBSan 4/4; CPack TGZ/DEB + installed smoke PASS (re-verify after 1.0.0).
+- CI: GitHub Actions verified 4/4 jobs (run 50929565613).
 - Run notes: exports `LD_LIBRARY_PATH=<Qt>/lib`; tests use `QT_QPA_PLATFORM=offscreen`.
 
 ## Blockers / not done
