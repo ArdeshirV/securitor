@@ -938,6 +938,12 @@ void ControllerTests::commTransportMessageIntegration() {
         QCOMPARE(msgs.size(), 1);
         QCOMPARE(msgs[0].toMap()["outgoing"].toBool(), true);
         QCOMPARE(msgs[0].toMap()["state"].toInt(), static_cast<int>(core::MessageState::Queued));
+        // Retry while offline is refused honestly; message stays queued.
+        QVERIFY(!c.commRetryMessage(conv, outId));
+        QCOMPARE(c.commMessages()[0].toMap()["state"].toInt(),
+                 static_cast<int>(core::MessageState::Queued));
+        // Unknown message id cannot be retried.
+        QVERIFY(!c.commRetryMessage(conv, QStringLiteral("no-such-id")));
 
         // Inbound transport frame is associated with the active conversation and persisted.
         c.peerInjectMessageForTest(QStringLiteral("hello-from-peer"));
@@ -1027,6 +1033,11 @@ void ControllerTests::liveTransportMessagingLoopback() {
     QVERIFY(!cContact.isEmpty());
     const QString cConv = client.commOpenConversation(cContact);
     QVERIFY(!cConv.isEmpty());
+    // Offline message queued before the session exists.
+    const QString queuedId = client.commSendMessage(cConv, "queued-live");
+    QVERIFY(!queuedId.isEmpty());
+    QCOMPARE(client.commMessages()[0].toMap()["state"].toInt(),
+             static_cast<int>(core::MessageState::Queued));
 
     bool connected = false;
     for (int attempt = 0; attempt < 3 && !connected; ++attempt) {
@@ -1055,31 +1066,44 @@ void ControllerTests::liveTransportMessagingLoopback() {
     }
     QVERIFY2(connected, qPrintable(client.peerError() + " / " + server.peerError()));
 
-    // Server arms a receive; client sends through the connected transport.
+    // Server arms a receive; client retries the queued message over the live
+    // session, then sends a fresh one.
+    QVERIFY(server.peerReceiveMessage());
+    QVERIFY(client.commRetryMessage(cConv, queuedId));
+    QTRY_VERIFY_WITH_TIMEOUT(server.commMessages().size() >= 1, 8000);
+    QCOMPARE(server.commMessages()[0].toMap()["body"].toString(),
+             QStringLiteral("queued-live"));
+    QCOMPARE(client.commMessages()[0].toMap()["state"].toInt(),
+             static_cast<int>(core::MessageState::Sent));
+    // Already-sent message must not be re-sent.
+    QVERIFY(!client.commRetryMessage(cConv, queuedId));
+
     QVERIFY(server.peerReceiveMessage());
     const QString msgId = client.commSendMessage(cConv, "live-hello");
     QVERIFY(!msgId.isEmpty());
-    QTRY_VERIFY_WITH_TIMEOUT(server.commMessages().size() >= 1, 8000);
+    QTRY_VERIFY_WITH_TIMEOUT(server.commMessages().size() >= 2, 8000);
     const auto smsgs = server.commMessages();
-    QCOMPARE(smsgs[0].toMap()["body"].toString(), QStringLiteral("live-hello"));
-    QCOMPARE(smsgs[0].toMap()["outgoing"].toBool(), false);
-    QCOMPARE(smsgs[0].toMap()["state"].toInt(),
+    QCOMPARE(smsgs[1].toMap()["body"].toString(), QStringLiteral("live-hello"));
+    QCOMPARE(smsgs[1].toMap()["outgoing"].toBool(), false);
+    QCOMPARE(smsgs[1].toMap()["state"].toInt(),
              static_cast<int>(core::MessageState::Delivered));
 
-    // Client side recorded the outgoing message; it was sent while connected.
+    // Client side recorded both outgoing messages; both were sent while connected.
     const auto cmsgs = client.commMessages();
-    QCOMPARE(cmsgs.size(), 1);
+    QCOMPARE(cmsgs.size(), 2);
     QCOMPARE(cmsgs[0].toMap()["state"].toInt(), static_cast<int>(core::MessageState::Sent));
+    QCOMPARE(cmsgs[1].toMap()["state"].toInt(), static_cast<int>(core::MessageState::Sent));
 
-    // Inbound message survived encrypted persistence.
+    // Inbound messages survived encrypted persistence.
     server.peerDisconnect();
     client.peerDisconnect();
     server.lockVault();
     QVERIFY2(server.unlockVault("srv-pw"), qPrintable(server.vaultError()));
     QVERIFY(!server.commOpenConversation(sContact).isEmpty());
     const auto restored = server.commMessages();
-    QCOMPARE(restored.size(), 1);
-    QCOMPARE(restored[0].toMap()["body"].toString(), QStringLiteral("live-hello"));
+    QCOMPARE(restored.size(), 2);
+    QCOMPARE(restored[0].toMap()["body"].toString(), QStringLiteral("queued-live"));
+    QCOMPARE(restored[1].toMap()["body"].toString(), QStringLiteral("live-hello"));
     qputenv("SECURITOR_CONFIG_DIR", prev);
 }
 

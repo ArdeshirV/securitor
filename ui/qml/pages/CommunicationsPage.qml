@@ -402,9 +402,33 @@ Page {
                 }
                 Repeater {
                     model: app.commMessages
-                    Label {
-                        text: (modelData.outgoing ? "> " : "< ") + modelData.body
-                        font.pixelSize: app.fontSize
+                    RowLayout {
+                        spacing: 6
+                        function stateText(s) {
+                            switch (s) {
+                            case 1: return "queued"
+                            case 2: return "sending"
+                            case 3: return "sent"
+                            case 4: return "delivered"
+                            case 5: return "read"
+                            case 6: return "failed"
+                            default: return "draft"
+                            }
+                        }
+                        Label {
+                            text: (modelData.outgoing ? "> " : "< ") + modelData.body
+                            font.pixelSize: app.fontSize
+                        }
+                        Label {
+                            text: stateText(modelData.state)
+                            opacity: 0.6
+                            font.pixelSize: Math.max(9, app.fontSize - 2)
+                        }
+                        AppButton {
+                            visible: modelData.outgoing && (modelData.state === 6 || modelData.state === 1)
+                            text: "Retry"
+                            onClicked: app.commRetryMessage(app.commActiveConversation, modelData.id)
+                        }
                     }
                 }
             }

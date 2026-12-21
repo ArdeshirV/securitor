@@ -622,6 +622,47 @@ QString AppController::commSendMessage(const QString &conversationId, const QStr
     return QString::fromStdString(id);
 }
 
+bool AppController::commRetryMessage(const QString &conversationId, const QString &messageId) {
+    const auto msgs = comm_.messagesIn(conversationId.toStdString());
+    const core::Message *found = nullptr;
+    for (const auto &m : msgs) {
+        if (m.id == messageId.toStdString()) { found = &m; break; }
+    }
+    if (!found || !found->outgoing) {
+        peerError_ = tr("Message cannot be retried");
+        emit commChanged();
+        return false;
+    }
+    if (found->state != core::MessageState::Failed &&
+        found->state != core::MessageState::Queued) {
+        peerError_ = tr("Message already sent");
+        emit commChanged();
+        return false;
+    }
+    if (peerState_ != QStringLiteral("Connected")) {
+        peerError_ = tr("Not connected; message stays queued");
+        emit commChanged();
+        return false;
+    }
+    std::string terr;
+    if (!transport_.sendMessage(found->body, &terr)) {
+        comm_.setMessageState(messageId.toStdString(), core::MessageState::Failed, nullptr);
+        peerError_ = QString::fromStdString(terr);
+        std::string saveErr;
+        if (!saveCommMetadata(&saveErr)) qWarning() << "Message persist failed:"
+                                                     << QString::fromStdString(saveErr);
+        emit commChanged();
+        return false;
+    }
+    comm_.setMessageState(messageId.toStdString(), core::MessageState::Sent, nullptr);
+    peerError_.clear();
+    std::string saveErr;
+    if (!saveCommMetadata(&saveErr)) qWarning() << "Message persist failed:"
+                                                 << QString::fromStdString(saveErr);
+    emit commChanged();
+    return true;
+}
+
 QVariantList AppController::identities() const {
     QVariantList out;
     for (const auto &i : comm_.identities()) {

@@ -246,6 +246,7 @@ public:
     Q_INVOKABLE bool commSetTrusted(const QString &contactId, bool trusted);
     Q_INVOKABLE QString commOpenConversation(const QString &contactId);
     Q_INVOKABLE QString commSendMessage(const QString &conversationId, const QString &body);
+    Q_INVOKABLE bool commRetryMessage(const QString &conversationId, const QString &messageId);
     bool peerAvailable() const;
     QString peerState() const { return peerState_; }
     QString peerFingerprint() const { return peerFingerprint_; }
