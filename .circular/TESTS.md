@@ -273,3 +273,6 @@ Result: PASS 2/2
 
 ## 2026-12-21 (async resume test determinism fix)
 - `asyncFileTransferResumeAfterCancel`: 64 MiB payload; cancel issued only after `.part` has data; 3x standalone + 2x full Config C 4/4 PASS.
+
+## 2026-12-21 (remote CI green at d55aea3)
+- GitHub Actions run 50926274803: SUCCESS 3/3 jobs.

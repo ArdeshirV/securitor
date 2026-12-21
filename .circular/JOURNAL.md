@@ -455,3 +455,6 @@
 
 ## 2026-12-21 — Fix async resume test race (CI failure)
 - Remote linux-full failed `asyncFileTransferResumeAfterCancel`: 6 MiB loopback finished before cancel (destination published). Test now uses 64 MiB, waits until receiver has persisted >64 KiB of `.part` and client is active before cancelling, uses 3000 ms receiver timeout so the peer gives up promptly; 3 consecutive standalone runs and 2 full Config C CTest runs pass.
+
+## 2026-12-21 — CI green after race fix
+- GitHub Actions run 50926274803 (HEAD d55aea3): all 3 jobs success (linux-core, linux-full, linux-sanitizers).
