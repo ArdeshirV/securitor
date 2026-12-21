@@ -1,7 +1,7 @@
 {
   "repository": "ArdeshirV/securitor",
   "branch": "main",
-  "verified_head": "82e2345",
+  "verified_head": "8269953",
   "remote_synced": true,
   "dependencies": {
     "BENC": {
@@ -43,5 +43,5 @@
     "platform adapters Windows/Android/macOS/iOS (docs/PLATFORM_SUPPORT.md; only Linux runtime-verified; keyring Linux-guarded)",
     "real 2-device LAN validation (B-007)"
   ],
-  "next": "Stage 2 evidence recorded (20 MiB FileEncryption PASS/65MB RSS; 100 MiB libsecnet transfer PASS/20MB RSS; B-006 upstream streaming API). Next: optimize FileEncryption peak memory (free plaintext before ciphertext copy, skip unnecessary compression for already-compressed/random data?) or Stage 3 QR pairing state machine + UI."
+  "next": "Open blockers B-006 (BENC streaming API) and B-007 (physical two-device LAN validation). Next: platform adapters (Windows/Android/macOS/iOS) and platform secure storage; fuzzing; SMS bridge; remote CI run; release candidate once open criteria verified."
 }
