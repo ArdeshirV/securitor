@@ -3,13 +3,13 @@
 Cross-platform privacy-focused application built with C++17, Qt 6, Qt Quick/QML, and CMake.
 
 ## Status
-Early foundation milestone. See `.circular/STATE.md` for evidence-based status.
+Implementation and Linux verification in progress; see `.circular/` for evidence-based status.
 Honest capability reporting: features not implemented are shown as such in the UI and never faked.
 
 ## Dependencies
-- **SQLite** (required) — local settings and recent-files storage (`SQLite::SQLite3` CMake target).
-- **BENC** (`ArdeshirV/benc`, libbenc 1.10.0) — content encryption. **Optional at build time**: without `BENC_ROOT` the build succeeds and encryption reports unavailable (no substitute crypto). See `.circular/BLOCKERS.md`.
-- **libsecnet** (`ArdeshirV/secnet`, HEAD f284a9f verified 12/12 tests) — networking. **Optional at build time**: with `SECNET_ROOT`/`SECNET_LIBRARY`, Securitor links OpenSSL + libsecnet and enables real TLS 1.3 loopback transport (session, framed messages, file transfer). Without it, networking reports unavailable.
+- **SQLite** (required) — vault storage, settings and recent-files storage (`SQLite::SQLite3` CMake target).
+- **BENC** (`ArdeshirV/benc`, **libbenc 2.0.0**, release tag `v2.0.0`, commit `bc7f688`) — content encryption (password mode, FIPS 203 ML-KEM-512/768/1024, container format **v7**). **Optional at build time**: without `BENC_PREFIX`/`BENC_ROOT` the build succeeds and encryption reports unavailable (no substitute crypto). Legacy Kyber v5/v6 containers are rejected as unsupported; re-encrypt with BENC 2.0.0.
+- **libsecnet** (`ArdeshirV/secnet`, **v0.2.26**, commit `8e44e22`) — networking. **Optional at build time**: with `SECNET_PREFIX`/`SECNET_ROOT`, Securitor links OpenSSL + libsecnet and enables TLS 1.3 transport (session, framed messages, file transfer, discovery, authenticated relay, certificate pinning). Without it, networking reports unavailable.
 
 Neither dependency repository may be modified from this repository. See `docs/REPOSITORY_ISOLATION.md`.
 
@@ -20,29 +20,31 @@ cmake --build build -j
 ctest --test-dir build --output-on-failure
 QT_QPA_PLATFORM=offscreen ./build/securitor --smoke
 ```
+Qt 6.12 tooling (`rcc`) and test binaries need `LD_LIBRARY_PATH=<Qt prefix>/lib` when Qt is not installed system-wide; `controller_unit` runs with `QT_QPA_PLATFORM=offscreen` (set by CTest).
 
-Optional BENC integration (real content encryption):
+Optional BENC 2.0.0 integration (real content encryption + ML-KEM):
 ```sh
 cmake -S . -B build \
   -DCMAKE_PREFIX_PATH=/home/asohishn/Documents/Apps/Qt/6.12/6.12.1/gcc_64 \
-  -DBENC_ROOT=/path/to/readonly/benc
+  -DBENC_PREFIX=/path/to/benc-2.0.0/install
 ```
-`BENC_ROOT` must contain `libbenc/include/benc/benc.h` and `libbenc/dist/native/libbenc.a` (or set `BENC_LIBRARY`). Without it, `BencAdapter` reports `Unavailable` and encryption returns an error.
+`BENC_PREFIX` is the install prefix of the BENC 2.0.0 CMake package (`benc::benc`); `find_package(benc 2.0.0 CONFIG)` is required. Fallback: `BENC_ROOT` pointing at a v2.x source/export (`libbenc/include/benc/benc.h`, `libbenc/dist/native/libbenc.a`), rejected if `BENC_VERSION_MAJOR` is not 2. Without BENC, `BencAdapter` reports `Unavailable` and encryption returns an error. Build BENC 2.0.0 from a read-only `git archive HEAD` export into a temp prefix; never build inside the dependency repository.
 
 Optional libsecnet integration (requires OpenSSL 3.x):
 ```sh
 # Preferred: installed libsecnet CMake package (secnet::secnet)
 cmake -S . -B build \
-  -DCMAKE_PREFIX_PATH="/home/asohishn/Documents/Apps/Qt/6.12/6.12.1/gcc_64;/path/to/secnet/install"
+  -DCMAKE_PREFIX_PATH="/home/asohishn/Documents/Apps/Qt/6.12/6.12.1/gcc_64;/path/to/secnet-0.2.26/install" \
+  -DSECNET_PREFIX=/path/to/secnet-0.2.26/install
 # or legacy checkout fallback
 cmake -S . -B build \
   -DCMAKE_PREFIX_PATH=/home/asohishn/Documents/Apps/Qt/6.12/6.12.1/gcc_64 \
   -DSECNET_ROOT=/path/to/readonly/secnet \
   -DSECNET_LIBRARY=/path/to/secnet/build/libsecnet.a
 ```
-`secnet::secnet` carries its OpenSSL dependency; the fallback links OpenSSL SSL/Crypto explicitly. Enabled builds add the `secnet_transport` CTest (loopback TLS 1.3 messaging, file transfer, LAN discovery, TLS-over-relay).
+`secnet::secnet` carries its OpenSSL dependency; the fallback links OpenSSL SSL/Crypto explicitly. Enabled builds add the `secnet_transport` CTest (loopback TLS 1.3 messaging, file transfer, discovery, authenticated relay, wrong-secret rejection, pinned fingerprint mismatch rejection).
 
-Optional BENC adapter API (`src/infrastructure/benc_adapter.*`): `capabilities()`, `encryptMemory`, `decryptMemory`, `encryptString`, `decryptString`, `containerInfo`.
+BENC adapter API (`src/infrastructure/benc_adapter.*`): `capabilities()` (includes `mlkemAvailable`), `encryptMemory`, `decryptMemory`, `encryptString`, `decryptString`, `containerInfo` (reports container version, mode, ML-KEM parameter set), `mlkemGenerateKeyPair`, `encryptMemoryHybrid`, `decryptMemoryHybrid`, `parseMlkemKey`, `encodeMlkemKey`.
 
 ## Linux packaging
 ```sh
@@ -54,16 +56,17 @@ Packages include `bin/securitor`, desktop entry (`share/applications/securitor.d
 
 ## Tests
 `ctest --test-dir build --output-on-failure` runs:
-- `core_unit` — Qt-free core tests (settings, SQLite stores, search, RTF, workspace, BENC adapter when linked).
-- `controller_unit` — `AppController` integration tests (RTF save state, find navigation, tab close decisions).
+- `core_unit` — Qt-free core tests (settings, SQLite stores, search, RTF, workspace, clipboard guard, logger, permissions, BENC adapter/ML-KEM when linked).
+- `controller_unit` — `AppController` integration tests (vault, keyring, documents, workspace, messaging/transport, failure injection, clipboard ownership, auto-lock; requires GUI platform, CTest sets `QT_QPA_PLATFORM=offscreen`).
 - `gui_smoke` — offscreen Qt Quick startup/shutdown.
-- `secnet_transport` (when libsecnet linked) — loopback TLS 1.3 connect/listen, fingerprint, message and file transfer.
+- `secnet_transport` (when libsecnet linked) — loopback TLS 1.3 connect/listen, fingerprint, message/file transfer, discovery, relay auth, wrong-secret and pin mismatch rejection.
 
 ## Current limitations
-- Content encryption is fail-closed: BENC v1.10.0 has an upstream ChaCha20 partial-block defect (B-003); the adapter integrity probe reports unavailable and encrypted workflows are disabled. No substitute crypto.
-- Workspace is in-memory only (no encrypted persistence until B-003 is fixed).
-- libsecnet discovery and relay are wired and loopback-verified only; real LAN/WAN not verified.
-- Only Linux is built/tested; Android/iOS/Windows/macOS adapters and packaging are not implemented.
+- FIPS 203 ML-KEM public API is integrated in `BencAdapter` and unit-tested; a user-facing PQ key-file workflow in the controller/UI is not yet wired. No FIPS 140/NIST validation claim is made.
+- Files above 16 MiB in the encrypted workspace are refused (no BENC streaming API); workspace file encryption/decryption in File Encryption reads whole files into memory.
+- Only Linux is built and runtime-tested; Windows/Android/macOS/iOS adapters and packaging are not implemented.
+- libsecnet discovery and relay are wired and loopback-verified only; real LAN/WAN and physical two-device validation are not performed.
+- QR device pairing is not implemented.
 
 ## License
 Apache-2.0. See `LICENSE`.

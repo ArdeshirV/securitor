@@ -1,0 +1,62 @@
+# Securitor — محیط امن جهانی اسناد و ارتباطات
+
+برنامه‌ی چندسکویی با تمرکز بر حریم خصوصی، مبتنی بر C++17، Qt 6، Qt Quick/QML و CMake.
+
+## وضعیت
+پیاده‌سازی و راستی‌آزمایی روی لینوکس در حال پیشرفت است؛ وضعیت مبتنی بر شواهد در `.circular/` ثبت شده است.
+قابلیت‌های پیاده‌سازی‌نشده در رابط کاربری صراحتاً ناموجود نمایش داده می‌شوند و هرگز جعل نمی‌شوند.
+
+## وابستگی‌ها
+- **SQLite** (الزامی) — ذخیره‌سازی گاوصندوق رمزنگاری‌شده، تنظیمات و فایل‌های اخیر (`SQLite::SQLite3`).
+- **BENC** (`ArdeshirV/benc`، **libbenc 2.0.0**، برچسب انتشار `v2.0.0`، کامیت `bc7f688`) — رمزنگاری محتوا (حالت گذرواژه، FIPS 203 ML-KEM-512/768/1024، قالب کانتینر **v7**). **اختیاری در زمان ساخت**: بدون `BENC_PREFIX`/`BENC_ROOT` ساخت موفق است و رمزنگاری ناموجود گزارش می‌شود (رمزنگاری جایگزین استفاده نمی‌شود). کانتینرهای قدیمی Kyber نسخه‌ی v5/v6 به‌عنوان پشتیبانی‌نشده رد می‌شوند؛ باید با BENC 2.0.0 دوباره رمزنگاری شوند.
+- **libsecnet** (`ArdeshirV/secnet`، **v0.2.26**، کامیت `8e44e22`) — شبکه. **اختیاری در زمان ساخت**: با `SECNET_PREFIX`/`SECNET_ROOT`، Securitor کتابخانه‌های OpenSSL و libsecnet را لینک می‌کند و انتقال TLS 1.3 (نشست، پیام‌های قاب‌بندی‌شده، انتقال فایل، discovery، relay احراز هویت‌شده، pinning گواهی) را فعال می‌کند. بدون آن، شبکه ناموجود گزارش می‌شود.
+
+اصلاح مخازن وابستگی از این مخزن مجاز نیست. `docs/REPOSITORY_ISOLATION.md` را ببینید.
+
+## ساخت (لینوکس)
+```sh
+cmake -S . -B build -DCMAKE_PREFIX_PATH=/home/asohishn/Documents/Apps/Qt/6.12/6.12.1/gcc_64
+cmake --build build -j
+ctest --test-dir build --output-on-failure
+QT_QPA_PLATFORM=offscreen ./build/securitor --smoke
+```
+ابزارهای Qt 6.12 (مانند `rcc`) و باینری‌های تست در صورت نبود Qt سیستمی به `LD_LIBRARY_PATH=<Qt prefix>/lib` نیاز دارند؛ `controller_unit` با `QT_QPA_PLATFORM=offscreen` اجرا می‌شود (توسط CTest تنظیم می‌شود).
+
+یکپارچه‌سازی اختیاری BENC 2.0.0 (رمزنگاری واقعی محتوا + ML-KEM):
+```sh
+cmake -S . -B build \
+  -DCMAKE_PREFIX_PATH=/home/asohishn/Documents/Apps/Qt/6.12/6.12.1/gcc_64 \
+  -DBENC_PREFIX=/path/to/benc-2.0.0/install
+```
+`BENC_PREFIX` پیشوند نصب بسته‌ی CMake کتابخانه‌ی BENC 2.0.0 است (`benc::benc`)؛ `find_package(benc 2.0.0 CONFIG)` الزامی است. جایگزین: `BENC_ROOT` به یک خروجی نسخه‌ی 2.x اشاره کند (`libbenc/include/benc/benc.h`، `libbenc/dist/native/libbenc.a`) و اگر `BENC_VERSION_MAJOR` برابر 2 نباشد رد می‌شود. بدون BENC، `BencAdapter` وضعیت `Unavailable` گزارش می‌کند و رمزنگاری خطا برمی‌گرداند. BENC 2.0.0 را از خروجی `git archive HEAD` فقط‌خواندنی در یک پیشوند موقت بسازید؛ هرگز داخل مخزن وابستگی build نکنید.
+
+یکپارچه‌سازی اختیاری libsecnet (نیازمند OpenSSL 3.x):
+```sh
+# بسته‌ی CMake نصب‌شده‌ی libsecnet (secnet::secnet)
+cmake -S . -B build \
+  -DCMAKE_PREFIX_PATH="/home/asohishn/Documents/Apps/Qt/6.12/6.12.1/gcc_64;/path/to/secnet-0.2.26/install" \
+  -DSECNET_PREFIX=/path/to/secnet-0.2.26/install
+# یا مسیر checkout قدیمی
+cmake -S . -B build \
+  -DCMAKE_PREFIX_PATH=/home/asohishn/Documents/Apps/Qt/6.12/6.12.1/gcc_64 \
+  -DSECNET_ROOT=/path/to/readonly/secnet \
+  -DSECNET_LIBRARY=/path/to/secnet/build/libsecnet.a
+```
+`secnet::secnet` وابستگی OpenSSL خود را منتقل می‌کند؛ حالت جایگزین OpenSSL SSL/Crypto را صریحاً لینک می‌کند. ساخت‌های فعال تست `secnet_transport` را اضافه می‌کنند (TLS 1.3 loopback، پیام و فایل، discovery، relay احراز هویت‌شده، رد secret اشتباه و رد fingerprint نامطابق).
+
+## تست‌ها
+`ctest --test-dir build --output-on-failure` اجرا می‌کند:
+- `core_unit` — تست‌های هسته‌ی بدون Qt (تنظیمات، ذخیره‌سازهای SQLite، جستجو، RTF، workspace، ClipboardGuard، logger، مجوزهای فایل، آداپتور BENC/ML-KEM در صورت لینک).
+- `controller_unit` — تست‌های یکپارچگی `AppController` (گاوصندوق، keyring، اسناد، workspace، پیام‌رسانی/انتقال، تزریق خطا، مالکیت clipboard، auto-lock؛ نیازمند پلتفرم GUI؛ CTest مقدار `QT_QPA_PLATFORM=offscreen` را تنظیم می‌کند).
+- `gui_smoke` — راه‌اندازی/خاتمه‌ی offscreen رابط Qt Quick.
+- `secnet_transport` (در صورت لینک libsecnet) — TLS 1.3 loopback، fingerprint، انتقال پیام/فایل، discovery، احراز هویت relay، رد secret اشتباه و pin نامطابق.
+
+## محدودیت‌های فعلی
+- FIPS 203 ML-KEM در `BencAdapter` یکپارچه و تست واحد شده است؛ اما گردش‌کار کاربری کلید PQ در کنترلر/رابط کاربری هنوز سیم‌کشی نشده است. هیچ ادعای اعتبارسنجی FIPS 140/NIST وجود ندارد.
+- فایل‌های بزرگ‌تر از 16 مگابایت در workspace رمزنگاری‌شده رد می‌شوند (API استریم BENC موجود نیست)؛ رمزنگاری/رمزگشایی فایل کل فایل را در حافظه می‌خواند.
+- فقط لینوکس ساخته و آزمایش شده است؛ آداپتورها و بسته‌بندی ویندوز/اندروید/macOS/iOS پیاده‌سازی نشده‌اند.
+- discovery و relay کتابخانه‌ی libsecnet فقط در loopback آزمایش شده‌اند؛ اعتبارسنجی واقعی LAN/WAN و دو دستگاه فیزیکی انجام نشده است.
+- جفت‌سازی دستگاه با QR پیاده‌سازی نشده است.
+
+## مجوز
+Apache-2.0. فایل `LICENSE` را ببینید.

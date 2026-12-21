@@ -42,6 +42,7 @@ private slots:
     void recentFiles();
     void adaptersReportHonestly();
     void bencEncryptDecryptRoundTrip();
+    void bencMlkemHybridRoundTrip();
     void documentSessionTabs();
     void loggerWritesSanitizedLines();
     void markdownRendering();
@@ -332,6 +333,95 @@ void CoreTests::bencEncryptDecryptRoundTrip() {
     QVERIFY(info.ok);
     QVERIFY(info.containerVersion > 0);
     QVERIFY(info.payloadSize > 0);
+}
+
+void CoreTests::bencMlkemHybridRoundTrip() {
+#if !defined(SECURITOR_HAVE_BENC)
+    QSKIP("BENC not configured in this build");
+#endif
+    auto caps = infrastructure::BencAdapter::capabilities();
+    if (caps.memoryApi != infrastructure::EncryptionAvailability::Available)
+        QSKIP("BENC content encryption unavailable");
+    QVERIFY2(caps.mlkemAvailable, "BENC >= 2.0.0 FIPS 203 ML-KEM expected");
+
+    const std::vector<uint8_t> plaintext = {'h', 'y', 'b', 'r', 'i', 'd', '\0', 0xff, 0x01};
+    const std::string password = "hybrid-password-123";
+    for (infrastructure::MlkemParamSet ps : {infrastructure::MlkemParamSet::K512,
+                                             infrastructure::MlkemParamSet::K768,
+                                             infrastructure::MlkemParamSet::K1024}) {
+        auto kp = infrastructure::BencAdapter::mlkemGenerateKeyPair(ps);
+        QVERIFY2(kp.ok, kp.error.c_str());
+        if (ps == infrastructure::MlkemParamSet::K512) {
+            QCOMPARE(kp.publicKey.size(), size_t(800));
+            QCOMPARE(kp.secretKey.size(), size_t(1632));
+        } else if (ps == infrastructure::MlkemParamSet::K768) {
+            QCOMPARE(kp.publicKey.size(), size_t(1184));
+            QCOMPARE(kp.secretKey.size(), size_t(2400));
+        } else {
+            QCOMPARE(kp.publicKey.size(), size_t(1568));
+            QCOMPARE(kp.secretKey.size(), size_t(3168));
+        }
+
+        // Key serialization round-trip: base64 text and raw binary, public and secret.
+        for (bool isPublic : {true, false}) {
+            const std::vector<uint8_t> &key = isPublic ? kp.publicKey : kp.secretKey;
+            const std::string encoded = infrastructure::BencAdapter::encodeMlkemKey(key);
+            infrastructure::MlkemParamSet parsedPs{};
+            std::vector<uint8_t> parsedKey;
+            QVERIFY(infrastructure::BencAdapter::parseMlkemKey(encoded, &parsedPs, &parsedKey, isPublic));
+            QCOMPARE(static_cast<int>(parsedPs), static_cast<int>(ps));
+            QCOMPARE(parsedKey, key);
+            const std::string raw(key.begin(), key.end());
+            QVERIFY(infrastructure::BencAdapter::parseMlkemKey(raw, &parsedPs, &parsedKey, isPublic));
+            QCOMPARE(parsedKey, key);
+        }
+
+        auto enc = infrastructure::BencAdapter::encryptMemoryHybrid(
+            plaintext, password, kp.publicKey, ps);
+        QVERIFY2(enc.ok, enc.error.c_str());
+        QVERIFY(enc.ciphertext != plaintext);
+
+        auto info = infrastructure::BencAdapter::containerInfo(enc.ciphertext);
+        QVERIFY(info.ok);
+        QCOMPARE(info.containerVersion, 7);
+        QCOMPARE(info.mode, 2); // BENC_MODE_HYBRID
+        QCOMPARE(info.mlkemParamSet, static_cast<int>(ps));
+
+        auto dec = infrastructure::BencAdapter::decryptMemoryHybrid(
+            enc.ciphertext, password, kp.secretKey);
+        QVERIFY2(dec.ok, dec.error.c_str());
+        QCOMPARE(dec.plaintext, plaintext);
+
+        // Wrong password fails authentication.
+        auto badPw = infrastructure::BencAdapter::decryptMemoryHybrid(
+            enc.ciphertext, "wrong-password", kp.secretKey);
+        QVERIFY(!badPw.ok);
+
+        // Wrong secret key fails (implicit rejection yields wrong shared secret).
+        auto other = infrastructure::BencAdapter::mlkemGenerateKeyPair(ps);
+        QVERIFY(other.ok);
+        auto badKey = infrastructure::BencAdapter::decryptMemoryHybrid(
+            enc.ciphertext, password, other.secretKey);
+        QVERIFY(!badKey.ok);
+
+        // Mismatched parameter set public key is rejected before encryption.
+        auto wrongPsKey = infrastructure::BencAdapter::mlkemGenerateKeyPair(
+            ps == infrastructure::MlkemParamSet::K1024 ? infrastructure::MlkemParamSet::K512
+                                                       : infrastructure::MlkemParamSet::K1024);
+        QVERIFY(wrongPsKey.ok);
+        auto mismatch = infrastructure::BencAdapter::encryptMemoryHybrid(
+            plaintext, password, wrongPsKey.publicKey, ps);
+        QVERIFY(!mismatch.ok);
+    }
+
+    // Legacy v1.x (Kyber round-3) container bytes are rejected honestly, never
+    // reinterpreted as ML-KEM. A truncated/garbage binary container must fail.
+    const std::vector<uint8_t> bogus = {'B', 'E', 'N', 'C', 5, 0, 0, 0, 0, 0, 0, 0};
+    auto legacy = infrastructure::BencAdapter::decryptMemory(bogus, "pw");
+    QVERIFY(!legacy.ok);
+    QVERIFY(!legacy.error.empty());
+    auto legacyInfo = infrastructure::BencAdapter::containerInfo(bogus);
+    QVERIFY(!legacyInfo.ok);
 }
 
 void CoreTests::documentSessionTabs() {

@@ -1,25 +1,35 @@
 # Dependencies
 
+Securitor consumes only published public APIs of independent dependency repositories.
+Dependency repositories are never modified, built into, or cleaned from this repository.
+Build dependency artifacts from a read-only `git archive HEAD` export into a temporary directory.
+
 ## BENC (`ArdeshirV/benc`)
-- Local checkout: `/home/asohishn/Documents/Projects/C-C++/Plain C++/benc`
-- Version: `libbenc/VERSION` = 1.9.5
-- HEAD inspected: `2f211729930b7602cd667c9a82dad71c408f98a4`
-- Public header inspected: `libbenc/include/benc/benc.h` (declares memory API: `benc_encrypt`, `benc_decrypt`, `benc_encrypt_string`, `benc_decrypt_string`, `benc_container_info`, `benc_buf_free`, etc.).
-- **Finding (2026-12-19):** `libbenc/include/` is untracked/ignored by BENC's `.gitignore` (`benc` pattern matched `benc/`), and the committed library source `libbenc/src/benc.c` defines only `benc_main` and `benc_random`. Building `libbenc/dist/native/libbenc.a` produced zero of the declared public API symbols (`nm -g` verified NONE).
-- **Consequence:** Securitor cannot integrate BENC content encryption. Blocker recorded in `.circular/BLOCKERS.md` (B-001).
-- Filesystem APIs (`benc_fs.h`) documented in README are also absent from the header directory.
-- Note: building in the BENC checkout generated `libbenc/build/` and `libbenc/dist/`; these generated outputs were removed (no tracked/source files changed). Avoid building inside dependency repos.
+- Local checkout: `/home/asohishn/Documents/Projects/C-C++/Plain C++/benc` (read-only use)
+- Consumed version: **v2.0.0** (release tag `v2.0.0`, commit `bc7f688`; clean-origin `git archive HEAD` export, local working tree had only README edits which are not part of the build)
+- Public API used (`<benc/benc.h>`, `<benc/benc_mlkem.h>`, `<benc/benc_crypto.h>`):
+  - `benc_encrypt`, `benc_decrypt`, `benc_encrypt_string`, `benc_decrypt_string`, `benc_container_info`
+  - `benc_encrypt_opts_init`, `benc_decrypt_opts_init`, `benc_buf_free`, `benc_buf_free_secure`
+  - `benc_version`, `benc_abi_version`, `benc_strerror`
+  - `benc_mlkem_is_valid`, `benc_mlkem_check_public_key`, `benc_mlkem_check_secret_key`, `benc_mlkem_keygen`, `benc_mlkem_name`, `benc_mlkem_public_key_len`, `benc_mlkem_secret_key_len`
+- Container format: v7 (binary `.bcb` and text `.bct`). v5/v6 (legacy Kyber round-3) containers are rejected by BENC 2.0.0 with `BENC_E_UNSUPPORTED`; Securitor maps this to a clear unsupported-format error ("re-encrypt with BENC 2.0.0") and never reinterprets legacy containers as ML-KEM.
+- FIPS 203 ML-KEM: ML-KEM-512/768/1024 via vendored mlkem-native v2.1.0. Securitor integrates keygen + hybrid mode (password + ML-KEM) in `BencAdapter`, verified by `bencMlkemHybridRoundTrip`. No FIPS 140/NIST validation claim is made.
+- Securitor build: `find_package(benc 2.0.0 CONFIG)` via `BENC_PREFIX` (official package `benc::benc`, verified install `/tmp/benc-200-inst` built from export). Fallback `BENC_ROOT` requires `BENC_VERSION_MAJOR == 2`. Without BENC, `BencAdapter` reports `Unavailable` and no substitute crypto is used.
+- Verification evidence: export build/install PASS; `core_unit` 45/45 (incl. `bencEncryptDecryptRoundTrip` with container version 7 and `bencMlkemHybridRoundTrip` for all three parameter sets, key encode/parse, wrong password/wrong key rejection, mismatched public key rejection, legacy v5 rejection); Config A 3/3, B 3/3, C 4/4.
+- Known upstream limits: no public streaming/file-random-access API (memory API only; BENC CLI has file streaming but is not linkable library API in v2.0.0); `benc_encrypt` memory API takes the whole input buffer; no custom allocator for the memory API beyond `benc_env`; `benc_mlkem_fingerprint` exists but is not yet surfaced in Securitor UI.
+- Previous versions: v1.11.1 (`fb956f9`) was verified earlier (legacy Kyber round-3, container v6); replaced by v2.0.0. B-003 (v1.10.0 ChaCha20 partial-block defect) is resolved upstream and the obsolete probe was removed.
 
 ## libsecnet (`ArdeshirV/secnet`)
-- Local checkout: `/home/asohishn/Documents/Projects/C-C++/Plain C++/secnet`
-- Version: 0.1.0 (`SECNET_VERSION_STRING`), ABI 1
-- HEAD inspected: `27496ff`
-- Verified from committed HEAD (exported via `git archive HEAD` to a temporary directory, built out-of-tree):
-  - Library builds cleanly; CTest 2/2 PASS (`core_unit`, `tcp_integration`).
-  - Public API includes version/config/context/events, `secnet_frame_encode/decode`, TCP `listen/accept/connect/send/recv/close`.
-  - NOT available in HEAD: TLS, peer/session management, discovery, file transfer, relay, async event loop, threading.
-- Working tree currently contains uncommitted WIP touching CMake/sources/tests and does not build (`src/core/time.c` missing feature macro under `-std=c11`, `test_async.c` needs POSIX macros). Securitor does not depend on or modify that WIP.
-- Securitor adapter: `src/infrastructure/secnet_adapter.*` optional, reports capability/availability honestly; no network features implemented yet.
+- Local checkout: `/home/asohishn/Documents/Projects/C-C++/Plain C++/secnet` (read-only use)
+- Consumed version: **v0.2.26** (tag `v0.2.26`, commit `8e44e22`); installed prefix used for verification `/tmp/kilo/inst26` (`secnet::secnet` CMake package, 72 exported `SECNET_API` symbols, static + shared).
+- Public API used by `SecnetTransport`: `secnet_create/start/stop/destroy`, `secnet_listen`, `secnet_listener_accept`, `secnet_connect`, `secnet_peer_create/set_connection/set_tls_context/get_info`, `secnet_session_create/establish/destroy`, `secnet_tls_config_init/tls_context_create/tls_context_destroy`, `secnet_connection_send_frame/recv_frame`, `secnet_file_config_init/file_create/file_run/get_info/destroy`, `secnet_context_poll`, `secnet_connection_close`, `secnet_status_string`, `secnet_version`, discovery and authenticated relay APIs.
+- Verification: upstream 72/72 exported symbols; Securitor `secnet_transport` 8/8 (availability, TLS message+file round trip, LAN discovery loopback, relay TLS message round trip, relay wrong-secret rejection, pinned fingerprint mismatch rejection) plus controller live two-controller loopback test. Linux x86_64 loopback only; real LAN/WAN and physical device validation pending.
+
+## Qt
+- Qt 6.12.1 at `/home/asohishn/Documents/Apps/Qt/6.12/6.12.1/gcc_64`; `LD_LIBRARY_PATH` required for `rcc` and test binaries; `QT_QPA_PLATFORM=offscreen` for headless tests/smoke.
+
+## SQLite
+- System SQLite via `SQLite::SQLite3`; in-memory databases (`:memory:`, `temp_store=MEMORY`, `journal_mode=MEMORY`) for the encrypted vault.
 
 ## Update process
-When the user authorizes a dependency update, inspect the new public interface, update only Securitor's adapter/build configuration and tests, and record verification in `.circular/TESTS.md`. Never edit dependency repositories.
+When a dependency version is updated: inspect the published public interface from a clean export (never modify the dependency repository), update only Securitor's adapter/build configuration/tests/docs, record exact version/commit/evidence in `.circular/TESTS.md` and `.circular/context.json`, and commit/push.

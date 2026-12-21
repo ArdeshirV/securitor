@@ -2,8 +2,9 @@
 
 #if defined(SECURITOR_HAVE_BENC)
 #include <benc/benc.h>
-#include <benc/benc_crypto.h>
 #include <algorithm>
+#include <cctype>
+#include <cstring>
 #include <utility>
 #include <vector>
 #endif
@@ -13,8 +14,6 @@ namespace securitor::infrastructure {
 #if defined(SECURITOR_HAVE_BENC)
 namespace {
 
-// benc_encrypt/benc_decrypt take (const uint8_t*, size_t); no benc_buf wrapper is
-// needed for the input. This helper exists only for the output buffer.
 std::vector<uint8_t> bufToVector(const benc_buf &b) {
     std::vector<uint8_t> v;
     if (b.len > 0 && b.data) {
@@ -24,56 +23,148 @@ std::vector<uint8_t> bufToVector(const benc_buf &b) {
 }
 
 std::string statusToString(benc_status s) {
+    if (s == BENC_E_UNSUPPORTED) {
+        return "unsupported container format (BENC 2.0.0 supports container v7 only; "
+               "legacy Kyber v5/v6 containers must be re-encrypted with BENC 2.0.0)";
+    }
     const char *msg = benc_strerror(s);
     return msg ? msg : "unknown BENC error";
 }
 
-} // namespace
-#endif
+int parseVersionMajor(const char *version) {
+    if (!version) return 0;
+    int major = 0;
+    const char *p = version;
+    while (*p && std::isdigit(static_cast<unsigned char>(*p))) {
+        major = major * 10 + (*p - '0');
+        ++p;
+    }
+    return major;
+}
 
-#if defined(SECURITOR_HAVE_BENC)
-namespace {
-// Detects the upstream ChaCha20 partial-block keystream defect
-// (benc_chacha20_xor leaves c->pos=64 and never generates the final block,
-// producing corrupted or identity encryption for non-64-byte-multiple data).
-bool integrityProbe(std::string *why) {
-    // Deterministic differential test of the ChaCha20 partial-block path:
-    // XOR the same key/nonce over 64 zero bytes and over 63 zero bytes. The
-    // first 63 bytes of both results must match. The upstream defect
-    // (B-003: benc_chacha20_xor reads uninitialized keystream for the final
-    // partial block) makes every byte differ. This takes microseconds and does
-    // not depend on heap layout.
-    uint8_t key[32];
-    uint8_t nonce[8];
-    for (int i = 0; i < 32; ++i) key[i] = static_cast<uint8_t>(i + 1);
-    for (int i = 0; i < 8; ++i) nonce[i] = static_cast<uint8_t>(i + 1);
+benc_mlkem_param_set toBencParamSet(MlkemParamSet ps) {
+    switch (ps) {
+    case MlkemParamSet::K512: return BENC_MLKEM_512;
+    case MlkemParamSet::K1024: return BENC_MLKEM_1024;
+    case MlkemParamSet::K768:
+    default: return BENC_MLKEM_768;
+    }
+}
 
-    benc_chacha20_ctx a{};
-    benc_chacha20_ctx b{};
-    uint8_t full[64] = {};
-    uint8_t part[63] = {};
-    benc_chacha20_init(&a, key, nonce);
-    benc_chacha20_xor(&a, full, sizeof full);
-    benc_chacha20_init(&b, key, nonce);
-    benc_chacha20_xor(&b, part, sizeof part);
+MlkemParamSet toMlkemParamSet(int v) {
+    if (v == BENC_MLKEM_512) return MlkemParamSet::K512;
+    if (v == BENC_MLKEM_1024) return MlkemParamSet::K1024;
+    return MlkemParamSet::K768;
+}
 
-    for (size_t i = 0; i < sizeof part; ++i) {
-        if (full[i] != part[i]) {
-            if (why) *why = "partial-block keystream mismatch (upstream ChaCha20 defect, B-003)";
-            return false;
+const char kB64Alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+std::string base64Encode(const std::vector<uint8_t> &in) {
+    std::string out;
+    out.reserve(((in.size() + 2) / 3) * 4);
+    size_t i = 0;
+    while (i + 2 < in.size()) {
+        uint32_t v = (static_cast<uint32_t>(in[i]) << 16) |
+                     (static_cast<uint32_t>(in[i + 1]) << 8) |
+                     static_cast<uint32_t>(in[i + 2]);
+        out += kB64Alphabet[(v >> 18) & 63];
+        out += kB64Alphabet[(v >> 12) & 63];
+        out += kB64Alphabet[(v >> 6) & 63];
+        out += kB64Alphabet[v & 63];
+        i += 3;
+    }
+    if (i + 1 == in.size()) {
+        uint32_t v = static_cast<uint32_t>(in[i]) << 16;
+        out += kB64Alphabet[(v >> 18) & 63];
+        out += kB64Alphabet[(v >> 12) & 63];
+        out += "==";
+    } else if (i + 2 == in.size()) {
+        uint32_t v = (static_cast<uint32_t>(in[i]) << 16) |
+                     (static_cast<uint32_t>(in[i + 1]) << 8);
+        out += kB64Alphabet[(v >> 18) & 63];
+        out += kB64Alphabet[(v >> 12) & 63];
+        out += kB64Alphabet[(v >> 6) & 63];
+        out += '=';
+    }
+    return out;
+}
+
+int b64Value(char c) {
+    if (c >= 'A' && c <= 'Z') return c - 'A';
+    if (c >= 'a' && c <= 'z') return c - 'a' + 26;
+    if (c >= '0' && c <= '9') return c - '0' + 52;
+    if (c == '+') return 62;
+    if (c == '/') return 63;
+    return -1;
+}
+
+bool base64Decode(const std::string &in, std::vector<uint8_t> *out) {
+    std::string clean;
+    clean.reserve(in.size());
+    for (char c : in) {
+        if (c == '\r' || c == '\n' || c == ' ' || c == '\t') continue;
+        clean += c;
+    }
+    if (clean.empty() || clean.size() % 4 != 0) return false;
+    out->clear();
+    out->reserve((clean.size() / 4) * 3);
+    for (size_t i = 0; i < clean.size(); i += 4) {
+        int a = b64Value(clean[i]);
+        int b = b64Value(clean[i + 1]);
+        if (a < 0 || b < 0) return false;
+        int c = clean[i + 2] == '=' ? -2 : b64Value(clean[i + 2]);
+        int d = clean[i + 3] == '=' ? -2 : b64Value(clean[i + 3]);
+        if (c == -1 || d == -1) return false;
+        const bool last = (i + 4 == clean.size());
+        if (c == -2 && (!last || d != -2)) return false;
+        if (c == -2) {
+            out->push_back(static_cast<uint8_t>((a << 2) | (b >> 4)));
+            continue;
         }
-    }
-    // Keystream must be non-zero (guards against a stub/zero implementation).
-    bool anyNonZero = false;
-    for (size_t i = 0; i < sizeof full; ++i) {
-        if (full[i] != 0) { anyNonZero = true; break; }
-    }
-    if (!anyNonZero) {
-        if (why) *why = "keystream is all zero";
-        return false;
+        if (d == -2 && !last) return false;
+        out->push_back(static_cast<uint8_t>((a << 2) | (b >> 4)));
+        out->push_back(static_cast<uint8_t>(((b & 15) << 4) | (c >> 2)));
+        if (d != -2) out->push_back(static_cast<uint8_t>(((c & 3) << 6) | d));
     }
     return true;
 }
+
+// Functional probe: encrypt/decrypt a small payload through the public memory API.
+bool functionalProbe(std::string *why) {
+    if (benc_abi_version() < 1) {
+        if (why) *why = "unexpected BENC ABI version";
+        return false;
+    }
+    benc_encrypt_opts eo;
+    benc_encrypt_opts_init(&eo);
+    const char pw[] = "probe";
+    eo.password = reinterpret_cast<const uint8_t *>(pw);
+    eo.password_len = sizeof(pw) - 1;
+    eo.mode = BENC_MODE_PASSWORD;
+    eo.format = BENC_FMT_BINARY;
+    const uint8_t sample[3] = {0x11, 0x22, 0x33};
+    benc_buf ct = BENC_BUF_INIT;
+    if (benc_encrypt(sample, sizeof sample, &eo, &ct) != BENC_OK) {
+        if (why) *why = "encrypt probe failed";
+        benc_buf_free(&ct);
+        return false;
+    }
+    benc_decrypt_opts dop;
+    benc_decrypt_opts_init(&dop);
+    dop.password = reinterpret_cast<const uint8_t *>(pw);
+    dop.password_len = sizeof(pw) - 1;
+    benc_buf pt = BENC_BUF_INIT;
+    benc_info info = {};
+    info.struct_size = sizeof(info);
+    benc_status st = benc_decrypt(ct.data, ct.len, &dop, &pt, &info);
+    bool ok = st == BENC_OK && pt.len == sizeof sample &&
+              std::memcmp(pt.data, sample, sizeof sample) == 0 && info.container_version == 7;
+    if (!ok && why) *why = "round-trip probe failed or container version is not v7";
+    benc_buf_free(&ct);
+    benc_buf_free_secure(&pt);
+    return ok;
+}
+
 } // namespace
 #endif
 
@@ -82,30 +173,35 @@ BencCapabilities BencAdapter::capabilities() {
 #if defined(SECURITOR_HAVE_BENC)
     const char *ver = benc_version();
     c.version = ver ? ver : "unknown";
-    static const bool probed = [] {
-        return true;
-    }();
-    (void)probed;
     static const auto probeResult = [] {
         std::string why;
-        bool ok = integrityProbe(&why);
+        bool ok = functionalProbe(&why);
         return std::pair<bool, std::string>{ok, why};
     }();
+    const int major = parseVersionMajor(ver);
+    c.mlkemAvailable = major >= 2 &&
+                       benc_mlkem_is_valid(BENC_MLKEM_512) &&
+                       benc_mlkem_is_valid(BENC_MLKEM_768) &&
+                       benc_mlkem_is_valid(BENC_MLKEM_1024);
     if (probeResult.first) {
         c.memoryApi = EncryptionAvailability::Available;
         c.fileApi = EncryptionAvailability::Available;
-        c.detail = std::string("BENC public API linked and integrity probe passed. Runtime version: ") + c.version + ".";
+        c.detail = std::string("BENC public API linked and functional probe passed (container v7). Runtime version: ")
+                   + c.version + (c.mlkemAvailable ? "; FIPS 203 ML-KEM-512/768/1024 available."
+                                                   : "; FIPS 203 ML-KEM unavailable (BENC < 2.0.0).");
     } else {
         c.memoryApi = EncryptionAvailability::Unavailable;
         c.fileApi = EncryptionAvailability::Unavailable;
-        c.detail = std::string("BENC linked but content encryption is defective (upstream ChaCha20 partial-block keystream bug, B-003): ")
-                   + probeResult.second + ". Encryption is reported unavailable; no substitute crypto is used. Runtime version: " + c.version + ".";
+        c.detail = std::string("BENC linked but functional probe failed: ") + probeResult.second
+                   + ". Encryption is reported unavailable; no substitute crypto is used. Runtime version: "
+                   + c.version + ".";
     }
 #else
     c.memoryApi = EncryptionAvailability::Unavailable;
     c.fileApi = EncryptionAvailability::Unavailable;
+    c.mlkemAvailable = false;
     c.version = "not linked";
-    c.detail = "BENC not configured at build time (set BENC_ROOT). Content encryption is unavailable; no substitute crypto is used.";
+    c.detail = "BENC not configured at build time (set BENC_PREFIX or BENC_ROOT). Content encryption is unavailable; no substitute crypto is used.";
 #endif
     return c;
 }
@@ -202,6 +298,157 @@ BencDecryptResult BencAdapter::decryptString(const std::string &ciphertext,
     return result;
 }
 
+BencMlkemKeyPair BencAdapter::mlkemGenerateKeyPair(MlkemParamSet ps) {
+    BencMlkemKeyPair out;
+    const benc_mlkem_param_set bps = toBencParamSet(ps);
+    if (!benc_mlkem_is_valid(bps)) {
+        out.error = "invalid ML-KEM parameter set";
+        return out;
+    }
+    const size_t pkCap = benc_mlkem_public_key_len(bps);
+    const size_t skCap = benc_mlkem_secret_key_len(bps);
+    if (pkCap == 0 || skCap == 0) {
+        out.error = "ML-KEM sizes unavailable";
+        return out;
+    }
+    out.publicKey.resize(pkCap);
+    out.secretKey.resize(skCap);
+    size_t pkLen = 0;
+    size_t skLen = 0;
+    const int rc = benc_mlkem_keygen(bps, out.publicKey.data(), pkCap, &pkLen,
+                                     out.secretKey.data(), skCap, &skLen);
+    if (rc != BENC_OK) {
+        out.error = statusToString(static_cast<benc_status>(rc));
+        out.publicKey.clear();
+        out.secretKey.clear();
+        return out;
+    }
+    out.publicKey.resize(pkLen);
+    out.secretKey.resize(skLen);
+    out.ok = true;
+    return out;
+}
+
+BencEncryptResult BencAdapter::encryptMemoryHybrid(const std::vector<uint8_t> &plaintext,
+                                                   const std::string &password,
+                                                   const std::vector<uint8_t> &publicKey,
+                                                   MlkemParamSet ps) {
+    BencEncryptResult result;
+    const benc_mlkem_param_set bps = toBencParamSet(ps);
+    if (!benc_mlkem_is_valid(bps)) {
+        result.error = "invalid ML-KEM parameter set";
+        return result;
+    }
+    if (benc_mlkem_check_public_key(bps, publicKey.data(), publicKey.size()) != BENC_OK) {
+        result.error = "invalid ML-KEM public key for parameter set " + std::string(benc_mlkem_name(bps) ? benc_mlkem_name(bps) : "?");
+        return result;
+    }
+    if (password.empty()) {
+        result.error = "password must not be empty for hybrid mode";
+        return result;
+    }
+    benc_encrypt_opts opts;
+    benc_encrypt_opts_init(&opts);
+    opts.password = reinterpret_cast<const uint8_t *>(password.data());
+    opts.password_len = password.size();
+    opts.mode = BENC_MODE_HYBRID;
+    opts.format = BENC_FMT_BINARY;
+    opts.mlkem_param_set = bps;
+    opts.kem_public_key = publicKey.data();
+    opts.kem_public_key_len = publicKey.size();
+
+    benc_buf out = BENC_BUF_INIT;
+    benc_status st = benc_encrypt(plaintext.data(), plaintext.size(), &opts, &out);
+    if (st != BENC_OK) {
+        result.error = statusToString(st);
+        benc_buf_free(&out);
+        return result;
+    }
+    result.ciphertext = bufToVector(out);
+    result.ok = true;
+    benc_buf_free(&out);
+    return result;
+}
+
+BencDecryptResult BencAdapter::decryptMemoryHybrid(const std::vector<uint8_t> &ciphertext,
+                                                   const std::string &password,
+                                                   const std::vector<uint8_t> &secretKey) {
+    BencDecryptResult result;
+    if (secretKey.empty()) {
+        result.error = "ML-KEM secret key is empty";
+        return result;
+    }
+    if (password.empty()) {
+        result.error = "password must not be empty for hybrid mode";
+        return result;
+    }
+    benc_decrypt_opts opts;
+    benc_decrypt_opts_init(&opts);
+    opts.password = reinterpret_cast<const uint8_t *>(password.data());
+    opts.password_len = password.size();
+    opts.kem_secret_key = secretKey.data();
+    opts.kem_secret_key_len = secretKey.size();
+
+    benc_buf out = BENC_BUF_INIT;
+    benc_info info = {};
+    info.struct_size = sizeof(info);
+    benc_status st = benc_decrypt(ciphertext.data(), ciphertext.size(), &opts, &out, &info);
+    if (st != BENC_OK) {
+        result.error = statusToString(st);
+        benc_buf_free(&out);
+        return result;
+    }
+    result.plaintext = bufToVector(out);
+    result.ok = true;
+    benc_buf_free_secure(&out);
+    return result;
+}
+
+bool BencAdapter::parseMlkemKey(const std::string &raw, MlkemParamSet *ps,
+                                std::vector<uint8_t> *key, bool isPublic) {
+    if (!ps || !key) return false;
+    key->clear();
+    auto matchSet = [&](size_t len) -> int {
+        if (isPublic) {
+            if (len == BENC_MLKEM_512_PUBLIC_KEY_LEN) return BENC_MLKEM_512;
+            if (len == BENC_MLKEM_768_PUBLIC_KEY_LEN) return BENC_MLKEM_768;
+            if (len == BENC_MLKEM_1024_PUBLIC_KEY_LEN) return BENC_MLKEM_1024;
+        } else {
+            if (len == BENC_MLKEM_512_SECRET_KEY_LEN) return BENC_MLKEM_512;
+            if (len == BENC_MLKEM_768_SECRET_KEY_LEN) return BENC_MLKEM_768;
+            if (len == BENC_MLKEM_1024_SECRET_KEY_LEN) return BENC_MLKEM_1024;
+        }
+        return 0;
+    };
+    int found = matchSet(raw.size());
+    std::vector<uint8_t> bytes(raw.begin(), raw.end());
+    if (found == 0) {
+        // Try base64 text (BENC CLI default key file format).
+        std::vector<uint8_t> decoded;
+        if (!base64Decode(raw, &decoded)) return false;
+        found = matchSet(decoded.size());
+        if (found == 0) return false;
+        bytes = std::move(decoded);
+    }
+    const int rc = isPublic
+        ? benc_mlkem_check_public_key(found, bytes.data(), bytes.size())
+        : benc_mlkem_check_secret_key(found, bytes.data(), bytes.size());
+    if (rc != BENC_OK) return false;
+    *ps = toMlkemParamSet(found);
+    *key = std::move(bytes);
+    return true;
+}
+
+std::string BencAdapter::encodeMlkemKey(const std::vector<uint8_t> &key) {
+    const std::string b64 = base64Encode(key);
+    std::string out;
+    for (size_t i = 0; i < b64.size(); i += 64) {
+        out += b64.substr(i, 64);
+        out += '\n';
+    }
+    return out;
+}
+
 BencAdapter::ContainerInfo BencAdapter::containerInfo(const std::vector<uint8_t> &container) {
     ContainerInfo info;
     benc_info bi = {};
@@ -217,6 +464,7 @@ BencAdapter::ContainerInfo BencAdapter::containerInfo(const std::vector<uint8_t>
     info.containerVersion = bi.container_version;
     info.format = static_cast<int>(bi.format);
     info.mode = static_cast<int>(bi.mode);
+    info.mlkemParamSet = static_cast<int>(bi.kem_param_set);
     info.compression = static_cast<int>(bi.compression);
     info.level = bi.level;
     info.iterations = bi.iterations;
@@ -242,6 +490,27 @@ BencEncryptResult BencAdapter::encryptString(const std::string &, const std::str
 }
 BencDecryptResult BencAdapter::decryptString(const std::string &, const std::string &) {
     return { {}, false, "BENC not configured at build time" };
+}
+BencMlkemKeyPair BencAdapter::mlkemGenerateKeyPair(MlkemParamSet) {
+    return { {}, {}, false, "BENC not configured at build time" };
+}
+BencEncryptResult BencAdapter::encryptMemoryHybrid(const std::vector<uint8_t> &,
+                                                   const std::string &,
+                                                   const std::vector<uint8_t> &,
+                                                   MlkemParamSet) {
+    return { {}, false, "BENC not configured at build time" };
+}
+BencDecryptResult BencAdapter::decryptMemoryHybrid(const std::vector<uint8_t> &,
+                                                   const std::string &,
+                                                   const std::vector<uint8_t> &) {
+    return { {}, false, "BENC not configured at build time" };
+}
+bool BencAdapter::parseMlkemKey(const std::string &, MlkemParamSet *,
+                                std::vector<uint8_t> *, bool) {
+    return false;
+}
+std::string BencAdapter::encodeMlkemKey(const std::vector<uint8_t> &) {
+    return {};
 }
 BencAdapter::ContainerInfo BencAdapter::containerInfo(const std::vector<uint8_t> &) {
     ContainerInfo info;
