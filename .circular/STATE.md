@@ -2,7 +2,7 @@
 
 - Version: 0.1.0 (unreleased)
 - Branch: main
-- Last verified code HEAD: `424d8c5` (later commits are circular records only)
+- Last verified code HEAD: `a7ec29b` (origin/main synced)
 - Platform: Linux x86_64 (Qt 6.12.1 at `/home/asohishn/Documents/Apps/Qt/6.12/6.12.1/gcc_64`); other platforms not built/runtime-tested.
 
 ## Dependencies (current)
@@ -24,7 +24,7 @@
 ## Verification (current HEAD with BENC 2.0.0 + secnet 0.2.26)
 - Config A (no deps): build PASS 0 warnings; CTest 3/3.
 - Config B (BENC 2.0.0): build PASS 0 warnings; CTest 3/3.
-- Config C (BENC 2.0.0 + secnet 0.3.2 + OpenCV 4.10): build PASS 0 warnings; CTest 4/4 (core_unit 48, controller_unit 35, secnet_transport 12, gui_smoke); ASan/UBSan 4/4; CPack TGZ/DEB + installed smoke PASS.
+- Config C (BENC 2.0.0 + secnet 1.0.0 + OpenCV 4.10): build PASS 0 warnings; CTest 4/4 (core_unit 48, controller_unit 38, secnet_transport 13, gui_smoke); ASan/UBSan 4/4; CPack TGZ/DEB + installed smoke PASS (re-verify after 1.0.0).
 - Run notes: exports `LD_LIBRARY_PATH=<Qt>/lib`; tests use `QT_QPA_PLATFORM=offscreen`.
 
 ## Blockers / not done

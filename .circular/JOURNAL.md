@@ -429,3 +429,8 @@
 - EditorPage amber recovery banner with Recover/Discard.
 - Test `encryptedCrashRecovery`: draft persisted, vault file ciphertext-only (no plaintext), unlock banner state, recover content, discard, save clears draft.
 - Config C (BENC 2.0.0 + libsecnet 1.0.0): CTest 4/4 (core 48, controller 38, secnet 13, smoke); ASan/UBSan 4/4 (rebuilt with v1.0.0).
+
+## 2026-12-21 — Final state (libsecnet v1.0.0)
+- Verified head `a7ec29b`; Config A 3/3, B 3/3, C 4/4 (core 48, controller 38, secnet 13, smoke), full ASan/UBSan 4/4, 0 warnings.
+- TSan: previous Config A evidence (races only in uninstrumented Qt/libdbus, no Securitor-source frame); full TSan Config C rebuild was aborted (environment), not claimed as passing.
+- Outstanding: B-006 (BENC streaming API), B-007 (physical two-device validation), platform native builds, remote CI, OS SMS.
