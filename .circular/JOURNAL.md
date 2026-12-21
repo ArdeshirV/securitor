@@ -467,3 +467,7 @@
 
 ## 2026-12-21 — CI green at ee5e2f5
 - GitHub Actions run 50928673198 (HEAD ee5e2f5): all 3 jobs success.
+
+## 2026-12-21 — CI expanded and verified
+- Added install smoke (`--smoke`, `--version` on installed prefix) to `linux-full` and new `linux-tsan` job (TSan core tests only, `halt_on_error=1`).
+- GitHub Actions run 50929565613 (HEAD 8321498): SUCCESS 4/4 jobs (linux-core, linux-full, linux-tsan, linux-sanitizers).

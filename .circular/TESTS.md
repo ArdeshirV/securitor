@@ -279,3 +279,6 @@ Result: PASS 2/2
 
 ## 2026-12-21 (secret hygiene + Windows keyring syntax check)
 - Config C 4/4 after buffer wipes; mingw syntax-only compile of Windows keyring path PASS (not a Windows build/runtime).
+
+## 2026-12-21 (CI 4 jobs)
+- GitHub Actions run 50929565613 at 8321498: SUCCESS 4/4 (core, full+install smoke, TSan core, ASan/UBSan).
