@@ -87,8 +87,43 @@ jobs:
           QT_QPA_PLATFORM: offscreen
           LD_LIBRARY_PATH: ${{ env.QT_ROOT_DIR }}/lib:${{ runner.temp }}/secnet-inst/lib
         run: ctest --test-dir build --output-on-failure
+      - name: Install smoke
+        env:
+          LD_LIBRARY_PATH: ${{ env.QT_ROOT_DIR }}/lib:${{ runner.temp }}/secnet-inst/lib
+        run: |
+          cmake --install build --prefix "$RUNNER_TEMP/sec-install"
+          QT_QPA_PLATFORM=offscreen "$RUNNER_TEMP/sec-install/bin/securitor" --smoke
+          QT_QPA_PLATFORM=offscreen "$RUNNER_TEMP/sec-install/bin/securitor" --version
       - name: Package (CPack)
         run: cd build && cpack
+
+  linux-tsan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (SHA-256 object format)
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/ArdeshirV/securitor.git"
+          git fetch --depth=1 origin "${GITHUB_REF}"
+          git checkout FETCH_HEAD
+      - name: Install deps
+        run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev libssl-dev
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.*'
+          modules: ''
+      - name: Configure with TSan (core tests only; Qt/DBus not instrumented)
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_CXX_FLAGS="-fsanitize=thread -fno-omit-frame-pointer"
+      - name: Build
+        run: cmake --build build -j
+      - name: Run TSan core tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+          LD_LIBRARY_PATH: ${{ env.QT_ROOT_DIR }}/lib
+          TSAN_OPTIONS: halt_on_error=1
+        run: ./build/securitor_core_tests
 
   linux-sanitizers:
     runs-on: ubuntu-latest
