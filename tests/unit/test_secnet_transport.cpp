@@ -685,7 +685,8 @@ void SecnetTransportTests::asyncFileTransferResumeAfterCancel() {
     QVERIFY(QDir().mkpath(srcDir));
     QVERIFY(QDir().mkpath(dstDir));
     const QString srcFile = QDir(srcDir).filePath("resume.bin");
-    const qint64 kSize = 6ll * 1024 * 1024;
+    // Large enough that loopback cannot finish before the cancel request.
+    const qint64 kSize = 64ll * 1024 * 1024;
     {
         QFile f(srcFile);
         QVERIFY(f.open(QIODevice::WriteOnly));
@@ -715,15 +716,22 @@ void SecnetTransportTests::asyncFileTransferResumeAfterCancel() {
     // Short timeout so the peer receiver gives up promptly after sender cancel.
     QVERIFY(server.receiveFileAsync(dstDir.toStdString(), 3000, &err));
     QTest::qWait(100);
-    QVERIFY(client.sendFileAsync(srcFile.toStdString(), 3000, &err));
-    for (int i = 0; i < 300; ++i) {
-        const auto p = client.transferProgress();
-        if (client.transferActive() && p.transferred > 0) {
+    QVERIFY(client.sendFileAsync(srcFile.toStdString(), 15000, &err));
+    const QString dstFileProbe = QDir(dstDir).filePath("resume.bin");
+    const QString partProbe = dstFileProbe + ".part";
+    bool cancelled = false;
+    for (int i = 0; i < 5000 && !cancelled; ++i) {
+        // Wait until the receiver has actually persisted some .part data.
+        if (QFile::exists(partProbe) && QFileInfo(partProbe).size() > 65536 &&
+            client.transferActive()) {
             QVERIFY(client.cancelTransfer(&err));
+            cancelled = true;
             break;
         }
-        QTest::qWait(10);
+        if (client.transferProgress().state == "Completed") break;
+        QTest::qWait(1);
     }
+    QVERIFY2(cancelled, "transfer could not be cancelled mid-flight");
     for (int i = 0; i < 500; ++i) {
         const auto st = client.transferProgress().state;
         if (st == "Cancelled" || st == "Failed") break;

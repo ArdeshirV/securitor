@@ -452,3 +452,6 @@
 
 ## 2026-12-21 — Remote CI green at v1.0.0 version commit
 - GitHub Actions run 50922439239 (HEAD de4890a): all jobs success (linux-core, linux-full, linux-sanitizers). Closed.
+
+## 2026-12-21 — Fix async resume test race (CI failure)
+- Remote linux-full failed `asyncFileTransferResumeAfterCancel`: 6 MiB loopback finished before cancel (destination published). Test now uses 64 MiB, waits until receiver has persisted >64 KiB of `.part` and client is active before cancelling, uses 3000 ms receiver timeout so the peer gives up promptly; 3 consecutive standalone runs and 2 full Config C CTest runs pass.

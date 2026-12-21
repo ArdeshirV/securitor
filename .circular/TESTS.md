@@ -270,3 +270,6 @@ Result: PASS 2/2
 
 ## 2026-12-21 (remote CI at de4890a)
 - GitHub Actions run 50922439239: SUCCESS 3/3 jobs (linux-core, linux-full, linux-sanitizers).
+
+## 2026-12-21 (async resume test determinism fix)
+- `asyncFileTransferResumeAfterCancel`: 64 MiB payload; cancel issued only after `.part` has data; 3x standalone + 2x full Config C 4/4 PASS.
