@@ -634,3 +634,6 @@
 ## 2026-12-22 — Defect fix: comm metadata ops reported success on persist failure
 - `commCreateIdentity`, `commCreateContact`, `commVerifyIdentity`, `commSetTrusted`, `commOpenConversation` now snapshot the model + vault image and use `saveCommWithRollback`: on persist failure the model/vault are restored, active conversation restored, `peerError_` set, and empty/false returned. Locked vault (no commStore) retained as transient in-memory behavior.
 - Test `commMetadataPersistRollback`: persist failure on identity/contact creation returns failure, rolls back, nothing persisted; success persists. Config C 4/4 (controller 40).
+
+## 2026-12-22 — CI green at a97a34e
+- GitHub Actions run 50982051170 (HEAD a97a34e): SUCCESS 4/4 jobs.
