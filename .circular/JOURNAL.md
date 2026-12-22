@@ -491,3 +491,6 @@
 ## 2026-12-22 — Defect fix: discard/close tab leaves stale recovery draft
 - Closing a modified tab with Discard (or Save) now persists removal of the sealed recovery draft, so a discarded draft is not offered again on unlock.
 - Test extended: pending recovery draft + `closeTabWithDecision(0,1)` -> no recovery draft. Config C 4/4.
+
+## 2026-12-22 — CI green at 7709922
+- GitHub Actions run 50934952930 (HEAD 7709922): SUCCESS 4/4 jobs.
