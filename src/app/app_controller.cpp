@@ -1273,6 +1273,8 @@ void AppController::setAutoLockMinutes(int v) {
         return;
     }
     settings_ = next;
+    // Apply the new interval immediately to the running timer.
+    if (vault_.isOpen()) scheduleAutoLock();
     emit settingsChanged();
 }
 

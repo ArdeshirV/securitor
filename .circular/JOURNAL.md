@@ -599,3 +599,8 @@
 
 ## 2026-12-22 — CI green at 1a661ac
 - GitHub Actions run 50972897524 (HEAD 1a661ac): SUCCESS 4/4 jobs.
+
+## 2026-12-22 — Defect fixes: auto-lock interval change reschedule; stale Settings label
+- `setAutoLockMinutes` now reschedules the running auto-lock timer immediately (`scheduleAutoLock`) when the vault is open; previously a changed interval took effect only on next activity/unlock.
+- SettingsPage: replaced stale "Auto-lock is a stored preference only; locking is not implemented yet" with accurate description (inactivity + lifecycle lock).
+- Config C 4/4.

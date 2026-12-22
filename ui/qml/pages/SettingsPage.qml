@@ -68,7 +68,7 @@ Page {
                 }
             }
             Label {
-                text: "Auto-lock is a stored preference only; locking is not implemented yet."
+                text: "The vault locks automatically after this many minutes without activity and immediately when the application leaves the active state."
                 font.pixelSize: Math.max(10, app.fontSize - 2)
                 opacity: 0.8
             }
