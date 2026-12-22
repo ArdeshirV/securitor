@@ -292,3 +292,6 @@ Result: PASS 2/2
 
 ## 2026-12-22 (discard tab clears recovery draft)
 - `encryptedCrashRecovery` extended: discard modified tab clears sealed recovery draft. Config C 4/4.
+
+## 2026-12-22 (final local matrix at 7709922)
+- Config A 3/3; Config B 3/3; Config C 4/4 (core 48, controller 38, secnet 13); 0 warnings; remote CI run 50934952930 4/4.
