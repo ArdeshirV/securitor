@@ -553,3 +553,6 @@
 - `lockVault` flushes a pending debounced recovery draft before the final vault persist (manual lock, auto-lock, lifecycle) so unsaved content is not lost on lock.
 - `lockVault` also stops the peer poll timer and transport, clears peer state/error/discovery/trust — a locked vault no longer keeps a live peer session or processes inbound frames.
 - Test extended: type draft and lock without waiting for debounce -> unlock shows sealed draft. Config C 4/4.
+
+## 2026-12-22 — CI green at 99d1a82
+- GitHub Actions run 50960452043 (HEAD 99d1a82): SUCCESS 4/4 jobs.
