@@ -780,3 +780,6 @@
 ## 2026-12-22 — Hardening: bound peer-supplied message/ACK IDs
 - Inbound `SECURITOR-MSG|v1|<id>|<body>` and `SECURITOR-ACK|v1|<id>` now require id length 1..64 and printable ASCII (0x21-0x7e); oversized/non-printable ids ignored (no storage, no ACK, no ACK matching). Test extended in commTransportMessageIntegration.
 - Config C 4/4, 0 warnings.
+
+## 2026-12-22 — CI green at 8e255c6
+- GitHub Actions run 51195276657 (HEAD 8e255c6): SUCCESS 4/4 jobs.
