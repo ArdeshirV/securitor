@@ -727,3 +727,7 @@
 
 ## 2026-12-22 — Final packaging/install smoke with BENC v2.1.1
 - Fresh Config C (BENC 2.1.1 + libsecnet 1.0.3): build 0 warnings; CPack TGZ/DEB 1.0.0; install-prefix `--version`/`--smoke` PASS.
+
+## 2026-12-22 — Async hybrid streaming test added
+- `asyncFileOpProgressAndCancel` extended: ML-KEM hybrid async encrypt/decrypt roundtrip (12 MiB) and wrong-key refusal with no output.
+- Config C 4/4, 0 warnings.

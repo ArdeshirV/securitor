@@ -1862,6 +1862,30 @@ void ControllerTests::asyncFileOpProgressAndCancel() {
     QFile a(in), b(dec);
     QVERIFY(a.open(QIODevice::ReadOnly) && b.open(QIODevice::ReadOnly));
     QCOMPARE(a.readAll(), b.readAll());
+    // Hybrid async roundtrip (ML-KEM key files) through streaming path.
+    if (infrastructure::BencAdapter::capabilities().mlkemAvailable) {
+        const QString pub = dir.filePath("async.pub");
+        const QString priv = dir.filePath("async.priv");
+        QVERIFY2(c.generateMlkemKeyFiles(pub, priv, 768), qPrintable(c.statusMessage()));
+        const QString encH = dir.filePath("async-hybrid.bcb");
+        const QString decH = dir.filePath("async-hybrid.out");
+        QVERIFY(c.encryptFileToAsync(in, encH, QStringLiteral("hpw"), pub, false));
+        QTRY_VERIFY_WITH_TIMEOUT(!c.fileOpActive(), 30000);
+        QVERIFY(c.statusMessage().contains("complete"));
+        QVERIFY(c.decryptFileToAsync(encH, decH, QStringLiteral("hpw"), priv, false));
+        QTRY_VERIFY_WITH_TIMEOUT(!c.fileOpActive(), 30000);
+        QVERIFY(c.statusMessage().contains("complete"));
+        QCOMPARE(QFileInfo(decH).size(), QFileInfo(in).size());
+        // Wrong hybrid key: fails and leaves no plaintext output.
+        const QString pub2 = dir.filePath("async2.pub");
+        const QString priv2 = dir.filePath("async2.priv");
+        QVERIFY2(c.generateMlkemKeyFiles(pub2, priv2, 768), qPrintable(c.statusMessage()));
+        const QString decH2 = dir.filePath("async-hybrid-bad.out");
+        QVERIFY(c.decryptFileToAsync(encH, decH2, QStringLiteral("hpw"), priv2, false));
+        QTRY_VERIFY_WITH_TIMEOUT(!c.fileOpActive(), 30000);
+        QVERIFY(c.statusMessage().contains("failed"));
+        QVERIFY(!QFile::exists(decH2));
+    }
     // Cancel mid-operation: no output file left behind.
     const QString enc2 = dir.filePath("async-cancel.bcb");
     QVERIFY(c.encryptFileToAsync(in, enc2, QStringLiteral("pw"), QString(), false));
