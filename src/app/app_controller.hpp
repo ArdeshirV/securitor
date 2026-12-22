@@ -415,6 +415,7 @@ private:
     QString pairingError_;
     std::map<std::string, std::string> pendingSends_; // correlation id -> message id
     bool recoveryAvailable_ = false;
+    bool recoveredDraftActive_ = false;
     QString recoveryName_;
     QString recoveryPreview_;
     QTimer *recoveryTimer_ = nullptr;

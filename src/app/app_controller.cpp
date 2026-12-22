@@ -1610,6 +1610,7 @@ void AppController::lockVault() {
     vaultDocumentId_.clear();
     workspaceFileId_.clear();
     recoveryAvailable_ = false;
+    recoveredDraftActive_ = false;
     recoveryName_.clear();
     recoveryPreview_.clear();
     if (recoveryTimer_) recoveryTimer_->stop();
@@ -2022,6 +2023,7 @@ void AppController::saveRecoveryDraftNow() {
 
 void AppController::clearRecoveryDraft(bool persistVault) {
     if (recoveryTimer_) recoveryTimer_->stop();
+    recoveredDraftActive_ = false;
     if (recoveryAvailable_) {
         recoveryAvailable_ = false;
         recoveryName_.clear();
@@ -2041,7 +2043,7 @@ void AppController::refreshRecoveryState() {
     recoveryAvailable_ = false;
     recoveryName_.clear();
     recoveryPreview_.clear();
-    if (vault_.isOpen() && documentStore_) {
+    if (!recoveredDraftActive_ && vault_.isOpen() && documentStore_) {
         DocumentStoreSqlite::DocumentRecord rec;
         if (documentStore_->load("recovery-draft", &rec, nullptr)) {
             recoveryAvailable_ = true;
@@ -2082,7 +2084,14 @@ bool AppController::recoverDraft() {
     vaultDocumentId_.clear();
     workspaceFileId_.clear();
     resetTransientState();
-    clearRecoveryDraft(true);
+    // Keep the sealed draft until the recovered document is saved or discarded,
+    // so a crash before saving cannot lose the recovered content.
+    if (recoveryTimer_) recoveryTimer_->stop();
+    recoveredDraftActive_ = true;
+    recoveryAvailable_ = false;
+    recoveryName_.clear();
+    recoveryPreview_.clear();
+    emit recoveryChanged();
     setStatus(tr("Recovered encrypted draft: %1").arg(QString::fromStdString(rec.name)));
     emit documentChanged();
     emit tabsChanged();
@@ -2090,7 +2099,12 @@ bool AppController::recoverDraft() {
 }
 
 bool AppController::discardRecovery() {
-    if (!recoveryAvailable_) return false;
+    bool hasDraft = recoveryAvailable_;
+    if (!hasDraft && vault_.isOpen() && documentStore_) {
+        DocumentStoreSqlite::DocumentRecord existing;
+        hasDraft = documentStore_->load("recovery-draft", &existing, nullptr);
+    }
+    if (!hasDraft) return false;
     clearRecoveryDraft(true);
     setStatus(tr("Discarded recovery draft"));
     return true;

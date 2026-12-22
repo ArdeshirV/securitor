@@ -1573,6 +1573,13 @@ void ControllerTests::encryptedCrashRecovery() {
         QVERIFY(c.recoverDraft());
         QCOMPARE(c.documentText(), QStringLiteral("draft-content-secret-1"));
         QVERIFY(!c.recoveryAvailable());
+        // Crash before saving keeps the sealed draft available after unlock.
+        c.lockVault();
+        QVERIFY2(c.unlockVault("rec-pw"), qPrintable(c.vaultError()));
+        QVERIFY(c.recoveryAvailable());
+        QVERIFY(c.recoveryPreview().contains("draft-content-secret-1"));
+        c.newDocument();
+        QVERIFY(c.recoverDraft());
         c.setDocumentText("draft-content-secret-2");
         c.flushRecoveryDraftForTest();
         QVERIFY(c.discardRecovery());

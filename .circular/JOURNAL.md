@@ -512,3 +512,7 @@
 
 ## 2026-12-22 — CI green at cc05df1
 - GitHub Actions run 50946406299 (HEAD cc05df1): SUCCESS 4/4 jobs.
+
+## 2026-12-22 — Defect fix: recoverDraft deleted sealed draft before save
+- `recoverDraft` now keeps the sealed `recovery-draft` record until the recovered document is saved or explicitly discarded, so a crash before saving cannot lose the recovered content; banner is suppressed while a recovered draft is active (`recoveredDraftActive_`, reset on lock) so it does not re-offer the same draft. `discardRecovery` can always remove the stored draft even when the banner is hidden.
+- Test extended: recover -> lock/unlock (crash before save) -> sealed draft still available -> recover again -> discard. Config C 4/4.

@@ -307,3 +307,6 @@ Result: PASS 2/2
 
 ## 2026-12-22 (tab-switch recovery flush)
 - `encryptedCrashRecovery` extended: tab switch flushes pending draft. Config C 4/4.
+
+## 2026-12-22 (recovery draft retained until save/discard)
+- `encryptedCrashRecovery` extended: recover + lock/unlock before save -> draft still present. Config C 4/4.
