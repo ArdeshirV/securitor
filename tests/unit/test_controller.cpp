@@ -1014,6 +1014,13 @@ void ControllerTests::clipboardOwnershipTracking() {
     QTest::qWait(1200);
     QCOMPARE(cb->text(), QStringLiteral("clipboard-secret"));
 
+    // Changing the clear interval while owned restarts the timer.
+    c.copySecureText(QStringLiteral("clipboard-secret-adjust"));
+    c.setClipboardClearSeconds(30);
+    QVERIFY(c.clipboardOwned());
+    c.setClipboardClearSeconds(1);
+    QVERIFY(c.clipboardOwned());
+
     // Re-copy, then let auto-clear fire: owned content is cleared.
     c.copySecureText(QStringLiteral("clipboard-secret-2"));
     QVERIFY(c.clipboardOwned());

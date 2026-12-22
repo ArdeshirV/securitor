@@ -1287,6 +1287,11 @@ void AppController::setClipboardClearSeconds(int v) {
         return;
     }
     settings_ = next;
+    // Apply the new delay to a clipboard we already own; 0 disables the timer.
+    if (clipboardTimer_ && clipboardGuard_.owned()) {
+        clipboardTimer_->stop();
+        if (v > 0) clipboardTimer_->start(v * 1000);
+    }
     emit settingsChanged();
 }
 

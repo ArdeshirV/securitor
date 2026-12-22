@@ -607,3 +607,7 @@
 
 ## 2026-12-22 — CI green at 404759c
 - GitHub Actions run 50974077819 (HEAD 404759c): SUCCESS 4/4 jobs.
+
+## 2026-12-22 — Defect fix: clipboard clear interval change not applied to active timer
+- `setClipboardClearSeconds` now restarts (or disables when 0) the auto-clear timer when Securitor currently owns the clipboard, so a changed preference takes effect immediately.
+- Test extended in `clipboardOwnershipTracking`. Config C 4/4.
