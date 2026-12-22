@@ -429,5 +429,6 @@ private:
     bool lastTransferActive_ = false;
     uint64_t lastTransferTransferred_ = 0;
     void savePairingDevices();
+    void persistSettingsQuiet();
     void persistCommQuiet();
 };

@@ -1231,6 +1231,7 @@ void AppController::setTheme(const QString &v) {
         return;
     }
     settings_ = next;
+    persistSettingsQuiet();
     emit settingsChanged();
 }
 
@@ -1243,12 +1244,14 @@ void AppController::setFontSize(int v) {
         return;
     }
     settings_ = next;
+    persistSettingsQuiet();
     emit settingsChanged();
 }
 
 void AppController::setWordWrap(bool v) {
     if (settings_.wordWrap == v) return;
     settings_.wordWrap = v;
+    persistSettingsQuiet();
     emit settingsChanged();
 }
 
@@ -1261,6 +1264,7 @@ void AppController::setTabSize(int v) {
         return;
     }
     settings_ = next;
+    persistSettingsQuiet();
     emit settingsChanged();
 }
 
@@ -1275,6 +1279,7 @@ void AppController::setAutoLockMinutes(int v) {
     settings_ = next;
     // Apply the new interval immediately to the running timer.
     if (vault_.isOpen()) scheduleAutoLock();
+    persistSettingsQuiet();
     emit settingsChanged();
 }
 
@@ -1292,6 +1297,7 @@ void AppController::setClipboardClearSeconds(int v) {
         clipboardTimer_->stop();
         if (v > 0) clipboardTimer_->start(v * 1000);
     }
+    persistSettingsQuiet();
     emit settingsChanged();
 }
 
@@ -1845,6 +1851,20 @@ void AppController::forgetVaultPassword() {
     }
     keyringPassword_.clear();
     emit vaultChanged();
+}
+
+void AppController::persistSettingsQuiet() {
+    if (!settingsStore_ || !vault_.isOpen()) return;
+    std::string err;
+    if (!settingsStore_->save(settings_, &err)) {
+        qWarning() << "Settings save failed:" << QString::fromStdString(err);
+        setStatus(tr("Failed to save settings: %1").arg(QString::fromStdString(err)));
+        return;
+    }
+    if (!vault_.persist(&err)) {
+        qWarning() << "Vault persist failed:" << QString::fromStdString(err);
+        setStatus(tr("Failed to persist settings: %1").arg(QString::fromStdString(err)));
+    }
 }
 
 bool AppController::saveSettings() {

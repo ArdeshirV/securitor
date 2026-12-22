@@ -349,3 +349,6 @@ Result: PASS 2/2
 
 ## 2026-12-22 (clipboard interval change)
 - `clipboardOwnershipTracking` extended; Config C 4/4.
+
+## 2026-12-22 (settings persist on change)
+- `settingsPersistOnChange`: PASS — settings survive restart without explicit save. Config C 4/4.

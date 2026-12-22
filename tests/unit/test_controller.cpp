@@ -106,6 +106,7 @@ private slots:
     void interruptedSendRecovery();
     void revokedDeviceBlocksSending();
     void encryptedCrashRecovery();
+    void settingsPersistOnChange();
 };
 
 void ControllerTests::initTestCase() {
@@ -1676,6 +1677,40 @@ void ControllerTests::encryptedCrashRecovery() {
         QVERIFY2(c.unlockVault("rec-pw"), qPrintable(c.vaultError()));
         QVERIFY(!c.recoveryAvailable());
         QVERIFY(c.recoverDraft() == false);
+        c.lockVault();
+    }
+    qputenv("SECURITOR_CONFIG_DIR", prev);
+}
+
+void ControllerTests::settingsPersistOnChange() {
+    if (infrastructure::BencAdapter::capabilities().memoryApi
+        != infrastructure::EncryptionAvailability::Available) {
+        QSKIP("BENC content encryption unavailable (not configured)");
+    }
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QByteArray prev = qgetenv("SECURITOR_CONFIG_DIR");
+    qputenv("SECURITOR_CONFIG_DIR", dir.path().toUtf8());
+    {
+        AppController c;
+        QVERIFY2(c.unlockVault("set-pw"), qPrintable(c.vaultError()));
+        c.setFontSize(17);
+        c.setAutoLockMinutes(23);
+        c.setClipboardClearSeconds(7);
+        c.setWordWrap(false);
+        c.setTabSize(3);
+        // No explicit saveSettings(); no lock() — settings must already be
+        // durably persisted by the setters (crash-safe).
+        QCOMPARE(c.fontSize(), 17);
+    }
+    {
+        AppController c;
+        QVERIFY2(c.unlockVault("set-pw"), qPrintable(c.vaultError()));
+        QCOMPARE(c.fontSize(), 17);
+        QCOMPARE(c.autoLockMinutes(), 23);
+        QCOMPARE(c.clipboardClearSeconds(), 7);
+        QCOMPARE(c.wordWrap(), false);
+        QCOMPARE(c.tabSize(), 3);
         c.lockVault();
     }
     qputenv("SECURITOR_CONFIG_DIR", prev);

@@ -614,3 +614,7 @@
 
 ## 2026-12-22 — CI green at c77d496
 - GitHub Actions run 50975917154 (HEAD c77d496): SUCCESS 4/4 jobs.
+
+## 2026-12-22 — Defect fix: settings changes not persisted until manual save
+- Settings setters (`setTheme`, `setFontSize`, `setWordWrap`, `setTabSize`, `setAutoLockMinutes`, `setClipboardClearSeconds`) now call `persistSettingsQuiet()` (save settings row + vault persist) so changes survive lock/crash/restart without requiring the "Save Settings" button.
+- Test `settingsPersistOnChange`: change settings, create new controller (same vault), values restored without explicit save. Config C 4/4 (controller 39).
