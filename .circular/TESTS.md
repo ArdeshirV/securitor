@@ -367,3 +367,6 @@ Result: PASS 2/2
 
 ## 2026-12-22 (vault document delete rollback)
 - `workspaceFailureInjectionMorePaths` extended: removeVaultDocument persist failure restores row. Config C 4/4.
+
+## 2026-12-22 (final matrix at 7311810 / code 74ab955)
+- Config A 3/3; Config B 3/3; Config C 4/4; ASan/UBSan Config C 4/4 with libsecnet v1.0.3; 0 warnings; remote CI 50989603916 SUCCESS 4/4.

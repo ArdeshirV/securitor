@@ -657,3 +657,9 @@
 
 ## 2026-12-22 — CI green at 74ab955
 - GitHub Actions run 50989603916 (HEAD 74ab955): SUCCESS 4/4 jobs with libsecnet v1.0.3.
+
+## 2026-12-22 — Final verification matrix at 7311810 / code 74ab955
+- Config A 3/3 (0 warnings), Config B 3/3 (0 warnings), Config C 4/4 (controller 40, core 48, secnet 13, gui_smoke), ASan/UBSan Config C 4/4 with BENC v2.0.0 + libsecnet v1.0.3 (0 warnings).
+- Remote GitHub Actions run 50989603916: SUCCESS 4/4 jobs (linux-core, linux-full, linux-tsan, linux-sanitizers) with libsecnet v1.0.3.
+- Platform toolchain inventory: Windows/Android/macOS cross-builds attempted/assessed but blocked on missing target-platform dependency artifacts (sqlite3 dev for mingw, BENC/libsecnet for Windows/Android/macOS) and host include pollution; no runtime claims. Only Linux x86_64 native-runtime verified.
+- B-006 (BENC no public streaming API) and B-007 (no physical second device/network) remain open/blocked.
