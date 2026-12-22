@@ -1,7 +1,7 @@
 {
   "repository": "ArdeshirV/securitor",
   "branch": "main",
-  "verified_head": "404759c",
+  "verified_head": "c77d496",
   "remote_synced": true,
   "dependencies": {
     "BENC": {
