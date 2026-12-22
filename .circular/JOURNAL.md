@@ -757,3 +757,7 @@
 - `AppController` exposes `smsTransportAvailable` (false) and `smsTransportReason` with per-platform explanation (Android SEND_SMS permission/policy, iOS no sending API, desktop no SMS); CommunicationsPage shows it next to the SC1 fragment workflow. No fake OS SMS transport.
 - Added `docs/WORKSPACE_POLICY.md` recording the architectural decision to retain the 16 MiB workspace cap (whole sealed snapshot), the rationale, preserved security invariants, and the incremental per-object streaming redesign path.
 - CI green 4/4 at 144199a (run 51182026396) with BENC v2.1.2 + libsecnet v1.1.3.
+
+## 2026-12-22 — CI green at 5def6ea
+- GitHub Actions run 51183891127 (HEAD 5def6ea): SUCCESS 4/4 jobs with BENC v2.1.2 + libsecnet v1.1.3.
+- Windows cross-dependency probe: no mingw sqlite3/OpenSSL dev artifacts and no SQLite amalgamation source available; Windows/Android/macOS native builds remain infrastructure-blocked (BENC v2.1.2 and libsecnet v1.1.3 also lack prebuilt target artifacts in this environment).
