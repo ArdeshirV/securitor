@@ -742,3 +742,6 @@
 - `fileOpPollTimer_` emitted `fileOpChanged()` every 100 ms forever once an op finished; now stops after reporting and restarts on each new async op.
 - `lockVault` cancels an in-flight file operation and stops the poll timer so no plaintext processing continues after lock.
 - Config C 4/4, 0 warnings.
+
+## 2026-12-22 — CI green at 543d34f
+- GitHub Actions run 51115635226 (HEAD 543d34f): SUCCESS 4/4 jobs.
