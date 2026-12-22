@@ -567,3 +567,6 @@
 ## 2026-12-22 — Defect fix: unbounded messaging bodies
 - `commSendMessage` now rejects empty bodies and bodies > 64 KiB UTF-8 (honest error); inbound `SECURITOR-MSG` envelopes exceeding 64 KiB are ignored (no storage/ACK for oversize); `commRetryMessage` refuses oversized stored bodies.
 - Test extended in `commTransportMessageIntegration`: empty and 65537-byte messages refused with "too large". Config C 4/4.
+
+## 2026-12-22 — CI green at c301a7d
+- GitHub Actions run 50966210049 (HEAD c301a7d): SUCCESS 4/4 jobs.
