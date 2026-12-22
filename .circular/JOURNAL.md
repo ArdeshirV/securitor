@@ -494,3 +494,7 @@
 
 ## 2026-12-22 — CI green at 7709922
 - GitHub Actions run 50934952930 (HEAD 7709922): SUCCESS 4/4 jobs.
+
+## 2026-12-22 — Packaged DEB verification
+- Extracted `securitor-1.0.0-Linux.deb`: `/usr/bin/securitor --version` -> "Securitor 1.0.0", `--smoke` PASS with Qt 6.12.1 lib dir on `LD_LIBRARY_PATH`; BENC/libsecnet statically linked (no ldd entries).
+- Limitation found: DEB `Depends` auto-generated from system Qt 6.10.2 (`libqt6core6t64 >= 6.10.2`) while binary requires Qt_6.12 symbols; target systems need matching Qt 6.12 runtime (Qt deployment bundling not implemented). Documented in CHANGELOG + PLATFORM_SUPPORT.

@@ -295,3 +295,6 @@ Result: PASS 2/2
 
 ## 2026-12-22 (final local matrix at 7709922)
 - Config A 3/3; Config B 3/3; Config C 4/4 (core 48, controller 38, secnet 13); 0 warnings; remote CI run 50934952930 4/4.
+
+## 2026-12-22 (packaged DEB)
+- Extracted DEB: `--version` 1.0.0, `--smoke` PASS with Qt 6.12.1 on LD_LIBRARY_PATH; note DEB Depends reflects host system Qt 6.10.2 (documented limitation).

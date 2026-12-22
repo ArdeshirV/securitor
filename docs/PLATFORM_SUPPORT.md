@@ -15,7 +15,7 @@ Status terms: source-compatible / configured / compiled / cross-compiled / packa
 | Auto-lock / lifecycle lock | native-runtime-tested (`autoLockTimeoutLocksVault`) | source-compatible | applicationStateChanged path; runtime not tested | source-compatible | source-compatible |
 | QR pairing | native-runtime-tested via controller tests + OpenCV QR round-trip (loopback, not physical devices) | not run | not run | not run | not run |
 | File dialogs | Qt Quick Dialogs (compiled); interactive dialog flow not automated | Qt Quick Dialogs | Qt Quick Dialogs | Qt Quick Dialogs | Qt Quick Dialogs |
-| Packaging | CPack TGZ + DEB verified locally | NOT_DONE | NOT_DONE | NOT_DONE | NOT_DONE |
+| Packaging | CPack TGZ + DEB (securitor-1.0.0) built; DEB extracted and `--version`/`--smoke` PASS with build Qt 6.12.1 on LD_LIBRARY_PATH. Limitation: binary dynamically links Qt 6.12.1, while CPack shlibdeps metadata is derived from the host system Qt (6.10.2) — target systems need a matching Qt 6.12 runtime or Qt deployment bundling (not implemented). BENC/libsecnet are statically linked. | NOT_DONE | NOT_DONE | NOT_DONE | NOT_DONE |
 | CI | GitHub Actions verified green: linux-core, linux-full (BENC v2.0.0 + libsecnet v1.0.0 + install smoke + CPack), linux-sanitizers (ASan/UBSan), linux-tsan (core tests) — run 50929565613 | none | none | none | none |
 
 ## Platform adapter status (source)
