@@ -724,3 +724,6 @@
 
 ## 2026-12-22 — CI green at ace995d (final docs)
 - GitHub Actions run 51097335173 (HEAD ace995d): SUCCESS 4/4 jobs with BENC v2.1.1 + libsecnet v1.0.3.
+
+## 2026-12-22 — Final packaging/install smoke with BENC v2.1.1
+- Fresh Config C (BENC 2.1.1 + libsecnet 1.0.3): build 0 warnings; CPack TGZ/DEB 1.0.0; install-prefix `--version`/`--smoke` PASS.

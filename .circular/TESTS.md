@@ -402,3 +402,6 @@ Result: PASS 2/2
 
 ## 2026-12-22 (CI at ace995d)
 - Run 51097335173: SUCCESS 4/4 jobs.
+
+## 2026-12-22 (packaging + install at BENC v2.1.1 HEAD)
+- Clean Config C build 0 warnings; CPack `securitor-1.0.0-Linux.tar.gz` + `.deb` generated; installed binary `--version` -> "Securitor 1.0.0"; `--smoke` PASS.
