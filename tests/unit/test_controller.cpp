@@ -1531,8 +1531,12 @@ void ControllerTests::revokedDeviceBlocksSending() {
     QVERIFY(server.peerTrust() != QStringLiteral("revoked"));
     server.peerDisconnect();
     client.peerDisconnect();
+    // Losing the session clears peer fingerprint/state; locking does too.
     server.lockVault();
+    QVERIFY(server.peerFingerprint().isEmpty());
+    QVERIFY(server.peerState() != QStringLiteral("Connected"));
     client.lockVault();
+    QVERIFY(client.peerFingerprint().isEmpty());
     qputenv("SECURITOR_CONFIG_DIR", prev);
 }
 

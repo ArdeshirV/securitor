@@ -556,3 +556,7 @@
 
 ## 2026-12-22 — CI green at 99d1a82
 - GitHub Actions run 50960452043 (HEAD 99d1a82): SUCCESS 4/4 jobs.
+
+## 2026-12-22 — Defect fix: stale peer fingerprint and transfer trackers after stop/lock
+- `peerStop` and `lockVault` now clear `peerFingerprint_`, `peerError_`, transfer trackers (`lastTransferState_/Active_/Transferred_`) and pairing state, so no stale fingerprint/trust or transfer state survives a disconnected/locked session.
+- Test `revokedDeviceBlocksSending` extended: after lock, fingerprint empty and state not Connected. Config C 4/4.

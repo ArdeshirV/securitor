@@ -894,8 +894,14 @@ void AppController::peerStop() {
     if (peerTimer_) peerTimer_->stop();
     transport_.stop();
     peerState_ = QString::fromStdString(transport_.state());
+    peerFingerprint_.clear();
     discoveryStatus_.clear();
     peerTrust_.clear();
+    peerError_.clear();
+    lastTransferState_.clear();
+    lastTransferActive_ = false;
+    lastTransferTransferred_ = 0;
+    lastPairingState_.clear();
     emit peerChanged();
 }
 
@@ -1613,10 +1619,15 @@ void AppController::lockVault() {
     if (peerTimer_) peerTimer_->stop();
     transport_.stop();
     peerState_ = QString::fromStdString(transport_.state());
+    peerFingerprint_.clear();
     discoveryStatus_.clear();
     peerTrust_.clear();
     peerError_.clear();
     lastPairingState_.clear();
+    lastTransferState_.clear();
+    lastTransferActive_ = false;
+    lastTransferTransferred_ = 0;
+    emit peerChanged();
     // Persist before closing (best effort; the user may have unpersisted state).
     if (vault_.isOpen()) {
         std::string err;
