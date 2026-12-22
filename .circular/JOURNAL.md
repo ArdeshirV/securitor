@@ -502,3 +502,6 @@
 ## 2026-12-22 — Self-contained Qt bundle option (addresses package Qt-runtime limitation)
 - CMake option `SECURITOR_BUNDLE_QT` (default OFF): uses `qt_generate_deploy_app_script`, installs `qt.conf` (Prefix=..), Qt runtime libs, extra QML-private/impl libs (including `.so.6` sonames), `qml/` tree, `plugins/platforms/`, and sets INSTALL_RPATH `$ORIGIN/../lib`. Bundled build installs ~139 MB; extracted DEB/TGZ runs `--version` (1.0.0) and `--smoke` with `LD_LIBRARY_PATH=` (no Qt env). DEB Depends for bundle = libc6, libstdc++6, libsqlite3-0, libssl3, libgl1 (shlibdeps off since bundled libs are not system packages). Default non-bundled build/tests/CPack unchanged and green (Config C 4/4, 0 warnings).
 - CI linux-full adds self-contained bundle build/install/standalone smoke + CPack step.
+
+## 2026-12-22 — CI green with self-contained bundle at e76d2df
+- GitHub Actions run 50941924189 (HEAD e76d2df): SUCCESS 4/4 jobs; linux-full includes bundle build, install, standalone smoke and CPack.
