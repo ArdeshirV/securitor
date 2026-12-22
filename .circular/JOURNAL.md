@@ -647,3 +647,6 @@
 ## 2026-12-22 — Defect fix: log4 phantom vault document row on persist failure
 - `saveDocumentToVault` snapshots the vault image (and previous record when updating); if `vault_.persist` fails the in-memory vault is restored so a document reported as failed-to-save is not silently committed by a later persist. Test extended in workspaceFailureInjectionMorePaths.
 - Config C 4/4 with libsecnet v1.0.3.
+
+## 2026-12-22 — CI green at bfb2400 / code 5209a3a
+- GitHub Actions run 50987705733: SUCCESS 4/4 jobs with libsecnet v1.0.3 pinned (linux-full builds v1.0.3 from tag).
