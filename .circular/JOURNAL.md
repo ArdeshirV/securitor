@@ -604,3 +604,6 @@
 - `setAutoLockMinutes` now reschedules the running auto-lock timer immediately (`scheduleAutoLock`) when the vault is open; previously a changed interval took effect only on next activity/unlock.
 - SettingsPage: replaced stale "Auto-lock is a stored preference only; locking is not implemented yet" with accurate description (inactivity + lifecycle lock).
 - Config C 4/4.
+
+## 2026-12-22 — CI green at 404759c
+- GitHub Actions run 50974077819 (HEAD 404759c): SUCCESS 4/4 jobs.
