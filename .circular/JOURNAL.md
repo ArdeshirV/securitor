@@ -761,3 +761,10 @@
 ## 2026-12-22 — CI green at 5def6ea
 - GitHub Actions run 51183891127 (HEAD 5def6ea): SUCCESS 4/4 jobs with BENC v2.1.2 + libsecnet v1.1.3.
 - Windows cross-dependency probe: no mingw sqlite3/OpenSSL dev artifacts and no SQLite amalgamation source available; Windows/Android/macOS native builds remain infrastructure-blocked (BENC v2.1.2 and libsecnet v1.1.3 also lack prebuilt target artifacts in this environment).
+
+## 2026-12-22 — Windows x64 cross-build achieved (Config B-mode)
+- Downloaded official SQLite 3.45 amalgamation to /tmp (network available), cross-compiled sqlite3.c with x86_64-w64-mingw32-gcc to libsqlite3-win.a.
+- Cross-built BENC v2.1.2 static for Windows with `-DBENC_STATIC` (CMake fallback now defines BENC_STATIC on WIN32 so Windows headers do not default to dllimport); built libbenc.a.
+- Configured Securitor for Windows with mingw toolchain + Qt 6.10.2 mingw_64 (QT_HOST_PATH = Linux Qt 6.12 for moc/rcc) + SQLite amalgamation + BENC static; built `securitor.exe` (2.99 MB, Config B mode without libsecnet) with 0 errors.
+- Runtime validation under Wine: required mingw runtime DLLs copied; process hangs at GUI/QApplication init under Wine+xvfb (timeout), no output — NOT runtime-validated. Windows remains cross-compile only.
+- libsecnet v1.1.3 Windows build requires OpenSSL for mingw (not available locally); left out of Windows config.
