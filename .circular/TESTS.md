@@ -331,3 +331,6 @@ Result: PASS 2/2
 
 ## 2026-12-22 (message body bounds)
 - `commTransportMessageIntegration` extended: empty/oversized message refusal. Config C 4/4.
+
+## 2026-12-22 (identity/contact bounds)
+- `communicationModelBasics`: bounds rejection. Config C 4/4.

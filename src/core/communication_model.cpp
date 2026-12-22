@@ -32,6 +32,10 @@ std::string CommunicationModel::createIdentity(std::string displayName, std::str
         setErr(error, "display name must not be empty");
         return {};
     }
+    if (displayName.size() > 256 || fingerprint.size() > 128) {
+        setErr(error, "identity field too long");
+        return {};
+    }
     Identity id;
     id.id = opaqueId();
     id.displayName = std::move(displayName);
@@ -70,6 +74,10 @@ std::string CommunicationModel::createContact(std::string displayName, std::stri
                                               std::string address, std::string *error) {
     if (displayName.empty()) {
         setErr(error, "display name must not be empty");
+        return {};
+    }
+    if (displayName.size() > 256 || address.size() > 512) {
+        setErr(error, "contact field too long");
         return {};
     }
     if (!identityId.empty() && !identities_.count(identityId)) {
