@@ -545,3 +545,6 @@
 ## 2026-12-22 — UI refresh for time-based pairing expiry
 - Peer poll timer (100 ms) now tracks `pairingState()` and emits `peerChanged()` when the state changes due to expiry; `pairingStartOffer` starts the timer if not already running. UI no longer shows a stale active offer after TTL.
 - Config C 4/4, 0 warnings.
+
+## 2026-12-22 — CI green at c196488
+- GitHub Actions run 50958676937 (HEAD c196488): SUCCESS 4/4 jobs.
