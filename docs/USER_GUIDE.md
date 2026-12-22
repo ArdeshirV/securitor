@@ -15,12 +15,12 @@
 ## Workspace
 - Encrypted workspace tree with nested folders, create/rename/move/copy/delete/search/sort, breadcrumb and total size.
 - Workspace file contents are BENC-sealed inside the vault; metadata+content updates are single SQLite transactions with rollback on failure.
-- Workspace files are limited to 16 MiB (BENC v2.1.1 has no public streaming API — B-006).
+- Workspace files are limited to 16 MiB (the whole vault is one sealed SQLite snapshot; streaming workspace is not implemented).
 
 ## File encryption (Files page)
 - Password mode: encrypt/decrypt files to `.bcb` (binary) or `.bct` (text) through BENC. Encrypt/decrypt requires explicit confirmation showing operation, input, output, overwrite approval and plaintext warning.
 - Post-quantum hybrid mode (password + FIPS 203 ML-KEM): generate an ML-KEM-512/768/1024 key pair (base64 key files, owner-only permissions, never overwrites), then Encrypt (PQ) with the public key or Decrypt (PQ) with the secret key.
-- Limits: whole-file processing up to 64 MiB; larger inputs are refused before reading; no partial output on failure; output overwrite requires approval; symlink outputs are refused; legacy Kyber v5/v6 containers are rejected as unsupported (re-encrypt with BENC 2.1.1).
+- Large files are processed with BENC v2.1 streaming (container v8, bounded memory, atomic output); legacy v5/v6 containers are capped at 64 MiB (memory API); no partial output on failure; output overwrite requires approval; symlink outputs are refused; legacy Kyber v5/v6 containers are rejected as unsupported (re-encrypt with BENC 2.1.1).
 
 ## Communication and pairing
 - Create a local identity and contacts; conversations store message history encrypted in the vault.

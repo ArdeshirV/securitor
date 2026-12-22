@@ -18,7 +18,7 @@
 ## Storage
 - Encrypted vault: SQLite in memory (`:memory:`, temp_store/journal MEMORY, no WAL/SHM/journal/temp files) serialized and sealed as a single BENC container, written atomically (temp file + owner-only permissions + rename). Wrong password or tampering fails closed and preserves the file.
 - The vault holds settings (non-secret), recent files, communication metadata and message bodies, workspace hierarchy and BENC-sealed workspace file contents, and saved documents.
-- Workspace files over 16 MiB are refused (no BENC streaming API); never truncated.
+- Workspace files over 16 MiB are refused (whole vault is one in-memory SQLite snapshot sealed into a single BENC container); never truncated. File Encryption uses BENC v2.1 streaming (container v8, bounded memory, atomic temp+rename).
 - Legacy plaintext SQLite snapshots are migrated once into the encrypted vault; legacy `-wal`/`-shm`/`-journal` sidecars are removed.
 - Vault snapshot, sealed container, settings and log files are written with owner-only permissions (0600-style); directory permissions are left to the OS/user.
 - Legacy plaintext settings TSV is migrated to the encrypted store and renamed `.bak` (removes plaintext secret-free settings file; backup remains until user deletes it).
@@ -54,4 +54,4 @@
 
 ## Current state
 Security-relevant features implemented and tested on Linux: encrypted vault, BENC-sealed workspace content, keyring, auto-lock, clipboard ownership + auto-clear, TLS transport with pinning/relay auth, owner-only file permissions, encrypted message/document persistence with failure-injection rollback.
-NOT verified or unavailable: FIPS 203 ML-KEM (B-004), real LAN/WAN multi-device deployment, QR pairing, Windows/Android/macOS/iOS platform adapters and packaging, BENC streaming for >16 MiB files, formal threat model / fuzzing / sanitizer pass.
+NOT verified or unavailable: real LAN/WAN physical two-device validation, Windows/Android/macOS/iOS native runtime and packaging, workspace streaming beyond 16 MiB (architectural), OS SMS bridge, independent security certification.

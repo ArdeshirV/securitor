@@ -6,7 +6,7 @@ code paths (`secnet_transport`, `liveTransportMessagingLoopback`,
 `pairingControllerWorkflow`) but do not prove real LAN interoperability.
 
 ## Prerequisites (both devices)
-- Securitor built with `BENC_PREFIX` (BENC 2.0.0) and `SECNET_PREFIX` (libsecnet 1.0.0).
+- Securitor built with `BENC_PREFIX` (BENC 2.1.1) and `SECNET_PREFIX` (libsecnet 1.0.3).
 - Devices on the same LAN (first run), then on two different networks (second run, see "Across networks").
 - TLS certificate/key for the listener (self-signed or local CA) and the CA certificate available on the client.
 - Peer SHA-256 fingerprint exchanged out-of-band (e.g. read aloud / printed) for verification.
@@ -32,5 +32,5 @@ Repeat steps 1–9 via the authenticated relay (`peerStartRelay` on A, `peerConn
 - Per-step results (PASS/FAIL), message order and state, SHA-256 of transferred files, errors observed, timestamps.
 
 ## Known limitations relevant to validation
-- BENC 2.0.0 has no streaming file API (B-006): workspace import is capped at 16 MiB; File Encryption is capped at 64 MiB (whole-file).
+- Workspace import is capped at 16 MiB (whole sealed vault snapshot); File Encryption streams via BENC v2.1 (container v8), legacy v5/v6/v7 decrypt capped at 64 MiB.
 - QR payload exchange requires a TLS connection for the token hello; LAN discovery is unauthenticated and must not be used as trust.

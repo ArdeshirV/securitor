@@ -24,7 +24,7 @@
 
 ### Known limitations
 - Packaging: Linux TGZ/DEB from the Qt 6.12.1 build prefix. Default build dynamically links Qt 6.12.1 (DEB shlibdeps reflects the build host's system Qt). Optional self-contained bundle (`-DSECURITOR_BUNDLE_QT=ON`) deploys Qt libraries, QML modules, platform plugins and `$ORIGIN/../lib` RUNPATH; DEB/TGZ (~139 MB uncompressed tree) then run without Qt on `LD_LIBRARY_PATH`. BENC v2.1.1 and libsecnet v1.0.3 are statically linked.
-- B-006: BENC v2.1.1 public API is whole-buffer only; workspace files capped at 16 MiB, File Encryption at 64 MiB.
+- B-006 resolved for File Encryption via BENC v2.1.1 streaming (container v8); workspace files capped at 16 MiB (whole vault sealed snapshot). Legacy v5/v6/v7 containers still decrypt via bounded memory API (64 MiB cap).
 - Linux x86_64 runtime-verified only; Windows/Android/macOS/iOS not built/runtime-tested; native secure storage not implemented on those platforms.
 - B-007: physical two-device LAN validation pending.
 - OS SMS transport bridge not implemented.
