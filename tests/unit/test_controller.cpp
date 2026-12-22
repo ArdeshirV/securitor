@@ -1871,10 +1871,10 @@ void ControllerTests::asyncFileOpProgressAndCancel() {
         const QString decH = dir.filePath("async-hybrid.out");
         QVERIFY(c.encryptFileToAsync(in, encH, QStringLiteral("hpw"), pub, false));
         QTRY_VERIFY_WITH_TIMEOUT(!c.fileOpActive(), 30000);
-        QVERIFY(c.statusMessage().contains("complete"));
+        QTRY_VERIFY_WITH_TIMEOUT(c.statusMessage().contains("complete"), 5000);
         QVERIFY(c.decryptFileToAsync(encH, decH, QStringLiteral("hpw"), priv, false));
         QTRY_VERIFY_WITH_TIMEOUT(!c.fileOpActive(), 30000);
-        QVERIFY(c.statusMessage().contains("complete"));
+        QTRY_VERIFY_WITH_TIMEOUT(c.statusMessage().contains("complete"), 5000);
         QCOMPARE(QFileInfo(decH).size(), QFileInfo(in).size());
         // Wrong hybrid key: fails and leaves no plaintext output.
         const QString pub2 = dir.filePath("async2.pub");
@@ -1883,7 +1883,7 @@ void ControllerTests::asyncFileOpProgressAndCancel() {
         const QString decH2 = dir.filePath("async-hybrid-bad.out");
         QVERIFY(c.decryptFileToAsync(encH, decH2, QStringLiteral("hpw"), priv2, false));
         QTRY_VERIFY_WITH_TIMEOUT(!c.fileOpActive(), 30000);
-        QVERIFY(c.statusMessage().contains("failed"));
+        QTRY_VERIFY_WITH_TIMEOUT(c.statusMessage().contains("failed"), 5000);
         QVERIFY(!QFile::exists(decH2));
     }
     // Cancel mid-operation: no output file left behind.

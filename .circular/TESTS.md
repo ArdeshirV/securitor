@@ -408,3 +408,6 @@ Result: PASS 2/2
 
 ## 2026-12-22 (async hybrid streaming)
 - `asyncFileOpProgressAndCancel` extended: hybrid async roundtrip + wrong-key no output. Config C 4/4.
+
+## 2026-12-22 (async status wait fix)
+- Config C 4/4 x2 PASS with BENC v2.1.1.

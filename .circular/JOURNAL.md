@@ -731,3 +731,6 @@
 ## 2026-12-22 — Async hybrid streaming test added
 - `asyncFileOpProgressAndCancel` extended: ML-KEM hybrid async encrypt/decrypt roundtrip (12 MiB) and wrong-key refusal with no output.
 - Config C 4/4, 0 warnings.
+
+## 2026-12-22 — Fix flaky async hybrid test
+- `asyncFileOpProgressAndCancel` waited only for `fileOpActive()` false but asserted status updated by the 100 ms poll timer; now waits for the status message (`QTRY_VERIFY_WITH_TIMEOUT`). 2x full Config C 4/4 PASS.
