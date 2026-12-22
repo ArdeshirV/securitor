@@ -1805,6 +1805,12 @@ QString AppController::saveDocumentToVault(const QString &name) {
     default: rec.lineEnding = "lf"; break;
     }
     rec.content = doc->content();
+    // Capture pre-save state so a persist failure leaves no phantom document
+    // row in the in-memory vault (which a later persist would silently commit).
+    DocumentStoreSqlite::DocumentRecord prevRec;
+    const bool hadPrev = !rec.id.empty() && documentStore_->load(rec.id, &prevRec, nullptr);
+    std::string prevImage;
+    const bool haveImage = vault_.captureImage(&prevImage, nullptr);
     std::string err;
     const std::string id = documentStore_->save(rec, &err);
     if (id.empty()) {
@@ -1812,6 +1818,13 @@ QString AppController::saveDocumentToVault(const QString &name) {
         return {};
     }
     if (!vault_.persist(&err)) {
+        if (haveImage) {
+            vault_.restoreImage(prevImage, nullptr);
+        } else if (hadPrev) {
+            documentStore_->save(prevRec, nullptr);
+        } else {
+            documentStore_->remove(id, nullptr);
+        }
         setStatus(tr("Vault persist failed: %1").arg(QString::fromStdString(err)));
         return {};
     }

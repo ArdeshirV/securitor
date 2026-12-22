@@ -643,3 +643,7 @@
 - CMake requires find_package(secnet 1.0.3 CONFIG); SECNET_ROOT header check now requires major 1, minor 0, patch >=3. Runtime assertion secnet_version()=="1.0.3", ABI 2. Docs/CI pinned.
 - v1.0.3 includes security fixes from 1.0.1 (TLS server_name overread fix, blocking cancel from last chunk, META length parity, relay partial-send accounting, listener SO_EXCLUSIVEADDRUSE on Windows); ABI/API unchanged (77 symbols).
 - Config C 4/4, 0 warnings.
+
+## 2026-12-22 — Defect fix: log4 phantom vault document row on persist failure
+- `saveDocumentToVault` snapshots the vault image (and previous record when updating); if `vault_.persist` fails the in-memory vault is restored so a document reported as failed-to-save is not silently committed by a later persist. Test extended in workspaceFailureInjectionMorePaths.
+- Config C 4/4 with libsecnet v1.0.3.

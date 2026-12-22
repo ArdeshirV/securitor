@@ -922,6 +922,17 @@ void ControllerTests::workspaceFailureInjectionMorePaths() {
     QVERIFY(!c.workspaceDelete(folder));
     c.setPersistFailureForTest(false);
     QVERIFY(!c.workspaceError().isEmpty());
+    // 5b) Vault document save persist failure leaves no phantom document.
+    {
+        c.setPersistFailureForTest(true);
+        QVERIFY(c.saveDocumentToVault("phantom.txt").isEmpty());
+        c.setPersistFailureForTest(false);
+        QVERIFY(c.statusMessage().contains("persist failed"));
+        bool found = false;
+        for (const auto &v : c.vaultDocuments())
+            if (v.toMap()["name"].toString() == QStringLiteral("phantom.txt")) found = true;
+        QVERIFY(!found);
+    }
     // 6b) Metadata ops report persist failure honestly and roll back the model.
     {
         const int foldersBefore = c.workspaceFolders().size();

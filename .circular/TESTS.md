@@ -361,3 +361,6 @@ Result: PASS 2/2
 
 ## 2026-12-22 (libsecnet v1.0.3)
 - Export f98b2ba built `/tmp/sn103-inst`; upstream 27/27; Config C 4/4 (secnet 13, controller 40, core 48, smoke); 0 warnings.
+
+## 2026-12-22 (vault document persist rollback)
+- `workspaceFailureInjectionMorePaths` extended: saveDocumentToVault persist failure leaves no phantom doc. Config C 4/4.
