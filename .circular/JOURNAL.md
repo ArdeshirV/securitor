@@ -560,3 +560,6 @@
 ## 2026-12-22 — Defect fix: stale peer fingerprint and transfer trackers after stop/lock
 - `peerStop` and `lockVault` now clear `peerFingerprint_`, `peerError_`, transfer trackers (`lastTransferState_/Active_/Transferred_`) and pairing state, so no stale fingerprint/trust or transfer state survives a disconnected/locked session.
 - Test `revokedDeviceBlocksSending` extended: after lock, fingerprint empty and state not Connected. Config C 4/4.
+
+## 2026-12-22 — CI green at b8aaa58
+- GitHub Actions run 50964795760 (HEAD b8aaa58): SUCCESS 4/4 jobs.
