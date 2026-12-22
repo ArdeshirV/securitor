@@ -663,3 +663,7 @@
 - Remote GitHub Actions run 50989603916: SUCCESS 4/4 jobs (linux-core, linux-full, linux-tsan, linux-sanitizers) with libsecnet v1.0.3.
 - Platform toolchain inventory: Windows/Android/macOS cross-builds attempted/assessed but blocked on missing target-platform dependency artifacts (sqlite3 dev for mingw, BENC/libsecnet for Windows/Android/macOS) and host include pollution; no runtime claims. Only Linux x86_64 native-runtime verified.
 - B-006 (BENC no public streaming API) and B-007 (no physical second device/network) remain open/blocked.
+
+## 2026-12-22 — Defect fix: normal application exit skipped pending recovery flush
+- `main.cpp` connects `QCoreApplication::aboutToQuit` to `controller.lockVault()` so pending debounced recovery drafts are sealed and the vault persisted before shutdown (previously only lifecycle deactivation/lock triggered the flush).
+- Config C 4/4; gui_smoke clean.

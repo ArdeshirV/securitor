@@ -32,6 +32,10 @@ int main(int argc, char **argv) {
                      [&controller](Qt::ApplicationState st) {
                          if (st != Qt::ApplicationActive) controller.lockVault();
                      });
+    // Flush pending recovery drafts and persist before shutdown so a normal
+    // exit never loses unsaved content.
+    QObject::connect(&app, &QCoreApplication::aboutToQuit, &controller,
+                     [&controller] { controller.lockVault(); });
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty(QStringLiteral("app"), &controller);
     engine.load(QUrl(QStringLiteral("qrc:/qml/Main.qml")));
