@@ -476,3 +476,6 @@
 - x86_64-w64-mingw32-g++ compiled 14/22 Qt-free `src/core/*.cpp` to objects cleanly; 8 SQLite-backed sources fail only on missing mingw `sqlite3.h` (no link, no runtime — not claimed as Windows support).
 - Linux ARM64 cross-build not attempted: no aarch64-linux-gnu-g++ installed.
 - CMake option description updated (BENC v2.0.0+).
+
+## 2026-12-22 — CI green at d9c4311
+- GitHub Actions run 50931535493 (HEAD d9c4311): SUCCESS 4/4 jobs.
