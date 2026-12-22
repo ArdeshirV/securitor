@@ -538,3 +538,6 @@
 - `PairingManager::stateAtConst` (non-mutating time check) used by `AppController::pairingState()` so UI no longer reports `OfferActive`/`Imported` after expiry.
 - `SecnetTransport::pauseTransfer` refuses non-pausable states (only Created/Negotiating/Active allowed) and `resumeTransfer` refuses unless state is Paused, with honest error messages instead of setting flags blindly.
 - Core pairing test extended for non-mutating state query; Config C 4/4.
+
+## 2026-12-22 — CI green at 160a4d2
+- GitHub Actions run 50957309989 (HEAD 160a4d2): SUCCESS 4/4 jobs.
