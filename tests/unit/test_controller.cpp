@@ -1384,6 +1384,13 @@ void ControllerTests::pairingControllerWorkflow() {
         // Replay of the same hello after pairing is ignored (no duplicate device).
         host.peerInjectMessageForTest(QStringLiteral("SECURITOR-PAIR-HELLO|v1|") + token);
         QCOMPARE(host.pairedDevices().size(), 1);
+        // Revocation that cannot be persisted is reported honestly and the
+        // device remains paired (no phantom revoke).
+        host.setPersistFailureForTest(true);
+        QVERIFY(!host.revokePairedDevice(host.pairedDevices()[0].toMap()["id"].toString()));
+        host.setPersistFailureForTest(false);
+        QVERIFY(!host.pairingError().isEmpty());
+        QCOMPARE(host.pairedDevices().size(), 1);
         host.lockVault();
     }
     // Paired device persists in the encrypted vault.

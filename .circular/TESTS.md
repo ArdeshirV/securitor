@@ -373,3 +373,6 @@ Result: PASS 2/2
 
 ## 2026-12-22 (aboutToQuit vault flush)
 - Config C 4/4; gui_smoke PASS with aboutToQuit lock.
+
+## 2026-12-22 (pairing persistence rollback)
+- `pairingControllerWorkflow` extended: revoke persist failure rolls back. Config C 4/4.

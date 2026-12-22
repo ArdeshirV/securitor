@@ -430,6 +430,8 @@ private:
     bool lastTransferActive_ = false;
     uint64_t lastTransferTransferred_ = 0;
     void savePairingDevices();
+    bool savePairingWithRollback(const std::vector<PairedDevice> &prevDevices,
+                                 const std::string &prevImage, bool haveImage);
     void persistSettingsQuiet();
     bool saveWorkspaceWithRollback(const std::vector<WorkspaceNode> &prevNodes,
                                    const std::string &prevImage, bool haveImage);

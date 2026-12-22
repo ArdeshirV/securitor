@@ -309,11 +309,19 @@ void AppController::handleInboundPeerMessage(const QString &text) {
                 pairedDevices_.erase(std::remove_if(pairedDevices_.begin(), pairedDevices_.end(),
                     [&](const PairedDevice &p) { return !fp.isEmpty() && p.fingerprint == d.fingerprint; }),
                     pairedDevices_.end());
+                const std::vector<PairedDevice> prevDevices = pairedDevices_;
+                std::string prevImage;
+                const bool haveImage = vault_.isOpen() && vault_.captureImage(&prevImage, nullptr);
                 pairedDevices_.push_back(d);
-                savePairingDevices();
-                std::string terr;
-                if (peerState_ == QStringLiteral("Connected")) transport_.sendMessage("SECURITOR-PAIR-ACK|v1", &terr);
-                setStatus(tr("Device paired"));
+                if (savePairingWithRollback(prevDevices, prevImage, haveImage)) {
+                    std::string terr;
+                    if (peerState_ == QStringLiteral("Connected")) transport_.sendMessage("SECURITOR-PAIR-ACK|v1", &terr);
+                    setStatus(tr("Device paired"));
+                } else {
+                    std::string terr;
+                    if (peerState_ == QStringLiteral("Connected"))
+                        transport_.sendMessage("SECURITOR-PAIR-REJECT|v1|persist failed", &terr);
+                }
                 emit peerChanged();
             } else {
                 if (pairingError_.isEmpty()) pairingError_ = QString::fromStdString(err);
@@ -342,9 +350,12 @@ void AppController::handleInboundPeerMessage(const QString &text) {
                     pairedDevices_.erase(std::remove_if(pairedDevices_.begin(), pairedDevices_.end(),
                         [&](const PairedDevice &p) { return !fp.isEmpty() && p.fingerprint == d.fingerprint; }),
                         pairedDevices_.end());
+                    const std::vector<PairedDevice> prevDevices = pairedDevices_;
+                    std::string prevImage;
+                    const bool haveImage = vault_.isOpen() && vault_.captureImage(&prevImage, nullptr);
                     pairedDevices_.push_back(d);
-                    savePairingDevices();
-                    setStatus(tr("Device paired"));
+                    if (savePairingWithRollback(prevDevices, prevImage, haveImage))
+                        setStatus(tr("Device paired"));
                 } else {
                     pairingError_ = tr("Pairing expired before confirmation");
                 }
@@ -691,8 +702,11 @@ bool AppController::revokePairedDevice(const QString &id) {
         return false;
     }
     const std::string revokedFp = it->fingerprint;
+    const std::vector<PairedDevice> prevDevices = pairedDevices_;
+    std::string prevImage;
+    const bool haveImage = vault_.isOpen() && vault_.captureImage(&prevImage, nullptr);
     pairedDevices_.erase(it, pairedDevices_.end());
-    savePairingDevices();
+    if (!savePairingWithRollback(prevDevices, prevImage, haveImage)) return false;
     // Authorization is withdrawn with trust: if the revoked device is the
     // currently connected peer, drop the session and block sending until the
     // user re-verifies/re-pairs. Stale persisted state cannot keep access.
@@ -735,6 +749,31 @@ void AppController::savePairingDevices() {
     if (!vault_.persist(&err)) {
         qWarning() << "Vault persist failed:" << QString::fromStdString(err);
     }
+}
+
+bool AppController::savePairingWithRollback(const std::vector<PairedDevice> &prevDevices,
+                                            const std::string &prevImage, bool haveImage) {
+    if (!pairingStore_) return true;
+    std::string saveErr;
+    if (!pairingStore_->save(pairedDevices_, &saveErr)) {
+        pairedDevices_ = prevDevices;
+        if (haveImage) vault_.restoreImage(prevImage, nullptr);
+        pairingError_ = tr("Pairing persist failed: %1").arg(QString::fromStdString(saveErr));
+        emit peerChanged();
+        return false;
+    }
+    if (!vault_.persist(&saveErr)) {
+        pairedDevices_ = prevDevices;
+        if (haveImage) {
+            vault_.restoreImage(prevImage, nullptr);
+        } else {
+            pairingStore_->save(pairedDevices_, nullptr);
+        }
+        pairingError_ = tr("Pairing persist failed: %1").arg(QString::fromStdString(saveErr));
+        emit peerChanged();
+        return false;
+    }
+    return true;
 }
 
 bool AppController::peerSend(const QString &text) {
