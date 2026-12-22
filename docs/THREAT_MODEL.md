@@ -1,7 +1,7 @@
 # Threat Model (focused review, 2026-12-21)
 
 Scope: Securitor Linux implementation against currently verified dependencies
-(BENC v2.0.0, libsecnet v1.0.0, Qt 6.12.1). Not a formal certification.
+(BENC v2.1.1, libsecnet v1.0.0, Qt 6.12.1). Not a formal certification.
 
 ## Assets
 - Plaintext documents and workspace files; message bodies; vault password; ML-KEM key files; TLS private keys; pairing tokens; clipboard contents.
@@ -11,7 +11,7 @@ Scope: Securitor Linux implementation against currently verified dependencies
 |---|---|---|
 | Disk theft of vault/settings/containers | BENC authenticated containers (v7) sealed with vault password; in-memory SQLite only (no WAL/SHM/journal/temp); owner-only file permissions (0600-style); atomic writes | native-runtime-tested (Linux) |
 | Wrong password / tampered vault | BENC auth failure -> fail-closed, file preserved; wrong password cannot unlock | tested (`encryptedVaultStorage`) |
-| Legacy Kyber container confusion | BENC 2.0.0 rejects v5/v6 (`BENC_E_UNSUPPORTED`); Securitor maps to clear unsupported-format error; no relabeling | tested (`bencMlkemHybridRoundTrip`) |
+| Legacy Kyber container confusion | BENC 2.1.1 rejects v5/v6 (`BENC_E_UNSUPPORTED`); Securitor maps to clear unsupported-format error; no relabeling | tested (`bencMlkemHybridRoundTrip`) |
 | Plaintext leakage via logs/recent files | Logger writes sanitized, bounded lines with error context only; recent files store paths only; no secrets in logs | audited by code review; `atomicWriteAndLogPermissions` |
 | Clipboard leakage | Ownership tracking via exact-content guard; any external change cancels auto-clear; timed clear; cleared on lock; external content never erased | tested (`clipboardGuardOwnership`, `clipboardOwnershipTracking`) |
 | Unattended session | Auto-lock inactivity timer + lifecycle lock; password/keyring buffers zeroed on close | tested (`autoLockTimeoutLocksVault`) |

@@ -707,3 +707,12 @@
 
 ## 2026-12-22 — CI green at bfa5626
 - GitHub Actions run 51045554242 (HEAD bfa5626): SUCCESS 4/4 jobs.
+
+## 2026-12-22 — BENC v2.1.1 streaming migration (B-006 resolved for File Encryption)
+- Dependency upgraded to BENC v2.1.1 (tag v2.1.1, 4a44c3a; v2.1.1 chosen over v2.1.0 for the memory-API-v8 fix); CMake requires find_package(benc 2.1.1 CONFIG), BENC_ROOT check requires major 2 + minor >= 1. v2.0.0 remains a separate upstream release; docs/CI pinned to v2.1.1 + libsecnet v1.0.3.
+- BencAdapter: `streamApiAvailable`, `encryptFileStream`, `decryptFileStream`, `encryptFileStreamHybrid`, `decryptFileStreamHybrid` using `<benc/benc_stream.h>` (`benc_stream_opts_init`, `benc_encrypt_file`, `benc_decrypt_file`) with progress/cancel callbacks, chunked BENC internal temp+atomic rename, explicit error mapping (auth/password/format/unsupported/io/nomem/random/limit/cancel).
+- FileEncryption: encryptFile/encryptFileHybrid use streaming v8 path (atomic BENC temp output, no whole-file buffering). decryptFile/decryptFileHybrid detect `benc|8|` containers and stream-decrypt; legacy v5/v6/v7 containers fall back to bounded memory API (kMaxLegacyMemoryBytes = 64 MiB). Old 64 MiB cap for new files removed. Progress/cancel callbacks passed through.
+- Controller: `encryptFileToAsync`/`decryptFileToAsync` run in a detached worker thread with shared atomic state; 100 ms GUI-thread poll updates status and emits `fileOpChanged`; `cancelFileOp`; destructor cancels running op; `fileOpActive`/`fileOpProgress`/`fileOpLabel` properties. FilesPage wired to async variants with progress bar + Cancel.
+- Workspace 16 MiB cap retained and documented (whole SQLite vault is serialized into one BENC-sealed snapshot; streaming workspace would require per-object vault redesign — out of scope).
+- Tests: `bencStreamFileApi` (v8 magic, sizes 0/1/4K/1M+17, 100 MiB roundtrip with SHA-256, wrong password, tampered, truncated, legacy v7 decrypt, CLI v2.1.1 interop both directions when SECURITOR_BENC_CLI set), `asyncFileOpProgressAndCancel` (12 MiB async encrypt/decrypt, cancel leaves no output). Updated hybrid test for v8 container; `fileEncryptionOver16MiB` now encrypts 65 MiB through v8 and verifies roundtrip.
+- Verification: Config A 3/3, B 3/3, C 4/4 (core 49, controller 41, secnet 13, smoke), 0 warnings; cli `benc 2.1.1` used for interop; process max RSS 78.9 MB for 100 MiB test (includes test harness buffers).

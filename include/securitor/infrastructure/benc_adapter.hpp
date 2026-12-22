@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -22,6 +23,18 @@ enum class MlkemParamSet : int {
     K512 = 512,
     K768 = 768,
     K1024 = 1024,
+};
+
+// Streaming/file encryption-cryption result (BENC v2.1.x, container v8).
+struct BencStreamResult {
+    bool ok = false;
+    bool cancelled = false;
+    std::string error;
+};
+
+struct BencStreamCallbacks {
+    std::function<void(uint64_t done, uint64_t total)> progress;
+    std::function<bool()> cancelled;
 };
 
 struct BencMlkemKeyPair {
@@ -85,6 +98,32 @@ public:
                               std::vector<uint8_t> *key, bool isPublic);
     // Serialize key as base64 text (BENC CLI default format).
     static std::string encodeMlkemKey(const std::vector<uint8_t> &key);
+
+    // --- BENC v2.1.x streaming/file API (container v8, bounded memory) ---
+    static bool streamApiAvailable();
+    static BencStreamResult encryptFileStream(const std::string &inPath,
+                                              const std::string &outPath,
+                                              const std::string &password,
+                                              bool overwriteApproved,
+                                              const BencStreamCallbacks &cb = {});
+    static BencStreamResult decryptFileStream(const std::string &inPath,
+                                              const std::string &outPath,
+                                              const std::string &password,
+                                              bool overwriteApproved,
+                                              const BencStreamCallbacks &cb = {});
+    static BencStreamResult encryptFileStreamHybrid(const std::string &inPath,
+                                                    const std::string &outPath,
+                                                    const std::string &password,
+                                                    const std::vector<uint8_t> &publicKey,
+                                                    MlkemParamSet ps,
+                                                    bool overwriteApproved,
+                                                    const BencStreamCallbacks &cb = {});
+    static BencStreamResult decryptFileStreamHybrid(const std::string &inPath,
+                                                    const std::string &outPath,
+                                                    const std::string &password,
+                                                    const std::vector<uint8_t> &secretKey,
+                                                    bool overwriteApproved,
+                                                    const BencStreamCallbacks &cb = {});
 
     // Get info about a BENC container without decrypting.
     struct ContainerInfo {

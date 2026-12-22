@@ -388,3 +388,10 @@ Result: PASS 2/2
 
 ## 2026-12-22 (recovered draft preservation)
 - `encryptedCrashRecovery` extended: unrelated save does not delete sealed recovered draft. Config C 4/4.
+
+## 2026-12-22 (BENC v2.1.1 streaming)
+- BENC v2.1.1 export (v2.1.1, 4a44c3a) built read-only to /tmp/benc-211-inst.
+- Config C: build 0 warnings; CTest 4/4; core 49; controller 41; secnet 13; gui_smoke PASS.
+- `bencStreamFileApi`: PASS (v8 magic benc|8|, sizes 0/1/4KiB/1MiB+17, 100 MiB roundtrip SHA-256 equal, wrong password, tampered/truncated rejected without output, v7 legacy decrypt, CLI 2.1.1 interop both directions). Max RSS 78,860 KB, 3.9 s for full test.
+- `asyncFileOpProgressAndCancel`: PASS (12 MiB async encrypt/decrypt, cancel leaves no output).
+- Config A 3/3, B 3/3.

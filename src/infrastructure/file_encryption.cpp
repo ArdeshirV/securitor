@@ -6,6 +6,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <cstring>
 #include <vector>
 
 namespace securitor::infrastructure {
@@ -25,7 +26,7 @@ bool readAllBytes(const std::string &path, std::vector<uint8_t> *out, uint64_t *
         if (error) *error = "cannot stat input: " + ec.message();
         return false;
     }
-    if (sz > FileEncryption::kMaxInMemoryBytes) {
+    if (sz > FileEncryption::kMaxLegacyMemoryBytes) {
         if (error) *error = "input exceeds maximum in-memory size limit";
         return false;
     }
@@ -128,12 +129,23 @@ bool checkOutput(const std::string &inputPath, const std::string &outputPath,
     return true;
 }
 
+// v8 streaming containers start with "benc|8|"; other containers use the
+// memory API (v5/v6/v7) and are bounded by kMaxLegacyMemoryBytes.
+bool isStreamContainer(const std::string &path) {
+    std::ifstream in(path, std::ios::binary);
+    if (!in) return false;
+    char hdr[7] = {};
+    in.read(hdr, 7);
+    return in.gcount() == 7 && std::memcmp(hdr, "benc|8|", 7) == 0;
+}
+
 } // namespace
 
 FileCryptoResult FileEncryption::encryptFile(const std::string &inputPath,
                                              const std::string &outputPath,
                                              const std::string &password,
-                                             bool overwriteApproved) {
+                                             bool overwriteApproved,
+                                             const FileCryptoCallbacks &cb) {
     if (password.empty()) return fail("password must not be empty");
     // Validate paths first (trust boundary), independent of backend availability.
     FileCryptoResult cfgErr;
@@ -145,22 +157,37 @@ FileCryptoResult FileEncryption::encryptFile(const std::string &inputPath,
     if (caps.memoryApi != EncryptionAvailability::Available) {
         return fail("BENC content encryption is unavailable: " + caps.detail);
     }
-    std::vector<uint8_t> plain;
-    uint64_t inBytes = 0;
-    std::string err;
-    if (!readAllBytes(inputPath, &plain, &inBytes, &err)) return fail(err);
-
-    auto enc = BencAdapter::encryptMemory(plain, password);
-    wipe(plain);
-    if (!enc.ok) return fail("encryption failed: " + enc.error);
-
-    return writeOutput(outputPath, enc.ciphertext, inBytes, true);
+    if (!BencAdapter::streamApiAvailable()) {
+        // Older BENC without streaming: fall back to bounded memory API.
+        std::vector<uint8_t> plain;
+        uint64_t inBytes = 0;
+        std::string err;
+        if (!readAllBytes(inputPath, &plain, &inBytes, &err)) return fail(err);
+        auto enc = BencAdapter::encryptMemory(plain, password);
+        wipe(plain);
+        if (!enc.ok) return fail("encryption failed: " + enc.error);
+        return writeOutput(outputPath, enc.ciphertext, inBytes, true);
+    }
+    // BENC v2.1 streaming (container v8): bounded memory, atomic temp+rename.
+    BencStreamCallbacks bcb;
+    bcb.progress = cb.progress;
+    bcb.cancelled = cb.cancelled;
+    auto r = BencAdapter::encryptFileStream(inputPath, outputPath, password,
+                                             overwriteApproved, bcb);
+    if (!r.ok) return fail(std::string(r.cancelled ? "encryption cancelled: " : "encryption failed: ") + r.error);
+    FileCryptoResult fr;
+    fr.ok = true;
+    std::error_code ec;
+    fr.inputBytes = static_cast<uint64_t>(std::filesystem::file_size(inputPath, ec));
+    fr.outputBytes = static_cast<uint64_t>(std::filesystem::file_size(outputPath, ec));
+    return fr;
 }
 
 FileCryptoResult FileEncryption::decryptFile(const std::string &inputPath,
                                              const std::string &outputPath,
                                              const std::string &password,
-                                             bool overwriteApproved) {
+                                             bool overwriteApproved,
+                                             const FileCryptoCallbacks &cb) {
     if (password.empty()) return fail("password must not be empty");
     // Validate paths first (trust boundary), independent of backend availability.
     FileCryptoResult cfgErr;
@@ -172,15 +199,28 @@ FileCryptoResult FileEncryption::decryptFile(const std::string &inputPath,
     if (caps.memoryApi != EncryptionAvailability::Available) {
         return fail("BENC content encryption is unavailable: " + caps.detail);
     }
+    if (BencAdapter::streamApiAvailable() && isStreamContainer(inputPath)) {
+        BencStreamCallbacks bcb;
+        bcb.progress = cb.progress;
+        bcb.cancelled = cb.cancelled;
+        auto r = BencAdapter::decryptFileStream(inputPath, outputPath, password,
+                                                 overwriteApproved, bcb);
+        if (!r.ok) return fail(std::string(r.cancelled ? "decryption cancelled: " : "decryption failed: ") + r.error);
+        FileCryptoResult fr;
+        fr.ok = true;
+        std::error_code ec;
+        fr.inputBytes = static_cast<uint64_t>(std::filesystem::file_size(inputPath, ec));
+        fr.outputBytes = static_cast<uint64_t>(std::filesystem::file_size(outputPath, ec));
+        return fr;
+    }
+    // Legacy v5/v6/v7 container: whole-buffer memory API (bounded).
     std::vector<uint8_t> cipher;
     uint64_t inBytes = 0;
     std::string err;
     if (!readAllBytes(inputPath, &cipher, &inBytes, &err)) return fail(err);
-
     auto dec = BencAdapter::decryptMemory(cipher, password);
     wipe(cipher);
     if (!dec.ok) return fail("decryption failed: " + dec.error);
-
     FileCryptoResult r = writeOutput(outputPath, dec.plaintext, inBytes, false);
     wipe(dec.plaintext);
     return r;
@@ -234,7 +274,8 @@ FileCryptoResult FileEncryption::encryptFileHybrid(const std::string &inputPath,
                                                    const std::string &outputPath,
                                                    const std::string &password,
                                                    const std::string &publicKeyPath,
-                                                   bool overwriteApproved) {
+                                                   bool overwriteApproved,
+                                                   const FileCryptoCallbacks &cb) {
     if (password.empty()) return fail("password must not be empty");
     FileCryptoResult cfgErr;
     bool allowed = false;
@@ -253,6 +294,20 @@ FileCryptoResult FileEncryption::encryptFileHybrid(const std::string &inputPath,
     MlkemParamSet ps{};
     if (!parseKeyFile(publicKeyPath, &publicKey, true, &keyErr, &ps)) return fail(keyErr);
 
+    if (BencAdapter::streamApiAvailable()) {
+        BencStreamCallbacks bcb;
+        bcb.progress = cb.progress;
+        bcb.cancelled = cb.cancelled;
+        auto r = BencAdapter::encryptFileStreamHybrid(inputPath, outputPath, password,
+                                                       publicKey, ps, overwriteApproved, bcb);
+        if (!r.ok) return fail(std::string(r.cancelled ? "encryption cancelled: " : "encryption failed: ") + r.error);
+        FileCryptoResult fr;
+        fr.ok = true;
+        std::error_code ec;
+        fr.inputBytes = static_cast<uint64_t>(std::filesystem::file_size(inputPath, ec));
+        fr.outputBytes = static_cast<uint64_t>(std::filesystem::file_size(outputPath, ec));
+        return fr;
+    }
     std::vector<uint8_t> plain;
     uint64_t inBytes = 0;
     std::string err;
@@ -269,7 +324,8 @@ FileCryptoResult FileEncryption::decryptFileHybrid(const std::string &inputPath,
                                                    const std::string &outputPath,
                                                    const std::string &password,
                                                    const std::string &secretKeyPath,
-                                                   bool overwriteApproved) {
+                                                   bool overwriteApproved,
+                                                   const FileCryptoCallbacks &cb) {
     if (password.empty()) return fail("password must not be empty");
     FileCryptoResult cfgErr;
     bool allowed = false;
@@ -286,6 +342,21 @@ FileCryptoResult FileEncryption::decryptFileHybrid(const std::string &inputPath,
     std::vector<uint8_t> secretKey;
     std::string keyErr;
     if (!parseKeyFile(secretKeyPath, &secretKey, false, &keyErr)) return fail(keyErr);
+
+    if (BencAdapter::streamApiAvailable() && isStreamContainer(inputPath)) {
+        BencStreamCallbacks bcb;
+        bcb.progress = cb.progress;
+        bcb.cancelled = cb.cancelled;
+        auto r = BencAdapter::decryptFileStreamHybrid(inputPath, outputPath, password,
+                                                       secretKey, overwriteApproved, bcb);
+        if (!r.ok) return fail(std::string(r.cancelled ? "decryption cancelled: " : "decryption failed: ") + r.error);
+        FileCryptoResult fr;
+        fr.ok = true;
+        std::error_code ec;
+        fr.inputBytes = static_cast<uint64_t>(std::filesystem::file_size(inputPath, ec));
+        fr.outputBytes = static_cast<uint64_t>(std::filesystem::file_size(outputPath, ec));
+        return fr;
+    }
 
     std::vector<uint8_t> cipher;
     uint64_t inBytes = 0;

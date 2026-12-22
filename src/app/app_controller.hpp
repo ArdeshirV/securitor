@@ -28,6 +28,7 @@
 #include <vector>
 #include <map>
 #include <memory>
+#include <memory>
 
 using securitor::core::Settings;
 using securitor::core::SettingsStoreSqlite;
@@ -116,12 +117,16 @@ class AppController : public QObject {
     Q_PROPERTY(QString pairingOfferPayload READ pairingOfferPayload NOTIFY peerChanged)
     Q_PROPERTY(QVariantList pairedDevices READ pairedDevices NOTIFY peerChanged)
     Q_PROPERTY(bool qrAvailable READ qrAvailable CONSTANT)
+    Q_PROPERTY(bool fileOpActive READ fileOpActive NOTIFY fileOpChanged)
+    Q_PROPERTY(double fileOpProgress READ fileOpProgress NOTIFY fileOpChanged)
+    Q_PROPERTY(QString fileOpLabel READ fileOpLabel NOTIFY fileOpChanged)
     Q_PROPERTY(QString discoveryStatus READ discoveryStatus NOTIFY peerChanged)
     Q_PROPERTY(bool peerTransferActive READ peerTransferActive NOTIFY peerChanged)
     Q_PROPERTY(double peerTransferProgress READ peerTransferProgress NOTIFY peerChanged)
     Q_PROPERTY(QString peerTransferState READ peerTransferState NOTIFY peerChanged)
 
 public:
+    ~AppController();
     explicit AppController(QObject *parent = nullptr);
 
     QString theme() const { return QString::fromStdString(settings_.theme); }
@@ -231,6 +236,16 @@ public:
     // FIPS 203 ML-KEM key generation (BENC 2.0.0) and hybrid (password + ML-KEM) file encryption.
     Q_INVOKABLE bool generateMlkemKeyFiles(const QString &publicKeyPath,
                                            const QString &secretKeyPath, int paramSetBits);
+    Q_INVOKABLE bool encryptFileToAsync(const QString &inputPath, const QString &outputPath,
+                                       const QString &password, const QString &publicKeyPath = QString(),
+                                       bool overwriteApproved = false);
+    Q_INVOKABLE bool decryptFileToAsync(const QString &inputPath, const QString &outputPath,
+                                       const QString &password, const QString &secretKeyPath = QString(),
+                                       bool overwriteApproved = false);
+    Q_INVOKABLE void cancelFileOp();
+    bool fileOpActive() const;
+    double fileOpProgress() const;
+    QString fileOpLabel() const;
     Q_INVOKABLE bool encryptFileHybridTo(const QString &inputPath, const QString &outputPath,
                                          const QString &password, const QString &publicKeyPath,
                                          bool overwriteApproved);
@@ -343,6 +358,7 @@ signals:
     void settingsChanged();
     void documentChanged();
     void recoveryChanged();
+    void fileOpChanged();
     void tabsChanged();
     void recentFilesChanged();
     void searchChanged();
@@ -421,6 +437,7 @@ private:
     QString recoveryName_;
     QString recoveryPreview_;
     QTimer *recoveryTimer_ = nullptr;
+    QTimer *fileOpPollTimer_ = nullptr;
     void saveRecoveryDraftNow();
     void flushPendingRecovery();
     void scheduleRecoveryIfDirty();
@@ -430,6 +447,8 @@ private:
     std::string lastTransferState_;
     bool lastTransferActive_ = false;
     uint64_t lastTransferTransferred_ = 0;
+    struct FileOpState;
+    std::shared_ptr<FileOpState> fileOpState_;
     void savePairingDevices();
     bool savePairingWithRollback(const std::vector<PairedDevice> &prevDevices,
                                  const std::string &prevImage, bool haveImage);

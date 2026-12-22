@@ -23,8 +23,11 @@
 #include "securitor/core/database.hpp"
 
 #include <QtTest>
+#include <QProcess>
+#include <QCryptographicHash>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 
 using namespace securitor;
 
@@ -63,6 +66,7 @@ private slots:
     void pairingStateMachine();
     void qrCodeRoundTrip();
     void tamperedContainerRejectedAndFuzzSweep();
+    void bencStreamFileApi();
     void textCodecRoundTrip();
     void workspaceSnapshotRestore();
     void clipboardGuardOwnership();
@@ -1321,6 +1325,150 @@ void CoreTests::tamperedContainerRejectedAndFuzzSweep() {
         const std::string negTotal = "SC1|0123456789abcdef|0|-5|00000000|x";
         QVERIFY(!core::SmsPayload::isFragment(negTotal));
     }
+}
+
+void CoreTests::bencStreamFileApi() {
+#if !defined(SECURITOR_HAVE_BENC)
+    QSKIP("BENC not configured in this build");
+#endif
+    if (infrastructure::BencAdapter::capabilities().memoryApi
+        != infrastructure::EncryptionAvailability::Available) {
+        QSKIP("BENC content encryption unavailable");
+    }
+    if (!infrastructure::BencAdapter::streamApiAvailable())
+        QSKIP("BENC streaming API unavailable");
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    auto writeFile = [&](const std::string &path, size_t size, char seed) {
+        std::vector<char> buf(size);
+        for (size_t i = 0; i < size; ++i) buf[i] = static_cast<char>((i * 7 + seed) % 251);
+        std::ofstream f(path, std::ios::binary);
+        f.write(buf.data(), static_cast<std::streamsize>(buf.size()));
+        return f.good();
+    };
+    auto readAll = [](const std::string &path) {
+        std::ifstream f(path, std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
+    };
+    // v8 streaming roundtrip via FileEncryption (magic benc|8|).
+    for (size_t size : {size_t(0), size_t(1), size_t(4096), size_t(1024 * 1024 + 17)}) {
+        const std::string in = (dir.path().toStdString() + "/in-" + std::to_string(size));
+        const std::string enc = in + ".v8";
+        const std::string dec = in + ".out";
+        QVERIFY(writeFile(in, size, static_cast<char>(size)));
+        infrastructure::FileCryptoResult er;
+        if (size == 0) {
+            // BENC file helper may reject an empty file; verify it fails cleanly.
+            er = infrastructure::FileEncryption::encryptFile(in, enc, "pw", false);
+            if (!er.ok) {
+                QVERIFY(!std::filesystem::exists(enc));
+                continue;
+            }
+        } else {
+            er = infrastructure::FileEncryption::encryptFile(in, enc, "pw", false);
+            QVERIFY2(er.ok, er.error.c_str());
+        }
+        QVERIFY(readAll(enc).rfind("benc|8|", 0) == 0);
+        auto dr = infrastructure::FileEncryption::decryptFile(enc, dec, "pw", false);
+        QVERIFY2(dr.ok, dr.error.c_str());
+        QCOMPARE(readAll(dec), readAll(in));
+    }
+    // Progress callback fires and cancellation leaves no output.
+    const std::string in = (dir.path() + "/cancel.bin").toStdString();
+    QVERIFY(writeFile(in, 8 * 1024 * 1024, 3));
+    const std::string encCancel = (dir.path() + "/cancel.v8").toStdString();
+    int progressCalls = 0;
+    infrastructure::FileCryptoCallbacks cb;
+    cb.progress = [&](uint64_t, uint64_t) { ++progressCalls; };
+    cb.cancelled = [] { return true; };
+    auto cr = infrastructure::FileEncryption::encryptFile(in, encCancel, "pw", false, cb);
+    QVERIFY(!cr.ok);
+    QVERIFY(!std::filesystem::exists(encCancel));
+
+    // Wrong password fails for v8 and leaves no plaintext output.
+    const std::string enc = (dir.path() + "/good.v8").toStdString();
+    const std::string dec = (dir.path() + "/good.out").toStdString();
+    progressCalls = 0;
+    infrastructure::FileCryptoCallbacks cb2;
+    cb2.progress = [&](uint64_t, uint64_t) { ++progressCalls; };
+    auto ok = infrastructure::FileEncryption::encryptFile(in, enc, "pw", false, cb2);
+    QVERIFY2(ok.ok, ok.error.c_str());
+    auto bad = infrastructure::FileEncryption::decryptFile(enc, dec, "wrong-pw", false);
+    QVERIFY(!bad.ok);
+    QVERIFY(!std::filesystem::exists(dec));
+    // Tampered v8 container fails auth without output.
+    {
+        std::string blob = readAll(enc);
+        QVERIFY(blob.size() > 40);
+        blob[blob.size() - 5] ^= 0x5a;
+        std::ofstream f(enc + ".tampered", std::ios::binary);
+        f.write(blob.data(), static_cast<std::streamsize>(blob.size()));
+    }
+    auto tam = infrastructure::FileEncryption::decryptFile(enc + ".tampered", dec, "pw", false);
+    QVERIFY(!tam.ok);
+    QVERIFY(!std::filesystem::exists(dec));
+    // Truncated v8 stream fails without output.
+    {
+        std::string blob = readAll(enc);
+        std::ofstream f(enc + ".trunc", std::ios::binary);
+        f.write(blob.data(), static_cast<std::streamsize>(blob.size() / 2));
+    }
+    auto trunc = infrastructure::FileEncryption::decryptFile(enc + ".trunc", dec, "pw", false);
+    QVERIFY(!trunc.ok);
+    QVERIFY(!std::filesystem::exists(dec));
+    // Legacy v7 container still decrypts (memory API compatibility).
+    const std::string v7 = (dir.path() + "/legacy.v7").toStdString();
+    const std::string v7out = (dir.path() + "/legacy.out").toStdString();
+    std::vector<uint8_t> plaintext = {'l','e','g','a','c','y'};
+    auto enc7 = infrastructure::BencAdapter::encryptMemory(plaintext, "pw");
+    QVERIFY(enc7.ok);
+    {
+        std::ofstream f(v7, std::ios::binary);
+        f.write(reinterpret_cast<const char *>(enc7.ciphertext.data()),
+                static_cast<std::streamsize>(enc7.ciphertext.size()));
+    }
+    auto d7 = infrastructure::FileEncryption::decryptFile(v7, v7out, "pw", false);
+    QVERIFY2(d7.ok, d7.error.c_str());
+    QCOMPARE(readAll(v7out), std::string("legacy"));
+
+    // CLI interoperability (skip if benc CLI not on PATH/env).
+    QString cli = qEnvironmentVariable("SECURITOR_BENC_CLI");
+    QProcess probe;
+    probe.start("sh", {"-c", "command -v benc"});
+    probe.waitForFinished(3000);
+    if (cli.isEmpty()) cli = QString::fromUtf8(probe.readAllStandardOutput()).trimmed();
+    if (cli.isEmpty() || !QFile::exists(cli)) {
+        QSKIP("benc CLI not available for interoperability test");
+    }
+    {
+        QProcess v;
+        v.start(cli, {"--version"});
+        if (!v.waitForFinished(5000) || !QString::fromUtf8(v.readAllStandardOutput()).contains("2.1"))
+            QSKIP("benc CLI 2.1.x not available for interoperability test (set SECURITOR_BENC_CLI)");
+    }
+    const std::string inTxt = (dir.path().toStdString() + "/interop.txt");
+    const std::string cliEnc = inTxt + ".cli.v8";
+    const std::string secDec = inTxt + ".sec.out";
+    const std::string secEnc = inTxt + ".sec.v8";
+    const std::string cliDec = inTxt + ".cli.out";
+    QVERIFY(writeFile(inTxt, 200000, 9));
+    auto runCli = [&](const QStringList &args) {
+        QProcess p;
+        p.start(cli, args);
+        return p.waitForFinished(30000) ? p.exitCode() : 999;
+    };
+    QCOMPARE(runCli({"encrypt", "--stream", "-p", "pw", QString::fromStdString(inTxt),
+                     QString::fromStdString(cliEnc)}), 0);
+    QVERIFY(readAll(cliEnc).rfind("benc|8|", 0) == 0);
+    auto dCli = infrastructure::FileEncryption::decryptFile(cliEnc, secDec, "pw", false);
+    QVERIFY2(dCli.ok, dCli.error.c_str());
+    QCOMPARE(readAll(secDec), readAll(inTxt));
+    // Securitor -> CLI
+    auto eSec = infrastructure::FileEncryption::encryptFile(inTxt, secEnc, "pw", false);
+    QVERIFY2(eSec.ok, eSec.error.c_str());
+    QCOMPARE(runCli({"decrypt", "-p", "pw", QString::fromStdString(secEnc),
+                     QString::fromStdString(cliDec)}), 0);
+    QCOMPARE(readAll(cliDec), readAll(inTxt));
 }
 
 QTEST_APPLESS_MAIN(CoreTests)

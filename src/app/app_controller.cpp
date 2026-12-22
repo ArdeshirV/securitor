@@ -19,6 +19,8 @@ using securitor::infrastructure::SecnetTlsParams;
 #include "securitor/infrastructure/secnet_transport.hpp"
 
 #include <QDir>
+#include <thread>
+#include <atomic>
 #include <algorithm>
 #include <filesystem>
 #include <QFileInfo>
@@ -27,6 +29,19 @@ using securitor::infrastructure::SecnetTlsParams;
 #include <QGuiApplication>
 #include <QRandomGenerator>
 #include <QUuid>
+
+struct AppController::FileOpState {
+    std::atomic<bool> cancel{false};
+    std::atomic<bool> done{false};
+    std::atomic<uint64_t> transferred{0};
+    std::atomic<uint64_t> total{0};
+    std::atomic<int> progressPercent{0};
+    std::atomic<bool> reported{false};
+    QString label;
+    QString error;
+    bool success = false;
+    uint64_t outputBytes = 0;
+};
 
 namespace {
 
@@ -125,6 +140,10 @@ bool migrateSettingsIfNeeded(const QString &confPath, const std::string &dbPath,
 
 } // namespace
 
+AppController::~AppController() {
+    if (fileOpState_) fileOpState_->cancel.store(true);
+}
+
 AppController::AppController(QObject *parent)
     : QObject(parent),
       vault_((core::SettingsStore::defaultPath() + ".db")) {
@@ -153,6 +172,26 @@ AppController::AppController(QObject *parent)
             });
         }
     }
+
+    fileOpPollTimer_ = new QTimer(this);
+    fileOpPollTimer_->setInterval(100);
+    connect(fileOpPollTimer_, &QTimer::timeout, this, [this] {
+        if (!fileOpState_) return;
+        if (!fileOpState_->done.load(std::memory_order_acquire)) {
+            emit fileOpChanged();
+            return;
+        }
+        if (!fileOpState_->reported.exchange(true)) {
+            const auto &st = *fileOpState_;
+            if (st.success) {
+                setStatus(tr("File operation complete: %1 bytes").arg(st.outputBytes));
+            } else {
+                setStatus(tr("File operation failed: %1").arg(st.error));
+            }
+        }
+        emit fileOpChanged();
+    });
+    fileOpPollTimer_->start();
 
     recoveryTimer_ = new QTimer(this);
     recoveryTimer_->setSingleShot(true);
@@ -2639,6 +2678,99 @@ QVariantList AppController::fileCryptoPreflight(const QString &kind, const QStri
         : tr("Existing output file will be overwritten: %1").arg(outExists ? tr("yes") : tr("no")));
     lines.append(overwriteApproved ? tr("Overwrite approval: granted") : tr("Overwrite approval: not granted"));
     return lines;
+}
+
+bool AppController::fileOpActive() const {
+    return fileOpState_ && !fileOpState_->done.load();
+}
+
+double AppController::fileOpProgress() const {
+    if (!fileOpState_) return 0.0;
+    return static_cast<double>(fileOpState_->progressPercent.load()) / 100.0;
+}
+
+QString AppController::fileOpLabel() const {
+    return fileOpState_ ? fileOpState_->label : QString();
+}
+
+void AppController::cancelFileOp() {
+    if (fileOpState_) fileOpState_->cancel.store(true);
+}
+
+bool AppController::encryptFileToAsync(const QString &inputPath, const QString &outputPath,
+                                       const QString &password, const QString &publicKeyPath,
+                                       bool overwriteApproved) {
+    if (fileOpActive()) {
+        setStatus(tr("Another file operation is already running"));
+        return false;
+    }
+    auto state = std::make_shared<FileOpState>();
+    state->label = tr("Encrypting %1").arg(QFileInfo(inputPath).fileName());
+    state->done.store(false);
+    fileOpState_ = state;
+    emit fileOpChanged();
+    const std::string in = inputPath.toStdString(), out = outputPath.toStdString();
+    const std::string pw = password.toStdString();
+    const std::string keyPath = publicKeyPath.toStdString();
+    const bool hybrid = !publicKeyPath.isEmpty();
+    std::thread([state, in, out, pw, keyPath, hybrid, overwriteApproved]() {
+        infrastructure::FileCryptoCallbacks cb;
+        cb.progress = [state](uint64_t done, uint64_t total) {
+            if (total > 0) state->progressPercent.store(static_cast<int>((done * 100) / total));
+        };
+        cb.cancelled = [state]() { return state->cancel.load(); };
+        infrastructure::FileCryptoResult r;
+        if (hybrid) {
+            r = infrastructure::FileEncryption::encryptFileHybrid(in, out, pw, keyPath,
+                                                                   overwriteApproved, cb);
+        } else {
+            r = infrastructure::FileEncryption::encryptFile(in, out, pw, overwriteApproved, cb);
+        }
+        state->success = r.ok;
+        state->error = QString::fromStdString(r.error);
+        state->outputBytes = r.outputBytes;
+        state->done.store(true, std::memory_order_release);
+    }).detach();
+    setStatus(state->label);
+    return true;
+}
+
+bool AppController::decryptFileToAsync(const QString &inputPath, const QString &outputPath,
+                                       const QString &password, const QString &secretKeyPath,
+                                       bool overwriteApproved) {
+    if (fileOpActive()) {
+        setStatus(tr("Another file operation is already running"));
+        return false;
+    }
+    auto state = std::make_shared<FileOpState>();
+    state->label = tr("Decrypting %1").arg(QFileInfo(inputPath).fileName());
+    state->done.store(false);
+    fileOpState_ = state;
+    emit fileOpChanged();
+    const std::string in = inputPath.toStdString(), out = outputPath.toStdString();
+    const std::string pw = password.toStdString();
+    const std::string keyPath = secretKeyPath.toStdString();
+    const bool hybrid = !secretKeyPath.isEmpty();
+    std::thread([state, in, out, pw, keyPath, hybrid, overwriteApproved]() {
+        infrastructure::FileCryptoCallbacks cb;
+        cb.progress = [state](uint64_t done, uint64_t total) {
+            if (total > 0) state->progressPercent.store(static_cast<int>((done * 100) / total));
+        };
+        cb.cancelled = [state]() { return state->cancel.load(); };
+        infrastructure::FileCryptoResult r;
+        if (hybrid) {
+            r = infrastructure::FileEncryption::decryptFileHybrid(in, out, pw, keyPath,
+                                                                   overwriteApproved, cb);
+        } else {
+            r = infrastructure::FileEncryption::decryptFile(in, out, pw, overwriteApproved, cb);
+        }
+        state->success = r.ok;
+        state->error = QString::fromStdString(r.error);
+        state->outputBytes = r.outputBytes;
+        state->done.store(true, std::memory_order_release);
+    }).detach();
+    setStatus(state->label);
+    return true;
 }
 
 bool AppController::encryptFileTo(const QString &inputPath, const QString &outputPath,

@@ -49,11 +49,11 @@ jobs:
         with:
           version: '6.8.*'
           modules: ''
-      - name: Build BENC v2.0.0 (pinned release tag)
+      - name: Build BENC v2.1.1 (pinned release tag)
         uses: actions/checkout@v4
         with:
           repository: ArdeshirV/benc
-          ref: v2.0.0
+          ref: v2.1.1
           path: deps/benc
       - name: Configure/build/install BENC
         run: |
@@ -75,7 +75,7 @@ jobs:
             -DSECNET_BUILD_TESTS=OFF -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/secnet-inst"
           cmake --build deps/secnet-build -j
           cmake --install deps/secnet-build
-      - name: Configure Securitor (BENC v2.0.0 + libsecnet v1.0.3)
+      - name: Configure Securitor (BENC v2.1.1 + libsecnet v1.0.3)
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
             -DBENC_PREFIX="$RUNNER_TEMP/benc-inst" \
@@ -86,6 +86,7 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
           LD_LIBRARY_PATH: ${{ env.QT_ROOT_DIR }}/lib:${{ runner.temp }}/secnet-inst/lib
+          SECURITOR_BENC_CLI: ${{ runner.temp }}/benc-inst/bin/benc
         run: ctest --test-dir build --output-on-failure
       - name: Install smoke
         env:

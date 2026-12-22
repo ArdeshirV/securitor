@@ -2,6 +2,9 @@
 
 #if defined(SECURITOR_HAVE_BENC)
 #include <benc/benc.h>
+#include <benc/benc_stream.h>
+#include <filesystem>
+#include <cstring>
 #include <algorithm>
 #include <cctype>
 #include <cstring>
@@ -449,6 +452,107 @@ std::string BencAdapter::encodeMlkemKey(const std::vector<uint8_t> &key) {
     return out;
 }
 
+namespace {
+
+bool statusToStreamResult(benc_status st, BencStreamResult *r) {
+    if (st == BENC_OK) { r->ok = true; r->error.clear(); return true; }
+    if (st == BENC_E_CANCELLED) { r->cancelled = true; r->error = "operation cancelled"; return false; }
+    if (st == BENC_E_AUTH) { r->error = "authentication failed (wrong password/key or tampered container)"; return false; }
+    if (st == BENC_E_PASSWORD) { r->error = "invalid password"; return false; }
+    if (st == BENC_E_UNSUPPORTED) { r->error = "unsupported container format"; return false; }
+    if (st == BENC_E_INPUT) { r->error = "input file error"; return false; }
+    if (st == BENC_E_OUTPUT) { r->error = "output file error"; return false; }
+    if (st == BENC_E_NOMEM) { r->error = "out of memory"; return false; }
+    if (st == BENC_E_RANDOM) { r->error = "random number generation failed"; return false; }
+    if (st == BENC_E_FORMAT) { r->error = "malformed container"; return false; }
+    if (st == BENC_E_LIMIT) { r->error = "size limit exceeded"; return false; }
+    r->error = std::string("BENC error: ") + statusToString(st);
+    return false;
+}
+
+struct StreamCbState {
+    const BencStreamCallbacks *cb;
+    uint64_t lastReported = 0;
+    bool report(uint64_t done, uint64_t total) {
+        if (!cb || !cb->progress) return false;
+        if (done != total && done - lastReported < 1024 * 1024) return false;
+        lastReported = done;
+        cb->progress(done, total);
+        return false;
+    }
+};
+
+int streamProgressCb(void *user, uint64_t done, uint64_t total) {
+    auto *st = static_cast<StreamCbState *>(user);
+    if (!st) return 0;
+    if (st->cb && st->cb->cancelled && st->cb->cancelled()) return 1;
+    st->report(done, total);
+    return 0;
+}
+
+int streamCancelCb(void *user) {
+    auto *st = static_cast<StreamCbState *>(user);
+    if (!st || !st->cb || !st->cb->cancelled) return 0;
+    return st->cb->cancelled() ? 1 : 0;
+}
+
+BencStreamResult runFileStream(const std::string &inPath, const std::string &outPath,
+                               bool overwriteApproved, bool decrypt, bool hybrid,
+                               const std::string &password,
+                               const std::vector<uint8_t> *kemKey, MlkemParamSet ps,
+                               const BencStreamCallbacks &cb) {
+    BencStreamResult r;
+    if (!BencAdapter::streamApiAvailable()) { r.error = "BENC streaming API unavailable"; return r; }
+    if (password.empty()) { r.error = "password must not be empty"; return r; }
+    if (!overwriteApproved) {
+        std::error_code ec;
+        if (std::filesystem::exists(outPath, ec)) {
+            r.error = "output file exists (overwrite approval required)";
+            return r;
+        }
+    }
+    benc_encrypt_opts eo;
+    benc_encrypt_opts_init(&eo);
+    benc_decrypt_opts dop;
+    benc_decrypt_opts_init(&dop);
+    benc_stream_opts so;
+    benc_stream_opts_init(&so);
+    if (decrypt) {
+        dop.password = reinterpret_cast<const uint8_t *>(password.data());
+        dop.password_len = password.size();
+        if (hybrid && kemKey) {
+            dop.kem_secret_key = kemKey->data();
+            dop.kem_secret_key_len = kemKey->size();
+        }
+        so.decrypt = &dop;
+    } else {
+        eo.password = reinterpret_cast<const uint8_t *>(password.data());
+        eo.password_len = password.size();
+        if (hybrid && kemKey) {
+            eo.mode = BENC_MODE_HYBRID;
+            eo.mlkem_param_set = toBencParamSet(ps);
+            eo.kem_public_key = kemKey->data();
+            eo.kem_public_key_len = kemKey->size();
+        } else {
+            eo.mode = BENC_MODE_PASSWORD;
+        }
+        so.encrypt = &eo;
+    }
+    StreamCbState st;
+    st.cb = &cb;
+    so.progress = &streamProgressCb;
+    so.progress_user = &st;
+    so.cancel = &streamCancelCb;
+    so.cancel_user = &st;
+    const benc_status status = decrypt
+        ? benc_decrypt_file(inPath.c_str(), outPath.c_str(), overwriteApproved ? 1 : 0, &so)
+        : benc_encrypt_file(inPath.c_str(), outPath.c_str(), overwriteApproved ? 1 : 0, &so);
+    statusToStreamResult(status, &r);
+    return r;
+}
+
+} // namespace
+
 BencAdapter::ContainerInfo BencAdapter::containerInfo(const std::vector<uint8_t> &container) {
     ContainerInfo info;
     benc_info bi = {};
@@ -474,6 +578,48 @@ BencAdapter::ContainerInfo BencAdapter::containerInfo(const std::vector<uint8_t>
         info.name = std::string(bi.name, bi.name_len);
     }
     return info;
+}
+
+
+bool BencAdapter::streamApiAvailable() {
+    const int major = parseVersionMajor(benc_version());
+    return major > 2 || (major == 2 && benc_version() && std::strstr(benc_version(), "2.1"));
+}
+
+BencStreamResult BencAdapter::encryptFileStream(const std::string &inPath, const std::string &outPath,
+                                               const std::string &password, bool overwriteApproved,
+                                               const BencStreamCallbacks &cb) {
+    return runFileStream(inPath, outPath, overwriteApproved, false, false, password, nullptr,
+                         MlkemParamSet::K768, cb);
+}
+BencStreamResult BencAdapter::decryptFileStream(const std::string &inPath, const std::string &outPath,
+                                               const std::string &password, bool overwriteApproved,
+                                               const BencStreamCallbacks &cb) {
+    return runFileStream(inPath, outPath, overwriteApproved, true, false, password, nullptr,
+                         MlkemParamSet::K768, cb);
+}
+BencStreamResult BencAdapter::encryptFileStreamHybrid(const std::string &inPath,
+                                                     const std::string &outPath,
+                                                     const std::string &password,
+                                                     const std::vector<uint8_t> &publicKey,
+                                                     MlkemParamSet ps, bool overwriteApproved,
+                                                     const BencStreamCallbacks &cb) {
+    if (publicKey.empty()) { BencStreamResult r; r.error = "ML-KEM public key empty"; return r; }
+    const benc_mlkem_param_set bps = toBencParamSet(ps);
+    if (benc_mlkem_check_public_key(bps, publicKey.data(), publicKey.size()) != BENC_OK) {
+        BencStreamResult r; r.error = "invalid ML-KEM public key for parameter set"; return r;
+    }
+    return runFileStream(inPath, outPath, overwriteApproved, false, true, password, &publicKey, ps, cb);
+}
+BencStreamResult BencAdapter::decryptFileStreamHybrid(const std::string &inPath,
+                                                     const std::string &outPath,
+                                                     const std::string &password,
+                                                     const std::vector<uint8_t> &secretKey,
+                                                     bool overwriteApproved,
+                                                     const BencStreamCallbacks &cb) {
+    if (secretKey.empty()) { BencStreamResult r; r.error = "ML-KEM secret key empty"; return r; }
+    return runFileStream(inPath, outPath, overwriteApproved, true, true, password, &secretKey,
+                         MlkemParamSet::K768, cb);
 }
 
 #else
@@ -517,6 +663,31 @@ BencAdapter::ContainerInfo BencAdapter::containerInfo(const std::vector<uint8_t>
     info.error = "BENC not configured at build time";
     return info;
 }
+#endif
+#if !defined(SECURITOR_HAVE_BENC)
+
+
+
+bool BencAdapter::streamApiAvailable() { return false; }
+BencStreamResult BencAdapter::encryptFileStream(const std::string &, const std::string &,
+                                               const std::string &, bool, const BencStreamCallbacks &) {
+    BencStreamResult r; r.error = "BENC not configured at build time"; return r;
+}
+BencStreamResult BencAdapter::decryptFileStream(const std::string &, const std::string &,
+                                               const std::string &, bool, const BencStreamCallbacks &) {
+    BencStreamResult r; r.error = "BENC not configured at build time"; return r;
+}
+BencStreamResult BencAdapter::encryptFileStreamHybrid(const std::string &, const std::string &,
+                                                     const std::string &, const std::vector<uint8_t> &,
+                                                     MlkemParamSet, bool, const BencStreamCallbacks &) {
+    BencStreamResult r; r.error = "BENC not configured at build time"; return r;
+}
+BencStreamResult BencAdapter::decryptFileStreamHybrid(const std::string &, const std::string &,
+                                                     const std::string &, const std::vector<uint8_t> &,
+                                                     bool, const BencStreamCallbacks &) {
+    BencStreamResult r; r.error = "BENC not configured at build time"; return r;
+}
+
 #endif
 
 } // namespace securitor::infrastructure

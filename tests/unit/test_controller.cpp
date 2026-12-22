@@ -108,6 +108,7 @@ private slots:
     void encryptedCrashRecovery();
     void settingsPersistOnChange();
     void commMetadataPersistRollback();
+    void asyncFileOpProgressAndCancel();
 };
 
 void ControllerTests::initTestCase() {
@@ -1232,12 +1233,11 @@ void ControllerTests::mlkemKeyFileHybridWorkflow() {
         QVERIFY(f.open(QIODevice::ReadOnly));
         const QByteArray blob = f.readAll();
         QVERIFY(!blob.contains("hybrid-secret-content"));
+        // BENC 2.1 streaming container v8 (memory API containerInfo rejects v8).
+        QVERIFY(blob.startsWith("benc|8|"));
         auto info = infrastructure::BencAdapter::containerInfo(
             std::vector<uint8_t>(blob.begin(), blob.end()));
-        QVERIFY(info.ok);
-        QCOMPARE(info.containerVersion, 7);
-        QCOMPARE(info.mode, 2);
-        QCOMPARE(info.mlkemParamSet, 768);
+        QVERIFY(!info.ok);
     }
     // Wrong password fails and leaves no output file.
     QVERIFY(!c.decryptFileHybridTo(enc, dec, "wrong-pw", priv, false));
@@ -1323,16 +1323,29 @@ void ControllerTests::fileEncryptionOver16MiB() {
         QVERIFY(QFileInfo(enc2).size() > 0);
     }
 
-    // Files above the 64 MiB in-memory cap are refused before reading (no partial output).
-    const QString tooBig = dir.filePath("too-big.bin");
+    // Files above the old 64 MiB in-memory cap now stream through BENC v8.
+    const QString big65 = dir.filePath("big-65m.bin");
     {
-        QFile f(tooBig);
+        QFile f(big65);
         QVERIFY(f.open(QIODevice::WriteOnly));
-        QVERIFY(f.resize(65ll * 1024 * 1024));
+        QByteArray chunk(1024 * 1024, '\0');
+        for (qint64 off = 0; off < 65ll * 1024 * 1024; off += chunk.size()) {
+            for (int i = 0; i < chunk.size(); ++i)
+                chunk[i] = static_cast<char>((off + i * 11) % 251);
+            QCOMPARE(f.write(chunk), qint64(chunk.size()));
+        }
+        QVERIFY(f.flush());
     }
-    const QString refused = dir.filePath("too-big.bcb");
-    QVERIFY(!c.encryptFileTo(tooBig, refused, "large-pw", false));
-    QVERIFY(!QFile::exists(refused));
+    const QString big65Enc = dir.filePath("big-65m.bcb");
+    const QString big65Dec = dir.filePath("big-65m.out");
+    QVERIFY2(c.encryptFileTo(big65, big65Enc, "large-pw", false), qPrintable(c.statusMessage()));
+    QVERIFY2(c.decryptFileTo(big65Enc, big65Dec, "large-pw", false), qPrintable(c.statusMessage()));
+    QCOMPARE(hashFile(big65Dec), hashFile(big65));
+    {
+        QFile f(big65Enc);
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        QCOMPARE(f.read(7), QByteArray("benc|8|"));
+    }
 }
 
 void ControllerTests::pairingControllerWorkflow() {
@@ -1813,6 +1826,48 @@ void ControllerTests::commMetadataPersistRollback() {
         c.lockVault();
     }
     qputenv("SECURITOR_CONFIG_DIR", prev);
+}
+
+void ControllerTests::asyncFileOpProgressAndCancel() {
+    if (infrastructure::BencAdapter::capabilities().memoryApi
+        != infrastructure::EncryptionAvailability::Available) {
+        QSKIP("BENC content encryption unavailable (not configured)");
+    }
+    if (!infrastructure::BencAdapter::streamApiAvailable())
+        QSKIP("BENC streaming API unavailable");
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString in = dir.filePath("async-big.bin");
+    const QString enc = dir.filePath("async-big.bcb");
+    const QString dec = dir.filePath("async-big.out");
+    {
+        QFile f(in);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        QByteArray chunk(1024 * 1024, '\0');
+        for (qint64 off = 0; off < 12ll * 1024 * 1024; off += chunk.size()) {
+            for (int i = 0; i < chunk.size(); ++i)
+                chunk[i] = static_cast<char>((off + i * 13) % 251);
+            QCOMPARE(f.write(chunk), qint64(chunk.size()));
+        }
+        QVERIFY(f.flush());
+    }
+    AppController c;
+    QVERIFY(c.encryptFileToAsync(in, enc, QStringLiteral("pw"), QString(), false));
+    QTRY_VERIFY_WITH_TIMEOUT(!c.fileOpActive(), 30000);
+    QTRY_VERIFY_WITH_TIMEOUT(c.statusMessage().contains("complete"), 5000);
+    QVERIFY(QFile::exists(enc));
+    QVERIFY(c.decryptFileToAsync(enc, dec, QStringLiteral("pw"), QString(), false));
+    QTRY_VERIFY_WITH_TIMEOUT(!c.fileOpActive(), 30000);
+    QCOMPARE(QFileInfo(dec).size(), QFileInfo(in).size());
+    QFile a(in), b(dec);
+    QVERIFY(a.open(QIODevice::ReadOnly) && b.open(QIODevice::ReadOnly));
+    QCOMPARE(a.readAll(), b.readAll());
+    // Cancel mid-operation: no output file left behind.
+    const QString enc2 = dir.filePath("async-cancel.bcb");
+    QVERIFY(c.encryptFileToAsync(in, enc2, QStringLiteral("pw"), QString(), false));
+    c.cancelFileOp();
+    QTRY_VERIFY_WITH_TIMEOUT(!c.fileOpActive(), 30000);
+    QVERIFY(!QFile::exists(enc2));
 }
 
 QTEST_MAIN(ControllerTests)

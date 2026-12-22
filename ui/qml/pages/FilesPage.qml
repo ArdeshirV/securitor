@@ -138,6 +138,26 @@ Page {
 
         GroupBox {
             Layout.fillWidth: true
+            visible: app.fileOpActive || app.fileOpLabel.length > 0
+            title: "File Operation"
+            ColumnLayout {
+                anchors.fill: parent
+                spacing: 6
+                Label {
+                    Layout.fillWidth: true
+                    text: (app.fileOpActive ? app.fileOpLabel : "Idle") + "  " + Math.round(app.fileOpProgress * 100) + "%"
+                    font.pixelSize: app.fontSize
+                }
+                RowLayout {
+                    spacing: 6
+                    ProgressBar { Layout.fillWidth: true; from: 0; to: 1; value: app.fileOpProgress }
+                    AppButton { text: "Cancel"; enabled: app.fileOpActive; onClicked: app.cancelFileOp() }
+                }
+            }
+        }
+
+        GroupBox {
+            Layout.fillWidth: true
             title: "Post-Quantum Key Generation (ML-KEM)"
             ColumnLayout {
                 anchors.fill: parent
@@ -218,13 +238,13 @@ Page {
                               ? "Approve & Encrypt" : "Approve & Decrypt"
                         onClicked: {
                             if (pendingKind === "encrypt")
-                                app.encryptFileTo(inputField.text, outputField.text, passwordField.text, overwriteCheck.checked)
+                                app.encryptFileToAsync(inputField.text, outputField.text, passwordField.text, "", overwriteCheck.checked)
                             else if (pendingKind === "decrypt")
-                                app.decryptFileTo(inputField.text, outputField.text, passwordField.text, overwriteCheck.checked)
+                                app.decryptFileToAsync(inputField.text, outputField.text, passwordField.text, "", overwriteCheck.checked)
                             else if (pendingKind === "encryptHybrid")
-                                app.encryptFileHybridTo(inputField.text, outputField.text, passwordField.text, keyField.text, overwriteCheck.checked)
+                                app.encryptFileToAsync(inputField.text, outputField.text, passwordField.text, keyField.text, overwriteCheck.checked)
                             else
-                                app.decryptFileHybridTo(inputField.text, outputField.text, passwordField.text, keyField.text, overwriteCheck.checked)
+                                app.decryptFileToAsync(inputField.text, outputField.text, passwordField.text, keyField.text, overwriteCheck.checked)
                             passwordField.text = ""
                             approveDialog.close()
                         }
