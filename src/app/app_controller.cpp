@@ -1870,8 +1870,17 @@ bool AppController::removeVaultDocument(const QString &id) {
         setStatus(tr("Vault is locked"));
         return false;
     }
+    std::string prevImage;
+    const bool haveImage = vault_.captureImage(&prevImage, nullptr);
     std::string err;
-    if (!documentStore_->remove(id.toStdString(), &err) || !vault_.persist(&err)) {
+    if (!documentStore_->remove(id.toStdString(), &err)) {
+        setStatus(tr("Vault delete failed: %1").arg(QString::fromStdString(err)));
+        return false;
+    }
+    if (!vault_.persist(&err)) {
+        // Restore the deleted row so a failed delete is not silently committed
+        // by a later vault persist.
+        if (haveImage) vault_.restoreImage(prevImage, nullptr);
         setStatus(tr("Vault delete failed: %1").arg(QString::fromStdString(err)));
         return false;
     }

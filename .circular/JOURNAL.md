@@ -650,3 +650,7 @@
 
 ## 2026-12-22 — CI green at bfb2400 / code 5209a3a
 - GitHub Actions run 50987705733: SUCCESS 4/4 jobs with libsecnet v1.0.3 pinned (linux-full builds v1.0.3 from tag).
+
+## 2026-12-22 — Defect fix: removeVaultDocument left row deleted on persist failure
+- `removeVaultDocument` captures the vault image and restores it when `vault_.persist` fails, so a failed delete is not silently committed by a later persist. Test extended in workspaceFailureInjectionMorePaths.
+- Config C 4/4 (controller 40), 0 warnings.

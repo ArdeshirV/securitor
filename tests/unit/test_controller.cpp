@@ -933,6 +933,19 @@ void ControllerTests::workspaceFailureInjectionMorePaths() {
             if (v.toMap()["name"].toString() == QStringLiteral("phantom.txt")) found = true;
         QVERIFY(!found);
     }
+    // 5c) Vault document delete persist failure restores the document row.
+    {
+        const QString keepId = c.saveDocumentToVault("keep-me.txt");
+        QVERIFY(!keepId.isEmpty());
+        c.setPersistFailureForTest(true);
+        QVERIFY(!c.removeVaultDocument(keepId));
+        c.setPersistFailureForTest(false);
+        QVERIFY(c.statusMessage().contains("delete failed"));
+        bool found = false;
+        for (const auto &v : c.vaultDocuments())
+            if (v.toMap()["id"].toString() == keepId) found = true;
+        QVERIFY(found);
+    }
     // 6b) Metadata ops report persist failure honestly and roll back the model.
     {
         const int foldersBefore = c.workspaceFolders().size();

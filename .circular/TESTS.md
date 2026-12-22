@@ -364,3 +364,6 @@ Result: PASS 2/2
 
 ## 2026-12-22 (vault document persist rollback)
 - `workspaceFailureInjectionMorePaths` extended: saveDocumentToVault persist failure leaves no phantom doc. Config C 4/4.
+
+## 2026-12-22 (vault document delete rollback)
+- `workspaceFailureInjectionMorePaths` extended: removeVaultDocument persist failure restores row. Config C 4/4.
