@@ -1721,6 +1721,12 @@ void ControllerTests::encryptedCrashRecovery() {
         QVERIFY(c.recoveryAvailable());
         QVERIFY(c.recoveryPreview().contains("keep-active-draft"));
         QVERIFY(c.discardRecovery());
+        // Changing encoding marks the document modified (close prompts to save).
+        c.newDocument();
+        c.setDocumentText("encoding-test");
+        c.setDocumentEncoding("utf-16le");
+        QVERIFY(c.isTabModified(c.activeTab()));
+        c.discardRecovery();
         QVERIFY(!c.recoveryAvailable());
         c.lockVault();
     }

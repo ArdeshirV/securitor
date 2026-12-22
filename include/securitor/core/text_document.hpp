@@ -40,6 +40,7 @@ public:
     uint64_t diskStamp() const { return diskStamp_; }
     void setDiskStamp(uint64_t stamp) { diskStamp_ = stamp; }
     static uint64_t statStamp(const std::string &path);
+    void markModified() { state_ = DocumentState::Modified; }
     void markSaving();
     void markSaved();
     void markError(std::string error);

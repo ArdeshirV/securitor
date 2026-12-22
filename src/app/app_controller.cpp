@@ -1477,7 +1477,10 @@ void AppController::setDocumentEncoding(const QString &encoding) {
         return;
     }
     session_.setActiveEncoding(e);
+    if (session_.active()) session_.active()->markModified();
     emit documentChanged();
+    emit tabsChanged();
+    scheduleRecoveryIfDirty();
 }
 
 QString AppController::documentError() const {
@@ -2339,11 +2342,12 @@ bool AppController::recoverDraft() {
 
 bool AppController::discardRecovery() {
     bool hasDraft = recoveryAvailable_;
+    const bool pendingTimer = recoveryTimer_ && recoveryTimer_->isActive();
     if (!hasDraft && vault_.isOpen() && documentStore_) {
         DocumentStoreSqlite::DocumentRecord existing;
         hasDraft = documentStore_->load("recovery-draft", &existing, nullptr);
     }
-    if (!hasDraft) return false;
+    if (!hasDraft && !pendingTimer) return false;
     clearRecoveryDraft(true);
     setStatus(tr("Discarded recovery draft"));
     return true;

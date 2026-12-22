@@ -692,3 +692,8 @@
 
 ## 2026-12-22 — CI green at 4b7df04
 - GitHub Actions run 51036442775 (HEAD 4b7df04): SUCCESS 4/4 jobs. Config A 3/3, B 3/3, C 4/4 locally.
+
+## 2026-12-22 — Defect fixes: encoding change not dirty; discardRecovery missed pending debounce
+- Changing the document encoding now marks the document Modified and schedules recovery, so closing a tab prompts to save instead of silently losing the encoding choice (`TextDocument::markModified`).
+- `discardRecovery` now also clears a pending debounce timer even when no sealed draft exists yet, so a subsequent scheduled save cannot recreate a discarded draft; returns true for that pending-only case.
+- Config C 4/4.

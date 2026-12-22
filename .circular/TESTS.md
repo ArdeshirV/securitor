@@ -382,3 +382,6 @@ Result: PASS 2/2
 
 ## 2026-12-22 (lock clears peer log/session info)
 - Config C 4/4.
+
+## 2026-12-22 (encoding dirty + discard pending timer)
+- `encryptedCrashRecovery` extended. Config C 4/4.
