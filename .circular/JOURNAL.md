@@ -484,3 +484,6 @@
 - Found: clearRecoveryDraft(false) after document save paths (save to vault, Save As, workspace save) removed the in-memory draft and set state, but a subsequent process kill before another persist could resurrect the stale sealed draft from the last durable snapshot.
 - Fix: pass persistVault=true so draft removal is persisted with the save; extended `encryptedCrashRecovery` with a fresh-controller check that no recovery draft remains after a saved document across lock/unlock.
 - Config C 4/4; 0 warnings.
+
+## 2026-12-22 — CI green at b174ad0
+- GitHub Actions run 50933190947 (HEAD b174ad0): SUCCESS 4/4 jobs.
