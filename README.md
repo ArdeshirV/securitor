@@ -52,6 +52,14 @@ cmake -S . -B build -DCMAKE_PREFIX_PATH=/path/to/Qt/6.12.1/gcc_64
 cmake --build build -j
 cd build && cpack        # generates securitor-<ver>-Linux.tar.gz and .deb (on Debian-like systems)
 ```
+Self-contained package option (bundles Qt runtime, QML modules and platform plugins; runs without Qt on
+`LD_LIBRARY_PATH`):
+```sh
+cmake -S . -B build-bundle -DCMAKE_PREFIX_PATH=/path/to/Qt/6.12.1/gcc_64 \
+  -DBENC_PREFIX=/path/to/benc-2.0.0/install -DSECNET_PREFIX=/path/to/secnet-1.0.0/install \
+  -DSECURITOR_BUNDLE_QT=ON
+cmake --build build-bundle -j && cd build-bundle && cpack
+```
 Packages include `bin/securitor`, desktop entry (`share/applications/securitor.desktop`) and icon. The .deb lists Qt 6 runtime dependencies; a Qt runtime matching the build prefix must be installed on the target.
 
 ## Tests

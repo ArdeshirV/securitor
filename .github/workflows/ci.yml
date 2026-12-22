@@ -96,6 +96,17 @@ jobs:
           QT_QPA_PLATFORM=offscreen "$RUNNER_TEMP/sec-install/bin/securitor" --version
       - name: Package (CPack)
         run: cd build && cpack
+      - name: Self-contained Qt bundle build, install and smoke
+        env:
+          LD_LIBRARY_PATH: ${{ env.QT_ROOT_DIR }}/lib
+        run: |
+          cmake -S . -B build-bundle -DCMAKE_BUILD_TYPE=Release -DSECURITOR_BUNDLE_QT=ON \
+            -DBENC_PREFIX="$RUNNER_TEMP/benc-inst" \
+            -DSECNET_PREFIX="$RUNNER_TEMP/secnet-inst"
+          cmake --build build-bundle -j
+          cmake --install build-bundle --prefix "$RUNNER_TEMP/bundle-inst"
+          (cd /tmp && LD_LIBRARY_PATH= QT_QPA_PLATFORM=offscreen "$RUNNER_TEMP/bundle-inst/bin/securitor" --smoke)
+          cd build-bundle && cpack
 
   linux-tsan:
     runs-on: ubuntu-latest

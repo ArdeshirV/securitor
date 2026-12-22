@@ -35,5 +35,8 @@
 - Reassemble & Decrypt accepts fragments and reports missing/duplicate/corrupted/incomplete sets; wrong password fails.
 - OS SMS sending is NOT implemented; copy fragments manually to an SMS app after confirming with the recipient.
 
+## Packaging
+- `cpack` produces TGZ/DEB; default package needs a Qt 6.12 runtime. Use `-DSECURITOR_BUNDLE_QT=ON` for a self-contained package (Qt libs/QML/plugins bundled, `$ORIGIN/../lib` RUNPATH).
+
 ## Platform support
 Linux x86_64 is the only runtime-verified platform. See `docs/PLATFORM_SUPPORT.md`, `docs/TWO_DEVICE_VALIDATION.md`, `docs/THREAT_MODEL.md`.

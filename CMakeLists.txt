@@ -12,6 +12,7 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif()
 
 option(SECURITOR_BUILD_TESTS "Build Securitor tests" ON)
+option(SECURITOR_BUNDLE_QT "Bundle Qt runtime libraries/QML/plugins into install tree (self-contained app; DEB uses explicit minimal deps)" OFF)
 option(SECURITOR_BUILD_GUI "Build Qt Quick application" ON)
 find_package(SQLite3 REQUIRED)
 set(SECNET_PREFIX "" CACHE PATH "Prefix of installed libsecnet CMake package (preferred)")
@@ -221,6 +222,9 @@ if(SECURITOR_BUILD_GUI)
   )
   target_include_directories(securitor PRIVATE src)
   target_compile_definitions(securitor PRIVATE SECURITOR_VERSION="${PROJECT_VERSION}")
+  if(UNIX AND NOT APPLE)
+    set_target_properties(securitor PROPERTIES INSTALL_RPATH "$ORIGIN/../lib")
+  endif()
   target_link_libraries(securitor PRIVATE
     securitor_core
     Qt6::Quick
@@ -248,6 +252,34 @@ endif()
 install(TARGETS securitor_core ARCHIVE DESTINATION lib)
 if(SECURITOR_BUILD_GUI)
   install(TARGETS securitor RUNTIME DESTINATION bin BUNDLE DESTINATION .)
+  if(SECURITOR_BUNDLE_QT AND Qt6_VERSION VERSION_GREATER_EQUAL 6.5)
+    qt_generate_deploy_app_script(
+      TARGET securitor
+      OUTPUT_SCRIPT _securitor_deploy_script
+      NO_UNSUPPORTED_PLATFORM_ERROR
+    )
+    install(SCRIPT ${_securitor_deploy_script})
+    # Self-contained Qt runtime for the packaged app: QML import modules and
+    # platform plugins alongside the deployed libraries (qt.conf sets Prefix=..).
+    get_filename_component(_qt_root "${Qt6_DIR}/../../.." ABSOLUTE)
+    if(EXISTS "${_qt_root}/qml")
+      install(DIRECTORY "${_qt_root}/qml" DESTINATION .)
+    endif()
+    if(EXISTS "${_qt_root}/plugins/platforms")
+      install(DIRECTORY "${_qt_root}/plugins/platforms" DESTINATION plugins)
+    endif()
+    # QML plugins reference Qt private/impl libraries not pulled in by the
+    # executable's link dependencies; bundle them explicitly.
+    foreach(_qt_extra_lib Qt6QuickControls2Impl Qt6QuickControls2 Qt6QuickTemplates2 Qt6QuickDialogs2 Qt6QuickDialogs2QuickImpl Qt6QuickDialogs2Utils Qt6QuickLayouts Qt6QuickWidgets Qt6QmlMeta Qt6QmlModels Qt6QmlWorkerScript Qt6QmlLocalStorage Qt6OpenGL Qt6Network Qt6Sql)
+      file(GLOB _libfiles "${_qt_root}/lib/lib${_qt_extra_lib}.so.*")
+      foreach(_lf ${_libfiles})
+        get_filename_component(_n "${_lf}" NAME)
+        if(NOT _n STREQUAL "lib${_qt_extra_lib}.so")
+          install(FILES "${_lf}" DESTINATION lib)
+        endif()
+      endforeach()
+    endforeach()
+  endif()
   if(UNIX AND NOT APPLE)
     install(FILES packaging/linux/securitor.desktop DESTINATION share/applications)
     install(FILES packaging/linux/securitor.svg DESTINATION share/icons/hicolor/scalable/apps)
@@ -264,6 +296,12 @@ set(CPACK_GENERATOR "TGZ")
 if(EXISTS "/etc/debian_version")
   list(APPEND CPACK_GENERATOR "DEB")
   set(CPACK_DEBIAN_PACKAGE_SECTION "utils")
-  set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+  if(SECURITOR_BUNDLE_QT)
+    # Bundled Qt/QML binaries are not system packages; shlibdeps would fail.
+    set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS OFF)
+    set(CPACK_DEBIAN_PACKAGE_DEPENDS "libc6, libstdc++6, libsqlite3-0, libssl3, libgl1")
+  else()
+    set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+  endif()
 endif()
 include(CPack)

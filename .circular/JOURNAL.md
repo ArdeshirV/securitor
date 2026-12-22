@@ -498,3 +498,7 @@
 ## 2026-12-22 — Packaged DEB verification
 - Extracted `securitor-1.0.0-Linux.deb`: `/usr/bin/securitor --version` -> "Securitor 1.0.0", `--smoke` PASS with Qt 6.12.1 lib dir on `LD_LIBRARY_PATH`; BENC/libsecnet statically linked (no ldd entries).
 - Limitation found: DEB `Depends` auto-generated from system Qt 6.10.2 (`libqt6core6t64 >= 6.10.2`) while binary requires Qt_6.12 symbols; target systems need matching Qt 6.12 runtime (Qt deployment bundling not implemented). Documented in CHANGELOG + PLATFORM_SUPPORT.
+
+## 2026-12-22 — Self-contained Qt bundle option (addresses package Qt-runtime limitation)
+- CMake option `SECURITOR_BUNDLE_QT` (default OFF): uses `qt_generate_deploy_app_script`, installs `qt.conf` (Prefix=..), Qt runtime libs, extra QML-private/impl libs (including `.so.6` sonames), `qml/` tree, `plugins/platforms/`, and sets INSTALL_RPATH `$ORIGIN/../lib`. Bundled build installs ~139 MB; extracted DEB/TGZ runs `--version` (1.0.0) and `--smoke` with `LD_LIBRARY_PATH=` (no Qt env). DEB Depends for bundle = libc6, libstdc++6, libsqlite3-0, libssl3, libgl1 (shlibdeps off since bundled libs are not system packages). Default non-bundled build/tests/CPack unchanged and green (Config C 4/4, 0 warnings).
+- CI linux-full adds self-contained bundle build/install/standalone smoke + CPack step.
