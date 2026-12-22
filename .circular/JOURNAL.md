@@ -585,3 +585,7 @@
 
 ## 2026-12-22 — CI green at a1b99dc
 - GitHub Actions run 50969989504 (HEAD a1b99dc): SUCCESS 4/4 jobs.
+
+## 2026-12-22 — Defect fix: unbounded allocation from malformed SMS fragment total
+- `parseFragment` now rejects `total > 9999` (matching fragmenter cap) and `reassemble` rejects >9999 input fragments, so a crafted `SC1|...|0|2147483647|...` fragment cannot force multi-GB `std::vector` allocation.
+- Test extended: huge/negative declared totals rejected without allocation. Config C 4/4.

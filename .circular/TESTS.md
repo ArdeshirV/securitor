@@ -337,3 +337,6 @@ Result: PASS 2/2
 
 ## 2026-12-22 (plaintext write failure cleanup)
 - `tamperedContainerRejectedAndFuzzSweep` extended; Config C 4/4.
+
+## 2026-12-22 (SMS fragment total cap)
+- `tamperedContainerRejectedAndFuzzSweep` extended with huge-total fragment; Config C 4/4.

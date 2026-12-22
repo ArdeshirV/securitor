@@ -1306,6 +1306,21 @@ void CoreTests::tamperedContainerRejectedAndFuzzSweep() {
         mutated[idx] ^= static_cast<uint8_t>((next() & 0xff) | 1);
         QVERIFY(!infrastructure::BencAdapter::decryptMemory(mutated, "tamper-pw").ok);
     }
+    // Malformed SMS fragments with huge declared total must be rejected
+    // without allocating an array sized by untrusted input.
+    {
+        // Build a valid fragment, then rewrite its total field to a huge value.
+        std::vector<std::string> frags;
+        std::string ferr;
+        QVERIFY(core::SmsPayload::fragment("hello-sms", 160, &frags, &ferr));
+        const std::string hugeTotal = "SC1|0123456789abcdef|0|2147483647|00000000|x";
+        const auto r = core::SmsPayload::reassemble({hugeTotal});
+        QVERIFY(!r.ok);
+        QVERIFY(r.corrupt || r.incomplete);
+        QVERIFY(!core::SmsPayload::isFragment(hugeTotal));
+        const std::string negTotal = "SC1|0123456789abcdef|0|-5|00000000|x";
+        QVERIFY(!core::SmsPayload::isFragment(negTotal));
+    }
 }
 
 QTEST_APPLESS_MAIN(CoreTests)

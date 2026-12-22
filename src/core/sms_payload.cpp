@@ -66,7 +66,7 @@ bool parseFragment(const std::string &text, Fragment *f) {
     if (!end || *end != '\0') return false;
     long total = std::strtol(parts[2].c_str(), &end, 10);
     if (!end || *end != '\0') return false;
-    if (idx < 0 || total < 1 || idx >= total) return false;
+    if (idx < 0 || total < 1 || total > 9999 || idx >= total) return false;
     unsigned long crc = std::strtoul(parts[3].c_str(), &end, 16);
     if (!end || *end != '\0') return false;
     f->id = parts[0];
@@ -127,6 +127,11 @@ SmsPayload::Result SmsPayload::reassemble(const std::vector<std::string> &fragme
         r.error = "no fragments provided";
         r.missing = true;
         r.incomplete = true;
+        return r;
+    }
+    if (fragments.size() > 9999) {
+        r.error = "too many fragments";
+        r.corrupt = true;
         return r;
     }
     std::vector<Fragment> parsed;
