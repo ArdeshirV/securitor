@@ -596,3 +596,6 @@
 ## 2026-12-22 — Defect fix: unbounded editor content via setDocumentText
 - `setDocumentText` now refuses content >16 MiB UTF-8 (matching openDocument/file cap) and keeps previous content with an honest status message; oversized paste cannot force large memory/vault growth.
 - Test extended: 17 MiB setDocumentText rejected. Config C 4/4.
+
+## 2026-12-22 — CI green at 1a661ac
+- GitHub Actions run 50972897524 (HEAD 1a661ac): SUCCESS 4/4 jobs.
