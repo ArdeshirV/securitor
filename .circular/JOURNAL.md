@@ -654,3 +654,6 @@
 ## 2026-12-22 — Defect fix: removeVaultDocument left row deleted on persist failure
 - `removeVaultDocument` captures the vault image and restores it when `vault_.persist` fails, so a failed delete is not silently committed by a later persist. Test extended in workspaceFailureInjectionMorePaths.
 - Config C 4/4 (controller 40), 0 warnings.
+
+## 2026-12-22 — CI green at 74ab955
+- GitHub Actions run 50989603916 (HEAD 74ab955): SUCCESS 4/4 jobs with libsecnet v1.0.3.
