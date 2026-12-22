@@ -1480,6 +1480,19 @@ bool AppController::saveWorkspace(std::string *error) {
     return vault_.persist(error);
 }
 
+bool AppController::saveWorkspaceWithRollback(const std::vector<WorkspaceNode> &prevNodes,
+                                              const std::string &prevImage, bool haveImage) {
+    std::string saveErr;
+    if (saveWorkspace(&saveErr)) return true;
+    // Metadata ops failed to persist: restore the model and the in-memory vault
+    // image so UI and store match the last durable snapshot, and report failure.
+    workspace_.restore(prevNodes, nullptr);
+    if (haveImage) vault_.restoreImage(prevImage, nullptr);
+    workspaceError_ = tr("Workspace persist failed: %1").arg(QString::fromStdString(saveErr));
+    emit workspaceChanged();
+    return false;
+}
+
 bool AppController::saveCommMetadata(std::string *error) {
     if (!commStore_) return false;
     if (!commStore_->save(comm_, error)) return false;
@@ -2725,6 +2738,9 @@ bool AppController::workspaceUp() {
 }
 
 bool AppController::workspaceCreateFolder(const QString &name) {
+    const std::vector<core::WorkspaceNode> prevNodes = workspace_.snapshot();
+    std::string prevImage;
+    const bool haveImage = vault_.isOpen() && vault_.captureImage(&prevImage, nullptr);
     std::string err;
     const auto id = workspace_.createFolder(workspaceFolderId_, name.toStdString(), &err);
     if (id.empty()) {
@@ -2732,8 +2748,8 @@ bool AppController::workspaceCreateFolder(const QString &name) {
         emit workspaceChanged();
         return false;
     }
+    if (!saveWorkspaceWithRollback(prevNodes, prevImage, haveImage)) return false;
     workspaceError_.clear();
-    { std::string saveErr; if (!saveWorkspace(&saveErr)) qWarning() << "Workspace persist failed:" << QString::fromStdString(saveErr); }
     emit workspaceChanged();
     return true;
 }
@@ -2744,6 +2760,9 @@ bool AppController::workspaceCreateFile(const QString &name, double sizeBytes) {
         emit workspaceChanged();
         return false;
     }
+    const std::vector<core::WorkspaceNode> prevNodes = workspace_.snapshot();
+    std::string prevImage;
+    const bool haveImage = vault_.isOpen() && vault_.captureImage(&prevImage, nullptr);
     std::string err;
     // Unencrypted content storage is not integrated yet; files are recorded as not encrypted.
     const auto id = workspace_.createFile(workspaceFolderId_, name.toStdString(),
@@ -2753,21 +2772,24 @@ bool AppController::workspaceCreateFile(const QString &name, double sizeBytes) {
         emit workspaceChanged();
         return false;
     }
+    if (!saveWorkspaceWithRollback(prevNodes, prevImage, haveImage)) return false;
     workspaceError_.clear();
-    { std::string saveErr; if (!saveWorkspace(&saveErr)) qWarning() << "Workspace persist failed:" << QString::fromStdString(saveErr); }
     emit workspaceChanged();
     return true;
 }
 
 bool AppController::workspaceRename(const QString &id, const QString &newName) {
+    const std::vector<core::WorkspaceNode> prevNodes = workspace_.snapshot();
+    std::string prevImage;
+    const bool haveImage = vault_.isOpen() && vault_.captureImage(&prevImage, nullptr);
     std::string err;
     if (!workspace_.rename(id.toStdString(), newName.toStdString(), &err)) {
         workspaceError_ = QString::fromStdString(err.empty() ? "rename failed" : err);
         emit workspaceChanged();
         return false;
     }
+    if (!saveWorkspaceWithRollback(prevNodes, prevImage, haveImage)) return false;
     workspaceError_.clear();
-    { std::string saveErr; if (!saveWorkspace(&saveErr)) qWarning() << "Workspace persist failed:" << QString::fromStdString(saveErr); }
     emit workspaceChanged();
     return true;
 }
@@ -2916,19 +2938,25 @@ bool AppController::workspaceSaveFile() {
 }
 
 bool AppController::workspaceMove(const QString &id, const QString &targetFolderId) {
+    const std::vector<core::WorkspaceNode> prevNodes = workspace_.snapshot();
+    std::string prevImage;
+    const bool haveImage = vault_.isOpen() && vault_.captureImage(&prevImage, nullptr);
     std::string err;
     if (!workspace_.move(id.toStdString(), targetFolderId.toStdString(), &err)) {
         workspaceError_ = QString::fromStdString(err.empty() ? "move failed" : err);
         emit workspaceChanged();
         return false;
     }
+    if (!saveWorkspaceWithRollback(prevNodes, prevImage, haveImage)) return false;
     workspaceError_.clear();
-    { std::string saveErr; if (!saveWorkspace(&saveErr)) qWarning() << "Workspace persist failed:" << QString::fromStdString(saveErr); }
     emit workspaceChanged();
     return true;
 }
 
 QString AppController::workspaceCopy(const QString &id, const QString &targetFolderId) {
+    const std::vector<core::WorkspaceNode> prevNodes = workspace_.snapshot();
+    std::string prevImage;
+    const bool haveImage = vault_.isOpen() && vault_.captureImage(&prevImage, nullptr);
     std::string err;
     const auto copyId = workspace_.copy(id.toStdString(), targetFolderId.toStdString(), &err);
     if (copyId.empty()) {
@@ -2936,8 +2964,8 @@ QString AppController::workspaceCopy(const QString &id, const QString &targetFol
         emit workspaceChanged();
         return {};
     }
+    if (!saveWorkspaceWithRollback(prevNodes, prevImage, haveImage)) return {};
     workspaceError_.clear();
-    { std::string saveErr; if (!saveWorkspace(&saveErr)) qWarning() << "Workspace persist failed:" << QString::fromStdString(saveErr); }
     emit workspaceChanged();
     return QString::fromStdString(copyId);
 }

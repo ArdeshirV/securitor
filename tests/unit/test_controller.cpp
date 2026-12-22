@@ -921,6 +921,19 @@ void ControllerTests::workspaceFailureInjectionMorePaths() {
     QVERIFY(!c.workspaceDelete(folder));
     c.setPersistFailureForTest(false);
     QVERIFY(!c.workspaceError().isEmpty());
+    // 6b) Metadata ops report persist failure honestly and roll back the model.
+    {
+        const int foldersBefore = c.workspaceFolders().size();
+        c.setPersistFailureForTest(true);
+        QVERIFY(!c.workspaceCreateFolder("LostFolder"));
+        c.setPersistFailureForTest(false);
+        QVERIFY(!c.workspaceError().isEmpty());
+        QCOMPARE(c.workspaceFolders().size(), foldersBefore);
+        c.setPersistFailureForTest(true);
+        QVERIFY(!c.workspaceRename(folder, "LostRenamed"));
+        c.setPersistFailureForTest(false);
+        QVERIFY(!c.workspaceError().isEmpty());
+    }
     c.lockVault();
     QVERIFY2(c.unlockVault("more-pw"), qPrintable(c.vaultError()));
     QVERIFY(c.workspaceItems().size() >= 1);

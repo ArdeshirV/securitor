@@ -36,6 +36,7 @@ using securitor::core::DocumentSession;
 using securitor::core::RecentFiles;
 using securitor::core::RecentFilesStoreSqlite;
 using securitor::core::WorkspaceModel;
+using securitor::core::WorkspaceNode;
 using securitor::core::TextEncoding;
 using securitor::core::CommunicationModel;
 using securitor::core::CommunicationStoreSqlite;
@@ -430,5 +431,7 @@ private:
     uint64_t lastTransferTransferred_ = 0;
     void savePairingDevices();
     void persistSettingsQuiet();
+    bool saveWorkspaceWithRollback(const std::vector<WorkspaceNode> &prevNodes,
+                                   const std::string &prevImage, bool haveImage);
     void persistCommQuiet();
 };
