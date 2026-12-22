@@ -487,3 +487,7 @@
 
 ## 2026-12-22 — CI green at b174ad0
 - GitHub Actions run 50933190947 (HEAD b174ad0): SUCCESS 4/4 jobs.
+
+## 2026-12-22 — Defect fix: discard/close tab leaves stale recovery draft
+- Closing a modified tab with Discard (or Save) now persists removal of the sealed recovery draft, so a discarded draft is not offered again on unlock.
+- Test extended: pending recovery draft + `closeTabWithDecision(0,1)` -> no recovery draft. Config C 4/4.

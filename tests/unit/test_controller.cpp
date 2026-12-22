@@ -1590,6 +1590,13 @@ void ControllerTests::encryptedCrashRecovery() {
         QVERIFY(c.recoveryAvailable());
         QVERIFY(!c.saveDocumentToVault("saved.txt").isEmpty());
         QVERIFY(!c.recoveryAvailable());
+        // Closing a modified tab with Discard clears the sealed draft as well.
+        c.newDocument();
+        c.setDocumentText("discarded-content");
+        c.flushRecoveryDraftForTest();
+        QVERIFY(c.recoveryAvailable());
+        c.closeTabWithDecision(0, 1);
+        QVERIFY(!c.recoveryAvailable());
         c.lockVault();
     }
     // Clearing the recovery draft on save is durably persisted (fresh process).

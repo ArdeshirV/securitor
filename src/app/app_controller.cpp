@@ -2129,6 +2129,9 @@ void AppController::closeTabWithDecision(int index, int decision) {
     } else {
         return; // cancel
     }
+    // The sealed recovery draft corresponds to the active document; once a
+    // modified tab is saved or discarded it must not be offered again.
+    clearRecoveryDraft(true);
     resetTransientState();
     setStatus(tr("Closed tab"));
     emit documentChanged();

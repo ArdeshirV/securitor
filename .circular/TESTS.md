@@ -289,3 +289,6 @@ Result: PASS 2/2
 
 ## 2026-12-22 (recovery draft removal durability)
 - `encryptedCrashRecovery` extended: after save + lock/unlock, fresh controller reports no recovery draft. Config C 4/4.
+
+## 2026-12-22 (discard tab clears recovery draft)
+- `encryptedCrashRecovery` extended: discard modified tab clears sealed recovery draft. Config C 4/4.
