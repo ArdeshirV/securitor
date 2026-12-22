@@ -533,3 +533,8 @@
 
 ## 2026-12-22 — CI green at 90d6e7c
 - GitHub Actions run 50955779420 (HEAD 90d6e7c): SUCCESS 4/4 jobs.
+
+## 2026-12-22 — Defect fixes: pairing expiry display; transfer pause/resume state validation
+- `PairingManager::stateAtConst` (non-mutating time check) used by `AppController::pairingState()` so UI no longer reports `OfferActive`/`Imported` after expiry.
+- `SecnetTransport::pauseTransfer` refuses non-pausable states (only Created/Negotiating/Active allowed) and `resumeTransfer` refuses unless state is Paused, with honest error messages instead of setting flags blindly.
+- Core pairing test extended for non-mutating state query; Config C 4/4.

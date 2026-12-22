@@ -1170,6 +1170,11 @@ void CoreTests::pairingStateMachine() {
     PairingManager host4;
     QVERIFY(host4.createOffer("127.0.0.1", 5000, tok, 100, 10));
     QCOMPARE(host4.stateAt(111), PairingManager::State::Expired);
+    PairingManager host4b;
+    QVERIFY(host4b.createOffer("127.0.0.1", 5000, tok, 100, 10));
+    QCOMPARE(host4b.stateAtConst(109), PairingManager::State::OfferActive);
+    QCOMPARE(host4b.stateAtConst(111), PairingManager::State::Expired);
+    QCOMPARE(host4b.state(), PairingManager::State::OfferActive); // non-mutating query
 
     // Client import.
     PairingManager client;

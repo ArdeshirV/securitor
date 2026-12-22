@@ -176,6 +176,12 @@ void PairingManager::reject(int64_t nowSeconds) {
     token_.clear();
 }
 
+PairingManager::State PairingManager::stateAtConst(int64_t nowSeconds) const {
+    if ((state_ == State::OfferActive || state_ == State::Imported) && nowSeconds >= expiresAt_)
+        return State::Expired;
+    return state_;
+}
+
 PairingManager::State PairingManager::stateAt(int64_t nowSeconds) {
     if ((state_ == State::OfferActive || state_ == State::Imported) && nowSeconds >= expiresAt_) {
         state_ = State::Expired;

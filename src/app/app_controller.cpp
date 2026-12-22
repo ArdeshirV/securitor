@@ -698,7 +698,7 @@ bool AppController::revokePairedDevice(const QString &id) {
 }
 
 QString AppController::pairingState() const {
-    switch (pairing_.state()) {
+    switch (pairing_.stateAtConst(QDateTime::currentSecsSinceEpoch())) {
     case PairingManager::State::Idle: return QStringLiteral("Idle");
     case PairingManager::State::OfferActive: return QStringLiteral("OfferActive");
     case PairingManager::State::Imported: return QStringLiteral("Imported");

@@ -898,6 +898,13 @@ bool SecnetTransport::pauseTransfer(std::string *error) {
         if (error) *error = "no active transfer";
         return false;
     }
+    {
+        std::lock_guard<std::mutex> lock(impl_->mutex);
+        if (impl_->progress.state != "Active" && impl_->progress.state != "Negotiating" && impl_->progress.state != "Created") {
+            if (error) *error = "transfer cannot be paused in state " + impl_->progress.state;
+            return false;
+        }
+    }
     impl_->pauseRequested = true;
     return true;
 #else
@@ -911,6 +918,13 @@ bool SecnetTransport::resumeTransfer(std::string *error) {
     if (!impl_->transferActive.load()) {
         if (error) *error = "no active transfer";
         return false;
+    }
+    {
+        std::lock_guard<std::mutex> lock(impl_->mutex);
+        if (impl_->progress.state != "Paused") {
+            if (error) *error = "transfer is not paused (state " + impl_->progress.state + ")";
+            return false;
+        }
     }
     impl_->resumeRequested = true;
     return true;

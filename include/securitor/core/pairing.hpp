@@ -36,6 +36,7 @@ public:
 
     // Refresh the state against the clock (OfferActive/Imported -> Expired).
     State stateAt(int64_t nowSeconds);
+    State stateAtConst(int64_t nowSeconds) const;
 
     State state() const { return state_; }
     const std::string &token() const { return token_; }

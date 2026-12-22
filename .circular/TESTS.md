@@ -316,3 +316,6 @@ Result: PASS 2/2
 
 ## 2026-12-22 (replaceAll schedules recovery)
 - `encryptedCrashRecovery` extended: replaceAll triggers recovery draft. Config C 4/4.
+
+## 2026-12-22 (pairing expiry + transfer state checks)
+- `pairingStateMachine` extended (stateAtConst); Config C 4/4.
