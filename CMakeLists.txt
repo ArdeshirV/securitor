@@ -17,7 +17,7 @@ find_package(SQLite3 REQUIRED)
 set(SECNET_PREFIX "" CACHE PATH "Prefix of installed libsecnet CMake package (preferred)")
 set(SECNET_ROOT "" CACHE PATH "Read-only libsecnet checkout (optional, verified committed API only)")
 set(SECNET_LIBRARY "" CACHE FILEPATH "Path to prebuilt libsecnet static library (optional)")
-set(BENC_PREFIX "" CACHE PATH "Prefix of installed BENC CMake package (preferred, v1.11+)")
+set(BENC_PREFIX "" CACHE PATH "Prefix of installed BENC CMake package (preferred, v2.0.0+)")
 set(BENC_ROOT "" CACHE PATH "Read-only benc checkout (optional, verified committed API only)")
 set(BENC_LIBRARY_FILE "" CACHE FILEPATH "Path to prebuilt libbenc static library (optional fallback)")
 

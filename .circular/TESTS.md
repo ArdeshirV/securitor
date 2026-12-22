@@ -282,3 +282,7 @@ Result: PASS 2/2
 
 ## 2026-12-21 (CI 4 jobs)
 - GitHub Actions run 50929565613 at 8321498: SUCCESS 4/4 (core, full+install smoke, TSan core, ASan/UBSan).
+
+## 2026-12-22 (cross-compile checks)
+- mingw x86_64: 14/22 Qt-free core sources compile to objects; 8 need mingw sqlite3 headers. No link/runtime.
+- aarch64: unavailable toolchain, not attempted.

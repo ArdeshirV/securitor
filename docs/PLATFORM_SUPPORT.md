@@ -4,7 +4,7 @@ Status terms: source-compatible / configured / compiled / cross-compiled / packa
 
 | Area | Linux x86_64 | Windows | Android | macOS | iOS |
 |---|---|---|---|---|---|
-| Core C++17 (`securitor_core`) | compiled + native-runtime-tested | source-compatible (portable stdlib/Qt-free; unused-param guards present) | source-compatible | source-compatible | source-compatible |
+| Core C++17 (`securitor_core`) | compiled + native-runtime-tested | partial cross-compile: 14/22 `.cpp` compiled with x86_64-w64-mingw32-g++ (8 SQLite-backed files need mingw sqlite3 headers); no link/runtime | source-compatible | source-compatible | source-compatible |
 | Qt 6 / QML app | compiled + native-runtime-tested (Qt 6.12.1, offscreen smoke + interactive build via controller tests) | configured only (Qt 6.5+ CMake path; no native toolchain run) | configured only (`ANDROID` package dir referenced; no Qt Android build run) | configured only | configured only |
 | Encrypted vault (SQLite in-memory + BENC snapshot) | native-runtime-tested | source-compatible | source-compatible | source-compatible | source-compatible |
 | BENC v2.0.0 (ML-KEM + container v7) | compiled + native-runtime-tested (`bencMlkemHybridRoundTrip`, controller hybrid file workflow) | dependency cross-build not run | not run | not run | not run |
@@ -29,6 +29,6 @@ Status terms: source-compatible / configured / compiled / cross-compiled / packa
 ## Honest classification summary
 
 - Native runtime verified: Linux x86_64 only.
-- Cross-compiled: none.
+- Cross-compiled: Windows Qt-free core partial (syntax/objects compile with mingw, no link, no runtime); Linux ARM64 not attempted (no aarch64 toolchain in environment).
 - Physical two-device validated: none (B-007).
 - Externally validated: none.

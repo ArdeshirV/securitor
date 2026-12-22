@@ -471,3 +471,8 @@
 ## 2026-12-21 — CI expanded and verified
 - Added install smoke (`--smoke`, `--version` on installed prefix) to `linux-full` and new `linux-tsan` job (TSan core tests only, `halt_on_error=1`).
 - GitHub Actions run 50929565613 (HEAD 8321498): SUCCESS 4/4 jobs (linux-core, linux-full, linux-tsan, linux-sanitizers).
+
+## 2026-12-22 — Platform compile evidence
+- x86_64-w64-mingw32-g++ compiled 14/22 Qt-free `src/core/*.cpp` to objects cleanly; 8 SQLite-backed sources fail only on missing mingw `sqlite3.h` (no link, no runtime — not claimed as Windows support).
+- Linux ARM64 cross-build not attempted: no aarch64-linux-gnu-g++ installed.
+- CMake option description updated (BENC v2.0.0+).
