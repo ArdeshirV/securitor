@@ -700,3 +700,7 @@
 
 ## 2026-12-22 — CI green at 11ecd97
 - GitHub Actions run 51040710273 (HEAD 11ecd97): SUCCESS 4/4 jobs.
+
+## 2026-12-22 — Defect fix: saving unrelated doc deleted/overwrote sealed recovered draft
+- Added `TextDocument::recoveredDraft` provenance flag. While a recovered draft is open (`recoveredDraftActive_`), `saveRecoveryDraftNow` will not overwrite the sealed `recovery-draft` with another document; save paths use `maybeClearRecoveryForSavedDoc()` which clears the sealed draft only when the saved document is the recovered draft itself; closing the recovered tab clears its draft; closing other tabs leaves it sealed.
+- Test extended: recovered draft open -> save a different document -> sealed draft still discardable; saving recovered doc clears it. Config C 4/4.

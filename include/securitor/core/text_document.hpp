@@ -23,6 +23,8 @@ public:
     const std::string &path() const { return path_; }
     const std::string &content() const { return content_; }
     DocumentState state() const { return state_; }
+    bool isRecoveredDraft() const { return recoveredDraft_; }
+    void setRecoveredDraft(bool v) { recoveredDraft_ = v; }
     const std::string &error() const { return error_; }
     LineEnding lineEnding() const { return lineEnding_; }
     TextEncoding encoding() const { return encoding_; }
@@ -59,6 +61,7 @@ public:
 
 private:
     std::string path_;
+    bool recoveredDraft_ = false;
     std::string content_;
     DocumentState state_ = DocumentState::Saved;
     std::string error_;

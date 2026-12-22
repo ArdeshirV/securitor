@@ -1649,8 +1649,14 @@ void ControllerTests::encryptedCrashRecovery() {
         c.newDocument();
         QVERIFY(c.recoverDraft());
         c.setDocumentText("draft-content-secret-2");
-        c.flushRecoveryDraftForTest();
+        // Saving a DIFFERENT document while the recovered draft is open must
+        // not delete the sealed recovered draft or overwrite it.
+        c.newDocument();
+        c.setDocumentText("other-doc-content");
+        QVERIFY(!c.saveDocumentToVault("other.txt").isEmpty());
         QVERIFY(c.discardRecovery());
+        c.setDocumentText("draft-content-secret-3");
+        QVERIFY(!c.saveDocumentToVault("recovered-saved.txt").isEmpty());
         QVERIFY(!c.recoveryAvailable());
         // A lock with a pending debounced draft still seals it before persist
         // (lockVault is also called on application shutdown via aboutToQuit).

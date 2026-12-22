@@ -1902,7 +1902,7 @@ QString AppController::saveDocumentToVault(const QString &name) {
     }
     vaultDocumentId_ = QString::fromStdString(id);
     doc->markSaved();
-    clearRecoveryDraft(true);
+    maybeClearRecoveryForSavedDoc();
     setStatus(tr("Saved to vault: %1").arg(name));
     emit documentChanged();
     emit tabsChanged();
@@ -2218,7 +2218,10 @@ bool AppController::saveDocumentAsForcedImpl(const QString &path, bool force) {
         }
         target->setDiskStamp(core::TextDocument::statStamp(p));
         target->markSaved();
-        clearRecoveryDraft(true);
+        if (recoveredDraftActive_ && target->isRecoveredDraft()) {
+            // active() may be target; use explicit check through helper
+        }
+        maybeClearRecoveryForSavedDoc();
     }
     const std::string extUpper = QFileInfo(path).suffix().toUpper().toStdString();
     recentFilesCache_.add(p, extUpper.empty() ? "TXT" : extUpper);
@@ -2235,6 +2238,9 @@ bool AppController::saveDocumentAsForcedImpl(const QString &path, bool force) {
 
 void AppController::saveRecoveryDraftNow() {
     if (!vault_.isOpen() || !documentStore_) return;
+    // Never overwrite a sealed recovered draft with a different document while
+    // the recovered copy is still open and unsaved.
+    if (recoveredDraftActive_) return;
     auto *doc = session_.active();
     if (!doc) return;
     if (doc->state() == core::DocumentState::Saved) {
@@ -2296,6 +2302,14 @@ void AppController::refreshRecoveryState() {
     emit recoveryChanged();
 }
 
+void AppController::maybeClearRecoveryForSavedDoc() {
+    auto *doc = session_.active();
+    if (!doc) return;
+    if (recoveredDraftActive_ && !doc->isRecoveredDraft()) return; // keep sealed draft
+    if (doc->isRecoveredDraft()) doc->setRecoveredDraft(false);
+    clearRecoveryDraft(true);
+}
+
 void AppController::flushPendingRecovery() {
     if (recoveryTimer_ && recoveryTimer_->isActive()) {
         recoveryTimer_->stop();
@@ -2323,6 +2337,7 @@ bool AppController::recoverDraft() {
     const int idx = session_.newDocument();
     session_.setActive(idx);
     session_.setActiveContent(rec.content);
+    if (auto *rd = session_.at(idx)) rd->setRecoveredDraft(true);
     vaultDocumentId_.clear();
     workspaceFileId_.clear();
     resetTransientState();
@@ -2381,6 +2396,7 @@ void AppController::closeTabWithDecision(int index, int decision) {
     // decision: 0 = save, 1 = discard, 2 = cancel
     if (index < 0 || index >= static_cast<int>(session_.count())) return;
     const bool wasActive = (index == session_.activeIndex());
+    const bool wasRecovered = session_.at(index) && session_.at(index)->isRecoveredDraft();
     if (!isTabModified(index)) {
         session_.close(index);
     } else if (decision == 0) {
@@ -2400,8 +2416,16 @@ void AppController::closeTabWithDecision(int index, int decision) {
     }
     // The sealed recovery draft corresponds to the active document; only a
     // closed active tab invalidates it (Save already cleared it). Closing a
-    // background tab must not discard the active tab's draft.
-    if (wasActive) clearRecoveryDraft(true);
+    // background tab must not discard the active tab's draft. While a sealed
+    // recovered draft is open, only closing that recovered tab clears it.
+    if (wasActive) {
+        if (wasRecovered) {
+            if (auto *d = session_.active()) d->setRecoveredDraft(false);
+            clearRecoveryDraft(true);
+        } else if (!recoveredDraftActive_) {
+            clearRecoveryDraft(true);
+        }
+    }
     resetTransientState();
     setStatus(tr("Closed tab"));
     emit documentChanged();
@@ -3069,7 +3093,7 @@ bool AppController::workspaceSaveFile() {
         return false;
     }
     doc->markSaved();
-    clearRecoveryDraft(true);
+    maybeClearRecoveryForSavedDoc();
     workspaceError_.clear();
     setStatus(tr("Saved encrypted file"));
     emit documentChanged();

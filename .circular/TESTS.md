@@ -385,3 +385,6 @@ Result: PASS 2/2
 
 ## 2026-12-22 (encoding dirty + discard pending timer)
 - `encryptedCrashRecovery` extended. Config C 4/4.
+
+## 2026-12-22 (recovered draft preservation)
+- `encryptedCrashRecovery` extended: unrelated save does not delete sealed recovered draft. Config C 4/4.

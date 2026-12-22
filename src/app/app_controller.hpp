@@ -424,6 +424,7 @@ private:
     void saveRecoveryDraftNow();
     void flushPendingRecovery();
     void scheduleRecoveryIfDirty();
+    void maybeClearRecoveryForSavedDoc();
     void clearRecoveryDraft(bool persistVault);
     void refreshRecoveryState();
     std::string lastTransferState_;
