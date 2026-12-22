@@ -379,3 +379,6 @@ Result: PASS 2/2
 
 ## 2026-12-22 (message persist-before-send)
 - `commTransportMessageIntegration` extended: send persist failure refuses send. Config C 4/4.
+
+## 2026-12-22 (lock clears peer log/session info)
+- Config C 4/4.

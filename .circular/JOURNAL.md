@@ -685,3 +685,7 @@
 
 ## 2026-12-22 — CI green at 792d80f
 - GitHub Actions run 50999887679 (HEAD 792d80f): SUCCESS 4/4 jobs.
+
+## 2026-12-22 — Defect fix: lockVault retained plaintext peer log and connection info
+- `lockVault` now clears `peerMessages_` (plaintext chat log), `commActiveConversation_`, and last connect host/port/TLS/pin state in addition to peer session state, so a locked vault does not retain plaintext peer conversation or connection metadata in memory.
+- Config C 4/4, 0 warnings.

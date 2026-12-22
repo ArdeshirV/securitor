@@ -1786,6 +1786,13 @@ void AppController::lockVault() {
     lastTransferState_.clear();
     lastTransferActive_ = false;
     lastTransferTransferred_ = 0;
+    // A locked vault must not retain plaintext peer chat log or connection info.
+    peerMessages_.clear();
+    commActiveConversation_.clear();
+    lastConnectHost_.clear();
+    lastConnectPort_ = 0;
+    lastConnectTls_ = SecnetTlsParams{};
+    hadLastConnect_ = false;
     emit peerChanged();
     // Persist before closing (best effort; the user may have unpersisted state).
     if (vault_.isOpen()) {
