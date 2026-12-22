@@ -682,3 +682,6 @@
 - `commSendMessage` now persists the queued message BEFORE any transport send; on store/persist failure the model/vault are rolled back, `peerError_` is set and empty is returned (nothing sent, no phantom row).
 - `commRetryMessage` returns false with an honest error when the state update cannot be persisted after the message was put on the wire (it no longer reports success).
 - Test extended in `commTransportMessageIntegration`: persist failure on send leaves no queued row and reports error. Config C 4/4.
+
+## 2026-12-22 — CI green at 792d80f
+- GitHub Actions run 50999887679 (HEAD 792d80f): SUCCESS 4/4 jobs.
