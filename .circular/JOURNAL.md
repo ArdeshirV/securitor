@@ -789,3 +789,6 @@
 - Android x86_64 (for emulator) cross-builds with Qt 6.12 android_x86_64 + NDK r30; SQLite 3.45 and BENC v2.1.2 rebuilt with `-fPIC` (required for Android PIE `.so` linking). `cmake --build --target apk` produced `android-build/securitor.apk` (unsigned) and `android-build-release-unsigned.apk`.
 - Emulator runtime: created AVD `sec33` (system image android-33 google_apis x86_64) but emulator fails to start: `libandroid-emu-curl.so` missing from installed emulator package; user not in kvm group. AVD removed; runtime NOT validated.
 - Linux Config A 3/3, C 4/4, 0 warnings after CMake changes.
+
+## 2026-12-22 — CI green at 301a5e5
+- GitHub Actions run 51200657705 (HEAD 301a5e5): SUCCESS 4/4 jobs with Android packaging/CMake changes.
