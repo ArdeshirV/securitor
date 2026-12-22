@@ -697,3 +697,6 @@
 - Changing the document encoding now marks the document Modified and schedules recovery, so closing a tab prompts to save instead of silently losing the encoding choice (`TextDocument::markModified`).
 - `discardRecovery` now also clears a pending debounce timer even when no sealed draft exists yet, so a subsequent scheduled save cannot recreate a discarded draft; returns true for that pending-only case.
 - Config C 4/4.
+
+## 2026-12-22 — CI green at 11ecd97
+- GitHub Actions run 51040710273 (HEAD 11ecd97): SUCCESS 4/4 jobs.
