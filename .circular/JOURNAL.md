@@ -574,3 +574,6 @@
 ## 2026-12-22 — Validation: identity/contact field bounds
 - `CommunicationModel::createIdentity` rejects displayName >256 / fingerprint >128 chars; `createContact` rejects displayName >256 / address >512 chars. Core test extended.
 - Config C 4/4.
+
+## 2026-12-22 — CI green at 8d654ba
+- GitHub Actions run 50968376446 (HEAD 8d654ba): SUCCESS 4/4 jobs.
