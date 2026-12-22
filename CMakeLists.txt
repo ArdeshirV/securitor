@@ -218,12 +218,36 @@ if(SECURITOR_BUILD_GUI)
   if(UNIX AND NOT APPLE AND NOT ANDROID)
     find_package(Qt6 REQUIRED COMPONENTS DBus)
   endif()
-  add_executable(securitor
-    src/main.cpp
-    src/app/app_controller.cpp
-    src/app/keyring.cpp
-    resources.qrc
-  )
+  if(ANDROID)
+    qt_add_executable(securitor
+      src/main.cpp
+      src/app/app_controller.cpp
+      src/app/keyring.cpp
+      resources.qrc
+    )
+    qt_add_resources(securitor "qml"
+      PREFIX "/"
+      BASE "ui"
+      FILES
+        ui/qml/Main.qml
+        ui/qml/components/AppButton.qml
+        ui/qml/components/NavItem.qml
+        ui/qml/components/StatusBadge.qml
+        ui/qml/pages/AboutPage.qml
+        ui/qml/pages/EditorPage.qml
+        ui/qml/pages/FilesPage.qml
+        ui/qml/pages/CommunicationsPage.qml
+        ui/qml/pages/SettingsPage.qml
+        ui/qml/pages/WorkspacePage.qml
+    )
+  else()
+    add_executable(securitor
+      src/main.cpp
+      src/app/app_controller.cpp
+      src/app/keyring.cpp
+      resources.qrc
+    )
+  endif()
   target_include_directories(securitor PRIVATE src)
   target_compile_definitions(securitor PRIVATE SECURITOR_VERSION="${PROJECT_VERSION}")
   if(UNIX AND NOT APPLE)
@@ -255,7 +279,11 @@ endif()
 
 install(TARGETS securitor_core ARCHIVE DESTINATION lib)
 if(SECURITOR_BUILD_GUI)
-  install(TARGETS securitor RUNTIME DESTINATION bin BUNDLE DESTINATION .)
+  if(ANDROID)
+    install(TARGETS securitor LIBRARY DESTINATION lib)
+  else()
+    install(TARGETS securitor RUNTIME DESTINATION bin BUNDLE DESTINATION .)
+  endif()
   if(SECURITOR_BUNDLE_QT AND Qt6_VERSION VERSION_GREATER_EQUAL 6.5)
     qt_generate_deploy_app_script(
       TARGET securitor

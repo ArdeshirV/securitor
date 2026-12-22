@@ -434,3 +434,6 @@ Result: PASS 2/2
 
 ## 2026-12-22 (envelope id bounds)
 - commTransportMessageIntegration extended: oversized/invalid peer id envelopes ignored. Config C 4/4.
+
+## 2026-12-22 (Android APK build)
+- APK `android-build/securitor.apk` built (x86_64, Qt Android 6.12, NDK r30, SQLite 3.45, BENC v2.1.2 static). Emulator runtime not validated (missing emulator shared lib, no kvm group). Linux Config A 3/3 and C 4/4 pass.
