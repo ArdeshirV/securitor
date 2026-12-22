@@ -1267,7 +1267,13 @@ void AppController::setDocumentText(const QString &v) {
     emit searchMatchChanged();
     emit documentChanged();
     emit tabsChanged();
-    if (vault_.isOpen() && documentStore_ && doc && doc->state() != core::DocumentState::Saved) {
+    scheduleRecoveryIfDirty();
+}
+
+void AppController::scheduleRecoveryIfDirty() {
+    auto *doc = session_.active();
+    if (vault_.isOpen() && documentStore_ && !recoveredDraftActive_ && doc &&
+        doc->state() != core::DocumentState::Saved) {
         if (recoveryTimer_) recoveryTimer_->start();
     }
 }
@@ -2306,6 +2312,7 @@ int AppController::replaceAll() {
         emit searchMatchChanged();
         emit documentChanged();
         emit tabsChanged();
+        scheduleRecoveryIfDirty();
     }
     setStatus(tr("Replaced %1 occurrence(s)").arg(static_cast<qulonglong>(n)));
     return static_cast<int>(n);

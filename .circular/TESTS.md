@@ -313,3 +313,6 @@ Result: PASS 2/2
 
 ## 2026-12-22 (background-tab discard keeps active draft)
 - `encryptedCrashRecovery` extended: background-tab discard preserves active-tab draft. Config C 4/4.
+
+## 2026-12-22 (replaceAll schedules recovery)
+- `encryptedCrashRecovery` extended: replaceAll triggers recovery draft. Config C 4/4.

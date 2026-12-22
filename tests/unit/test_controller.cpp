@@ -1611,6 +1611,16 @@ void ControllerTests::encryptedCrashRecovery() {
         c.closeTabWithDecision(c.activeTab(), 1);
         QVERIFY(!c.recoveryAvailable());
         // Discarding a background modified tab keeps the active tab's draft.
+        // replaceAll schedules recovery for the modified active document.
+        c.newDocument();
+        c.setDocumentText("alpha-one alpha-two");
+        c.setProperty("searchQuery", "alpha");
+        c.setProperty("replaceText", "beta");
+        QCOMPARE(c.replaceAll(), 2);
+        c.flushRecoveryDraftForTest();
+        QVERIFY(c.recoveryAvailable());
+        QVERIFY(c.recoveryPreview().contains("beta-one beta-two"));
+        QVERIFY(c.discardRecovery());
         c.newDocument();
         c.setDocumentText("keep-active-draft");
         c.flushRecoveryDraftForTest();

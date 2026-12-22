@@ -421,6 +421,7 @@ private:
     QTimer *recoveryTimer_ = nullptr;
     void saveRecoveryDraftNow();
     void flushPendingRecovery();
+    void scheduleRecoveryIfDirty();
     void clearRecoveryDraft(bool persistVault);
     void refreshRecoveryState();
     std::string lastTransferState_;
