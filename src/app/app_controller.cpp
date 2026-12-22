@@ -1605,6 +1605,18 @@ void AppController::notifyUserActivity() {
 
 void AppController::lockVault() {
     if (autoLockTimer_) autoLockTimer_->stop();
+    // Seal a pending debounced recovery draft before the final persist so a
+    // lock (manual, auto-lock or lifecycle) does not lose unsaved content.
+    flushPendingRecovery();
+    // Locking ends any live network session and stops peer polling; a locked
+    // vault must not keep a peer session or process inbound frames.
+    if (peerTimer_) peerTimer_->stop();
+    transport_.stop();
+    peerState_ = QString::fromStdString(transport_.state());
+    discoveryStatus_.clear();
+    peerTrust_.clear();
+    peerError_.clear();
+    lastPairingState_.clear();
     // Persist before closing (best effort; the user may have unpersisted state).
     if (vault_.isOpen()) {
         std::string err;

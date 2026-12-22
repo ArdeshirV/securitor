@@ -322,3 +322,6 @@ Result: PASS 2/2
 
 ## 2026-12-22 (pairing expiry UI refresh)
 - Config C 4/4; peer timer emits peerChanged on pairing state transition.
+
+## 2026-12-22 (lock flushes recovery, stops peer session)
+- `encryptedCrashRecovery` extended: lock with pending draft seals it. Config C 4/4.

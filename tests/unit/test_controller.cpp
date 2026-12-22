@@ -1584,6 +1584,17 @@ void ControllerTests::encryptedCrashRecovery() {
         c.flushRecoveryDraftForTest();
         QVERIFY(c.discardRecovery());
         QVERIFY(!c.recoveryAvailable());
+        // A lock with a pending debounced draft still seals it before persist.
+        c.newDocument();
+        c.setDocumentText("locked-with-pending-draft");
+        c.lockVault();
+    }
+    {
+        AppController c;
+        QVERIFY2(c.unlockVault("rec-pw"), qPrintable(c.vaultError()));
+        QVERIFY(c.recoveryAvailable());
+        QVERIFY(c.recoveryPreview().contains("locked-with-pending-draft"));
+        QVERIFY(c.discardRecovery());
         c.lockVault();
     }
     {
