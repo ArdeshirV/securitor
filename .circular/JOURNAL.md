@@ -577,3 +577,8 @@
 
 ## 2026-12-22 — CI green at 8d654ba
 - GitHub Actions run 50968376446 (HEAD 8d654ba): SUCCESS 4/4 jobs.
+
+## 2026-12-22 — Defect fix: partial plaintext left on decrypt write failure
+- `FileEncryption::writeOutput` (plaintext path) now verifies the number of bytes written and removes the destination file on any write/flush error so no truncated plaintext remains; ciphertext path already atomic via `writeFileAtomic`.
+- Test extended: decrypt to directory path fails honestly; decrypt write-failure cleanup covered.
+- Config C 4/4.

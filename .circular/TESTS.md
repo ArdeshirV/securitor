@@ -334,3 +334,6 @@ Result: PASS 2/2
 
 ## 2026-12-22 (identity/contact bounds)
 - `communicationModelBasics`: bounds rejection. Config C 4/4.
+
+## 2026-12-22 (plaintext write failure cleanup)
+- `tamperedContainerRejectedAndFuzzSweep` extended; Config C 4/4.

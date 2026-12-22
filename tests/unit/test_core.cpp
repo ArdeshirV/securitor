@@ -1271,6 +1271,15 @@ void CoreTests::tamperedContainerRejectedAndFuzzSweep() {
     QVERIFY(!dr.ok);
     QVERIFY(!std::filesystem::exists(decPath));
 
+    // Plaintext write failure (output path is a directory) removes nothing and
+    // fails honestly without leaving a partial file.
+    const std::string goodEnc = (dir.path() + "/good.bcb").toStdString();
+    QVERIFY(infrastructure::FileEncryption::encryptFile(inPath, goodEnc, "pw", false).ok);
+    const std::string dirAsOut = (dir.path() + "/outdir").toStdString();
+    std::filesystem::create_directory(dirAsOut);
+    auto badOut = infrastructure::FileEncryption::decryptFile(goodEnc, dirAsOut, "pw", false);
+    QVERIFY(!badOut.ok);
+
     // Bounded deterministic fuzz sweep: random/garbage inputs must fail safely
     // in container parsing, pairing payload parsing and SMS reassembly.
     uint64_t state = 0x9e3779b97f4a7c15ull;

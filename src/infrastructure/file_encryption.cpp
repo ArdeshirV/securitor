@@ -61,13 +61,26 @@ FileCryptoResult writeOutput(const std::string &outputPath, const std::vector<ui
         const std::string text(reinterpret_cast<const char *>(data.data()), data.size());
         if (!core::writeFileAtomic(outputPath, text, &err)) return fail("write failed: " + err);
     } else {
+        // Plaintext is never staged in a temporary file (user-approved output
+        // path only); on any write failure remove the partial destination so
+        // no truncated plaintext is left behind.
         std::ofstream out(outputPath, std::ios::binary | std::ios::trunc);
         if (!out) return fail("cannot open output file for writing");
+        bool writeOk = true;
         if (!data.empty()) {
             out.write(reinterpret_cast<const char *>(data.data()), static_cast<std::streamsize>(data.size()));
+            if (!out) writeOk = false;
         }
         out.flush();
-        if (!out) return fail("failed to write output file");
+        if (!out) writeOk = false;
+        const auto written = out.tellp();
+        out.close();
+        if (writeOk && (written < 0 || static_cast<uint64_t>(written) != data.size())) writeOk = false;
+        if (!writeOk) {
+            std::error_code rmEc;
+            std::filesystem::remove(outputPath, rmEc);
+            return fail("failed to write output file (partial output removed)");
+        }
     }
     FileCryptoResult r;
     r.ok = true;
