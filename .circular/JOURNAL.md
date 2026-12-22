@@ -773,3 +773,6 @@
 - SQLite 3.45 amalgamation cross-compiled with NDK clang (aarch64-linux-android28) to libsqlite3-android.a; BENC v2.1.2 cross-built for Android arm64 (-DBENC_STATIC) to libbenc.a.
 - Securitor configured with Qt 6.12 android_arm64_v8a toolchain (QT_HOST_PATH Linux Qt 6.12), SQLite amalgamation, BENC static; built-and-linked `securitor` ELF aarch64 PIE Android 28 (11.2 MB) with 0 errors. Android Keystore keyring branch compiled and linked in this build.
 - No APK packaging (no Android Gradle/Qt deployment run) and no emulator runtime test; libsecnet v1.1.3 Android/OpenSSL not built. Classified cross-build only.
+
+## 2026-12-22 — CI green at 26ac7b4; emulator probe
+- GitHub Actions run 51191320468 (HEAD 26ac7b4): SUCCESS 4/4 jobs.
