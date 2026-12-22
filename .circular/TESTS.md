@@ -301,3 +301,6 @@ Result: PASS 2/2
 
 ## 2026-12-22 (self-contained Qt bundle)
 - `-DSECURITOR_BUNDLE_QT=ON`: install + extracted DEB `--version`/`--smoke` PASS with empty `LD_LIBRARY_PATH`; CPack TGZ+DEB (52 MB) generated. Default build Config C 4/4, 0 warnings.
+
+## 2026-12-22 (default packaging + Config A/B at e76d2df CMake)
+- Default (non-bundled) CPack TGZ/DEB 1.0.0 generated (DEB shlibdeps ON); Config A 3/3, Config B 3/3, 0 warnings.
