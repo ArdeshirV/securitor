@@ -1183,6 +1183,9 @@ QString AppController::commSendMessage(const QString &conversationId, const QStr
         emit commChanged();
         return {};
     }
+    const core::CommunicationModel prevComm = comm_;
+    std::string prevImage;
+    const bool haveImage = vault_.isOpen() && vault_.captureImage(&prevImage, nullptr);
     std::string err;
     const auto id = comm_.appendMessage(conversationId.toStdString(), "local",
                                         body.toStdString(), true, 0, &err);
@@ -1190,6 +1193,18 @@ QString AppController::commSendMessage(const QString &conversationId, const QStr
         peerError_ = QString::fromStdString(err);
         emit commChanged();
         return {};
+    }
+    // Persist the queued message BEFORE any transport send; a message whose
+    // record cannot be persisted must not be sent or reported as queued.
+    if (commStore_) {
+        std::string saveErr;
+        if (!saveCommMetadata(&saveErr)) {
+            comm_ = prevComm;
+            if (haveImage) vault_.restoreImage(prevImage, nullptr);
+            peerError_ = tr("Message persist failed: %1").arg(QString::fromStdString(saveErr));
+            emit commChanged();
+            return {};
+        }
     }
     // Route through the transport only when a session is established. Without
     // an established connection the message stays Queued (offline queue) and is
@@ -1204,8 +1219,8 @@ QString AppController::commSendMessage(const QString &conversationId, const QStr
             comm_.setMessageState(id, core::MessageState::Failed, nullptr);
             peerError_ = QString::fromStdString(terr);
         }
+        persistCommQuiet();
     }
-    persistCommQuiet();
     emit commChanged();
     return QString::fromStdString(id);
 }
@@ -1261,7 +1276,15 @@ bool AppController::commRetryMessage(const QString &conversationId, const QStrin
     comm_.setMessageState(messageId.toStdString(), core::MessageState::Sending, nullptr);
     pendingSends_[found->id] = found->id;
     peerError_.clear();
-    persistCommQuiet();
+    std::string saveErr;
+    if (commStore_ && !saveCommMetadata(&saveErr)) {
+        // The message is already on the wire; report the persistence failure
+        // honestly instead of returning success.
+        peerError_ = tr("Message sent but state persist failed: %1")
+                         .arg(QString::fromStdString(saveErr));
+        emit commChanged();
+        return false;
+    }
     emit commChanged();
     return true;
 }

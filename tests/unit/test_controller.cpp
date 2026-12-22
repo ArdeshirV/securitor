@@ -1000,6 +1000,13 @@ void ControllerTests::commTransportMessageIntegration() {
                  static_cast<int>(core::MessageState::Queued));
         // Unknown message id cannot be retried.
         QVERIFY(!c.commRetryMessage(conv, QStringLiteral("no-such-id")));
+        // Message persist failure before send: nothing sent, no phantom queued row.
+        const int beforeCount = c.commMessages().size();
+        c.setPersistFailureForTest(true);
+        QVERIFY(c.commSendMessage(conv, "persist-fail").isEmpty());
+        c.setPersistFailureForTest(false);
+        QVERIFY(c.peerError().contains("persist failed"));
+        QCOMPARE(c.commMessages().size(), beforeCount);
         // Empty and oversized message bodies are refused honestly.
         QVERIFY(c.commSendMessage(conv, QString()).isEmpty());
         QVERIFY(c.commSendMessage(conv, QString(65537, QLatin1Char('x'))).isEmpty());

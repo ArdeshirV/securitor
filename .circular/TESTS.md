@@ -376,3 +376,6 @@ Result: PASS 2/2
 
 ## 2026-12-22 (pairing persistence rollback)
 - `pairingControllerWorkflow` extended: revoke persist failure rolls back. Config C 4/4.
+
+## 2026-12-22 (message persist-before-send)
+- `commTransportMessageIntegration` extended: send persist failure refuses send. Config C 4/4.
