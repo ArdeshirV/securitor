@@ -1612,6 +1612,10 @@ void ControllerTests::encryptedCrashRecovery() {
         // Saving a document clears any pending recovery draft.
         c.newDocument();
         c.setDocumentText("will-save");
+        // Oversized editor paste is refused, previous content retained.
+        c.setDocumentText(QString(17 * 1024 * 1024, QLatin1Char('a')));
+        QCOMPARE(c.documentText(), QStringLiteral("will-save"));
+        QVERIFY(c.statusMessage().contains("too large"));
         c.flushRecoveryDraftForTest();
         QVERIFY(c.recoveryAvailable());
         QVERIFY(!c.saveDocumentToVault("saved.txt").isEmpty());

@@ -1290,11 +1290,17 @@ void AppController::setClipboardClearSeconds(int v) {
 
 void AppController::setDocumentText(const QString &v) {
     notifyUserActivity();
+    constexpr int kMaxDocBytes = 16 * 1024 * 1024;
+    const QByteArray utf8 = v.toUtf8();
     auto *doc = session_.active();
+    if (doc && utf8.size() > kMaxDocBytes) {
+        setStatus(tr("Document too large to edit in memory (max %1 MiB)").arg(kMaxDocBytes / (1024 * 1024)));
+        return;
+    }
     if (!doc) {
         session_.newDocument();
     }
-    session_.setActiveContent(v.toStdString());
+    session_.setActiveContent(utf8.toStdString());
     searchMatchStart_ = -1;
     searchMatchLength_ = 0;
     emit searchMatchChanged();

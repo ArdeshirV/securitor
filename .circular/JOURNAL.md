@@ -592,3 +592,7 @@
 
 ## 2026-12-22 — CI green at 544c9fc
 - GitHub Actions run 50971630611 (HEAD 544c9fc): SUCCESS 4/4 jobs.
+
+## 2026-12-22 — Defect fix: unbounded editor content via setDocumentText
+- `setDocumentText` now refuses content >16 MiB UTF-8 (matching openDocument/file cap) and keeps previous content with an honest status message; oversized paste cannot force large memory/vault growth.
+- Test extended: 17 MiB setDocumentText rejected. Config C 4/4.

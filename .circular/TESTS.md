@@ -340,3 +340,6 @@ Result: PASS 2/2
 
 ## 2026-12-22 (SMS fragment total cap)
 - `tamperedContainerRejectedAndFuzzSweep` extended with huge-total fragment; Config C 4/4.
+
+## 2026-12-22 (editor content cap)
+- `encryptedCrashRecovery` extended: 17 MiB paste refused. Config C 4/4.
