@@ -413,6 +413,7 @@ private:
     std::unique_ptr<PairingStoreSqlite> pairingStore_;
     std::vector<PairedDevice> pairedDevices_;
     QString pairingError_;
+    QString lastPairingState_;
     std::map<std::string, std::string> pendingSends_; // correlation id -> message id
     bool recoveryAvailable_ = false;
     bool recoveredDraftActive_ = false;

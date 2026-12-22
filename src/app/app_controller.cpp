@@ -228,6 +228,12 @@ AppController::AppController(QObject *parent)
             peerFingerprint_ = fp;
             emit peerChanged();
         }
+        // Reflect time-based pairing expiry in the UI without user action.
+        const QString pst = pairingState();
+        if (pst != lastPairingState_) {
+            lastPairingState_ = pst;
+            emit peerChanged();
+        }
     });
 }
 
@@ -581,6 +587,8 @@ QString AppController::pairingStartOffer(int port, const QString &hostOverride) 
         return {};
     }
     pairingError_.clear();
+    if (peerTimer_ && !peerTimer_->isActive()) peerTimer_->start();
+    lastPairingState_ = pairingState();
     emit peerChanged();
     return QString::fromStdString(pairing_.payload());
 }
