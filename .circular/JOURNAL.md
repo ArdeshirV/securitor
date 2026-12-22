@@ -689,3 +689,6 @@
 ## 2026-12-22 — Defect fix: lockVault retained plaintext peer log and connection info
 - `lockVault` now clears `peerMessages_` (plaintext chat log), `commActiveConversation_`, and last connect host/port/TLS/pin state in addition to peer session state, so a locked vault does not retain plaintext peer conversation or connection metadata in memory.
 - Config C 4/4, 0 warnings.
+
+## 2026-12-22 — CI green at 4b7df04
+- GitHub Actions run 51036442775 (HEAD 4b7df04): SUCCESS 4/4 jobs. Config A 3/3, B 3/3, C 4/4 locally.
