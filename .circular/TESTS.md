@@ -411,3 +411,6 @@ Result: PASS 2/2
 
 ## 2026-12-22 (async status wait fix)
 - Config C 4/4 x2 PASS with BENC v2.1.1.
+
+## 2026-12-22 (file-op timer stop + lock cancel)
+- Config C 4/4.

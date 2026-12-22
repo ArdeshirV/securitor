@@ -737,3 +737,8 @@
 
 ## 2026-12-22 — CI green at 30305a2
 - GitHub Actions run 51107566077 (HEAD 30305a2): SUCCESS 4/4 jobs.
+
+## 2026-12-22 — Defect fix: file-op poll timer kept running after completion
+- `fileOpPollTimer_` emitted `fileOpChanged()` every 100 ms forever once an op finished; now stops after reporting and restarts on each new async op.
+- `lockVault` cancels an in-flight file operation and stops the poll timer so no plaintext processing continues after lock.
+- Config C 4/4, 0 warnings.

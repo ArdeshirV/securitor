@@ -189,9 +189,9 @@ AppController::AppController(QObject *parent)
                 setStatus(tr("File operation failed: %1").arg(st.error));
             }
         }
+        fileOpPollTimer_->stop();
         emit fileOpChanged();
     });
-    fileOpPollTimer_->start();
 
     recoveryTimer_ = new QTimer(this);
     recoveryTimer_->setSingleShot(true);
@@ -1815,6 +1815,9 @@ void AppController::lockVault() {
     // Seal a pending debounced recovery draft before the final persist so a
     // lock (manual, auto-lock or lifecycle) does not lose unsaved content.
     flushPendingRecovery();
+    // A running file operation must not keep processing plaintext after lock.
+    if (fileOpState_ && !fileOpState_->done.load()) fileOpState_->cancel.store(true);
+    if (fileOpPollTimer_) fileOpPollTimer_->stop();
     // Locking ends any live network session and stops peer polling; a locked
     // vault must not keep a peer session or process inbound frames.
     if (peerTimer_) peerTimer_->stop();
@@ -2709,6 +2712,7 @@ bool AppController::encryptFileToAsync(const QString &inputPath, const QString &
     state->done.store(false);
     fileOpState_ = state;
     emit fileOpChanged();
+    if (fileOpPollTimer_ && !fileOpPollTimer_->isActive()) fileOpPollTimer_->start();
     const std::string in = inputPath.toStdString(), out = outputPath.toStdString();
     const std::string pw = password.toStdString();
     const std::string keyPath = publicKeyPath.toStdString();
@@ -2747,6 +2751,7 @@ bool AppController::decryptFileToAsync(const QString &inputPath, const QString &
     state->done.store(false);
     fileOpState_ = state;
     emit fileOpChanged();
+    if (fileOpPollTimer_ && !fileOpPollTimer_->isActive()) fileOpPollTimer_->start();
     const std::string in = inputPath.toStdString(), out = outputPath.toStdString();
     const std::string pw = password.toStdString();
     const std::string keyPath = secretKeyPath.toStdString();
