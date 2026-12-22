@@ -582,3 +582,6 @@
 - `FileEncryption::writeOutput` (plaintext path) now verifies the number of bytes written and removes the destination file on any write/flush error so no truncated plaintext remains; ciphertext path already atomic via `writeFileAtomic`.
 - Test extended: decrypt to directory path fails honestly; decrypt write-failure cleanup covered.
 - Config C 4/4.
+
+## 2026-12-22 — CI green at a1b99dc
+- GitHub Actions run 50969989504 (HEAD a1b99dc): SUCCESS 4/4 jobs.
