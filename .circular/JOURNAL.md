@@ -792,3 +792,7 @@
 
 ## 2026-12-22 — CI green at 301a5e5
 - GitHub Actions run 51200657705 (HEAD 301a5e5): SUCCESS 4/4 jobs with Android packaging/CMake changes.
+
+## 2026-12-22 — macOS cross-build probe (blocked)
+- osxcross toolchain + MacOSX15.1 SDK + Qt 6.10.2 macOS kit present; SQLite 3.45 amalgamation cross-compiled for macOS x86_64 cleanly.
+- BENC v2.1.2 macOS configure blocked: osxcross `ld64` cannot load (`libdispatch.so` missing; `libxml2.so.2` only available from unrelated NDK/Studio installs). Did not modify Apple toolchain; macOS build remains BLOCKED. Securitor macOS not built.
