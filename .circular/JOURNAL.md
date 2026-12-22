@@ -667,3 +667,6 @@
 ## 2026-12-22 — Defect fix: normal application exit skipped pending recovery flush
 - `main.cpp` connects `QCoreApplication::aboutToQuit` to `controller.lockVault()` so pending debounced recovery drafts are sealed and the vault persisted before shutdown (previously only lifecycle deactivation/lock triggered the flush).
 - Config C 4/4; gui_smoke clean.
+
+## 2026-12-22 — CI green at 3b6cc42
+- GitHub Actions run 50993497465 (HEAD 3b6cc42): SUCCESS 4/4 jobs.
