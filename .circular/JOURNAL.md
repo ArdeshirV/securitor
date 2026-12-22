@@ -734,3 +734,6 @@
 
 ## 2026-12-22 — Fix flaky async hybrid test
 - `asyncFileOpProgressAndCancel` waited only for `fileOpActive()` false but asserted status updated by the 100 ms poll timer; now waits for the status message (`QTRY_VERIFY_WITH_TIMEOUT`). 2x full Config C 4/4 PASS.
+
+## 2026-12-22 — CI green at 30305a2
+- GitHub Actions run 51107566077 (HEAD 30305a2): SUCCESS 4/4 jobs.
