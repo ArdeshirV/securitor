@@ -1592,6 +1592,14 @@ void ControllerTests::encryptedCrashRecovery() {
         QVERIFY(!c.recoveryAvailable());
         c.lockVault();
     }
+    // Clearing the recovery draft on save is durably persisted (fresh process).
+    {
+        AppController c;
+        QVERIFY2(c.unlockVault("rec-pw"), qPrintable(c.vaultError()));
+        QVERIFY(!c.recoveryAvailable());
+        QVERIFY(c.recoverDraft() == false);
+        c.lockVault();
+    }
     qputenv("SECURITOR_CONFIG_DIR", prev);
 }
 

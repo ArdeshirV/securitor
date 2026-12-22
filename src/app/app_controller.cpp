@@ -1682,7 +1682,7 @@ QString AppController::saveDocumentToVault(const QString &name) {
     }
     vaultDocumentId_ = QString::fromStdString(id);
     doc->markSaved();
-    clearRecoveryDraft(false);
+    clearRecoveryDraft(true);
     setStatus(tr("Saved to vault: %1").arg(name));
     emit documentChanged();
     emit tabsChanged();
@@ -1973,7 +1973,7 @@ bool AppController::saveDocumentAsForcedImpl(const QString &path, bool force) {
         }
         target->setDiskStamp(core::TextDocument::statStamp(p));
         target->markSaved();
-        clearRecoveryDraft(false);
+        clearRecoveryDraft(true);
     }
     const std::string extUpper = QFileInfo(path).suffix().toUpper().toStdString();
     recentFilesCache_.add(p, extUpper.empty() ? "TXT" : extUpper);
@@ -2786,7 +2786,7 @@ bool AppController::workspaceSaveFile() {
         return false;
     }
     doc->markSaved();
-    clearRecoveryDraft(false);
+    clearRecoveryDraft(true);
     workspaceError_.clear();
     setStatus(tr("Saved encrypted file"));
     emit documentChanged();

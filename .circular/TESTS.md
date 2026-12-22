@@ -286,3 +286,6 @@ Result: PASS 2/2
 ## 2026-12-22 (cross-compile checks)
 - mingw x86_64: 14/22 Qt-free core sources compile to objects; 8 need mingw sqlite3 headers. No link/runtime.
 - aarch64: unavailable toolchain, not attempted.
+
+## 2026-12-22 (recovery draft removal durability)
+- `encryptedCrashRecovery` extended: after save + lock/unlock, fresh controller reports no recovery draft. Config C 4/4.
