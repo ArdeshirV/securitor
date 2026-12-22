@@ -428,3 +428,6 @@ Result: PASS 2/2
 
 ## 2026-12-22 (Windows cross-build)
 - x86_64-w64-mingw32-g++ cross-build of Securitor (Qt 6.10.2 mingw_64, SQLite 3.45 amalgamation, BENC v2.1.2 static): `securitor.exe` produced. Wine runtime hung (not validated). Linux configs re-verified.
+
+## 2026-12-22 (Android cross-build)
+- Android arm64: `securitor` ELF aarch64 Android 28 built/linked (Qt Android 6.12, NDK r30, SQLite 3.45, BENC v2.1.2 static). No APK/emulator runtime.

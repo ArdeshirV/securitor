@@ -768,3 +768,8 @@
 - Configured Securitor for Windows with mingw toolchain + Qt 6.10.2 mingw_64 (QT_HOST_PATH = Linux Qt 6.12 for moc/rcc) + SQLite amalgamation + BENC static; built `securitor.exe` (2.99 MB, Config B mode without libsecnet) with 0 errors.
 - Runtime validation under Wine: required mingw runtime DLLs copied; process hangs at GUI/QApplication init under Wine+xvfb (timeout), no output — NOT runtime-validated. Windows remains cross-compile only.
 - libsecnet v1.1.3 Windows build requires OpenSSL for mingw (not available locally); left out of Windows config.
+
+## 2026-12-22 — Android arm64 cross-build achieved (Config B-mode)
+- SQLite 3.45 amalgamation cross-compiled with NDK clang (aarch64-linux-android28) to libsqlite3-android.a; BENC v2.1.2 cross-built for Android arm64 (-DBENC_STATIC) to libbenc.a.
+- Securitor configured with Qt 6.12 android_arm64_v8a toolchain (QT_HOST_PATH Linux Qt 6.12), SQLite amalgamation, BENC static; built-and-linked `securitor` ELF aarch64 PIE Android 28 (11.2 MB) with 0 errors. Android Keystore keyring branch compiled and linked in this build.
+- No APK packaging (no Android Gradle/Qt deployment run) and no emulator runtime test; libsecnet v1.1.3 Android/OpenSSL not built. Classified cross-build only.
