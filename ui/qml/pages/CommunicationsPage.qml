@@ -339,7 +339,7 @@ Page {
                 anchors.fill: parent
                 spacing: 6
                 Label {
-                    text: "Encrypts text through BENC into a text container and splits it into <=160-char fragments (SC1). OS SMS sending is not implemented; copy fragments to your SMS app manually. Always confirm before sending."
+                    text: "Encrypts text through BENC into a text container and splits it into <=160-char fragments (SC1). Always confirm before sending.\n" + app.smsTransportReason
                     wrapMode: Text.WordWrap
                     Layout.fillWidth: true
                 }

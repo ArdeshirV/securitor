@@ -752,3 +752,8 @@
 - Securitor error paths already propagate `secnet_status_string` for SECNET_ERR_LIMIT/INVALID_STATE and report async transfer Failed states; verified via existing secnet tests (13/13).
 - Android Keystore keyring adapter implemented in `src/app/keyring.cpp` (`Q_OS_ANDROID` branch): AES-256-GCM key generated in AndroidKeyStore via KeyGenParameterSpec (non-exportable, no user-auth requirement), IV+ciphertext stored in app SharedPreferences, store/lookup/clear, honest errors (missing/invalidated key, unavailable keystore); no plaintext fallback. Syntax-checked cleanly with NDK aarch64-linux-android28-clang++ against Qt 6.12 android_arm64_v8a headers; not linked or runtime-tested.
 - Docs updated; Config A 3/3, B 3/3, C 4/4, 0 warnings.
+
+## 2026-12-22 — SMS capability response + workspace policy decision
+- `AppController` exposes `smsTransportAvailable` (false) and `smsTransportReason` with per-platform explanation (Android SEND_SMS permission/policy, iOS no sending API, desktop no SMS); CommunicationsPage shows it next to the SC1 fragment workflow. No fake OS SMS transport.
+- Added `docs/WORKSPACE_POLICY.md` recording the architectural decision to retain the 16 MiB workspace cap (whole sealed snapshot), the rationale, preserved security invariants, and the incremental per-object streaming redesign path.
+- CI green 4/4 at 144199a (run 51182026396) with BENC v2.1.2 + libsecnet v1.1.3.

@@ -117,6 +117,8 @@ class AppController : public QObject {
     Q_PROPERTY(QString pairingOfferPayload READ pairingOfferPayload NOTIFY peerChanged)
     Q_PROPERTY(QVariantList pairedDevices READ pairedDevices NOTIFY peerChanged)
     Q_PROPERTY(bool qrAvailable READ qrAvailable CONSTANT)
+    Q_PROPERTY(bool smsTransportAvailable READ smsTransportAvailable CONSTANT)
+    Q_PROPERTY(QString smsTransportReason READ smsTransportReason CONSTANT)
     Q_PROPERTY(bool fileOpActive READ fileOpActive NOTIFY fileOpChanged)
     Q_PROPERTY(double fileOpProgress READ fileOpProgress NOTIFY fileOpChanged)
     Q_PROPERTY(QString fileOpLabel READ fileOpLabel NOTIFY fileOpChanged)
@@ -254,6 +256,13 @@ public:
                                          bool overwriteApproved);
     // SMS bridge payload layer: BENC text container (.bct) fragmented for SMS.
     // No OS SMS transport here; caller must show an explicit confirmation before sending.
+    bool smsTransportAvailable() const { return false; }
+    QString smsTransportReason() const {
+        return tr("OS SMS sending is not implemented: Android requires SEND_SMS runtime "
+                  "permission and distributor policy review, iOS exposes no SMS sending API, "
+                  "and desktop platforms have no SMS transport. Copy the SC1 fragments "
+                  "manually into an SMS app.");
+    }
     Q_INVOKABLE QVariantList smsEncryptToFragments(const QString &plaintext,
                                                   const QString &password);
     Q_INVOKABLE QString smsDecryptFragments(const QVariantList &fragments,

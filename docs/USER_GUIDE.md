@@ -15,7 +15,7 @@
 ## Workspace
 - Encrypted workspace tree with nested folders, create/rename/move/copy/delete/search/sort, breadcrumb and total size.
 - Workspace file contents are BENC-sealed inside the vault; metadata+content updates are single SQLite transactions with rollback on failure.
-- Workspace files are limited to 16 MiB (the whole vault is one sealed SQLite snapshot; streaming workspace is not implemented).
+- Workspace files are limited to 16 MiB (see `docs/WORKSPACE_POLICY.md`: the whole vault is one sealed SQLite snapshot; per-object streaming workspace is a planned redesign).
 
 ## File encryption (Files page)
 - Password mode: encrypt/decrypt files to `.bcb` (binary) or `.bct` (text) through BENC. Encrypt/decrypt requires explicit confirmation showing operation, input, output, overwrite approval and plaintext warning.
