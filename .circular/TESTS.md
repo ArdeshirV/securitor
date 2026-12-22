@@ -328,3 +328,6 @@ Result: PASS 2/2
 
 ## 2026-12-22 (peer state cleared on stop/lock)
 - `revokedDeviceBlocksSending` extended: lock clears peer fingerprint/state. Config C 4/4.
+
+## 2026-12-22 (message body bounds)
+- `commTransportMessageIntegration` extended: empty/oversized message refusal. Config C 4/4.

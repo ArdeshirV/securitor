@@ -961,6 +961,10 @@ void ControllerTests::commTransportMessageIntegration() {
                  static_cast<int>(core::MessageState::Queued));
         // Unknown message id cannot be retried.
         QVERIFY(!c.commRetryMessage(conv, QStringLiteral("no-such-id")));
+        // Empty and oversized message bodies are refused honestly.
+        QVERIFY(c.commSendMessage(conv, QString()).isEmpty());
+        QVERIFY(c.commSendMessage(conv, QString(65537, QLatin1Char('x'))).isEmpty());
+        QVERIFY(c.peerError().contains("too large"));
 
         // Inbound transport frame is associated with the active conversation and persisted.
         c.peerInjectMessageForTest(QStringLiteral("hello-from-peer"));

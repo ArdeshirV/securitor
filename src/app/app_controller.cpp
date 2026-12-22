@@ -245,7 +245,9 @@ void AppController::handleInboundPeerMessage(const QString &text) {
             if (sep > msgPrefix.size()) {
                 const QString peerId = frame.mid(msgPrefix.size(), sep - msgPrefix.size());
                 const QString body = frame.mid(sep + 1);
-                if (!peerId.isEmpty() && !peerId.contains(QLatin1Char('|')) && !body.isEmpty()) {
+                constexpr int kMaxMessageBytes = 64 * 1024;
+                if (!peerId.isEmpty() && !peerId.contains(QLatin1Char('|')) && !body.isEmpty() &&
+                    body.toUtf8().size() <= kMaxMessageBytes) {
                     const std::string localId = "peer:" + peerId.toStdString();
                     if (!commActiveConversation_.empty() && !comm_.message(localId)) {
                         std::string cerr;
@@ -1087,6 +1089,17 @@ QString AppController::commSendMessage(const QString &conversationId, const QStr
         emit commChanged();
         return {};
     }
+    if (body.isEmpty()) {
+        peerError_ = tr("Message body is empty");
+        emit commChanged();
+        return {};
+    }
+    constexpr int kMaxMessageBytes = 64 * 1024;
+    if (body.toUtf8().size() > kMaxMessageBytes) {
+        peerError_ = tr("Message is too large (max %1 bytes)").arg(kMaxMessageBytes);
+        emit commChanged();
+        return {};
+    }
     std::string err;
     const auto id = comm_.appendMessage(conversationId.toStdString(), "local",
                                         body.toStdString(), true, 0, &err);
@@ -1144,6 +1157,12 @@ bool AppController::commRetryMessage(const QString &conversationId, const QStrin
     }
     if (peerState_ != QStringLiteral("Connected")) {
         peerError_ = tr("Not connected; message stays queued");
+        emit commChanged();
+        return false;
+    }
+    constexpr size_t kMaxMessageBytes = 64 * 1024;
+    if (found->body.size() > kMaxMessageBytes) {
+        peerError_ = tr("Message is too large to send");
         emit commChanged();
         return false;
     }
