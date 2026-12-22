@@ -721,3 +721,6 @@
 - GitHub Actions run 51086190896 (HEAD 5e2ffe4): SUCCESS 4/4 jobs (linux-full builds BENC v2.1.1 from tag and runs CLI interop test).
 - Full Config C Debug ASan/UBSan with BENC v2.1.1 + libsecnet v1.0.3: build 0 warnings; CTest 4/4.
 - Local totals: core 49, controller 41, secnet 13; Config A 3/3, B 3/3, C 4/4, 0 warnings.
+
+## 2026-12-22 — CI green at ace995d (final docs)
+- GitHub Actions run 51097335173 (HEAD ace995d): SUCCESS 4/4 jobs with BENC v2.1.1 + libsecnet v1.0.3.
