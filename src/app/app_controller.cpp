@@ -1482,6 +1482,8 @@ bool AppController::saveWorkspace(std::string *error) {
 
 bool AppController::saveWorkspaceWithRollback(const std::vector<WorkspaceNode> &prevNodes,
                                               const std::string &prevImage, bool haveImage) {
+    // Locked vault: workspace is a transient in-memory model (nothing to persist).
+    if (!workspaceStore_) return true;
     std::string saveErr;
     if (saveWorkspace(&saveErr)) return true;
     // Metadata ops failed to persist: restore the model and the in-memory vault

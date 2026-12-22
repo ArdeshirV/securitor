@@ -625,3 +625,5 @@
 ## 2026-12-22 — Defect fix: workspace metadata ops reported success on persist failure
 - `workspaceCreateFolder`, `workspaceCreateFile`, `workspaceRename`, `workspaceMove`, `workspaceCopy` previously qWarning'd on `saveWorkspace` failure and still returned success. They now snapshot the model + vault image and use `saveWorkspaceWithRollback`: on persist failure the model and in-memory vault are restored, `workspaceError_` set, and false/empty returned.
 - Test extended in `workspaceFailureInjectionMorePaths` (persist failure on create folder/rename rolls back and reports error). Config C 4/4.
+
+- Fix follow-up: `saveWorkspaceWithRollback` returns true when `workspaceStore_` is null (locked vault transient model) preserving existing locked-state test behavior; persist failure while unlocked rolls back and reports error. Config C 4/4.
