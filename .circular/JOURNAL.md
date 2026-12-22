@@ -509,3 +509,6 @@
 ## 2026-12-22 — Defect fix: recovery draft lost on tab switch before debounce
 - `selectTab`, `newDocument`, `openDocument`, `openVaultDocument` now flush a pending debounced recovery draft before switching/opening, so the previous modified tab's content is sealed rather than overwritten by whichever tab is active when the timer fires.
 - Test extended: type draft, `selectTab(0)` -> recovery draft present with previous content. Config C 4/4.
+
+## 2026-12-22 — CI green at cc05df1
+- GitHub Actions run 50946406299 (HEAD cc05df1): SUCCESS 4/4 jobs.
