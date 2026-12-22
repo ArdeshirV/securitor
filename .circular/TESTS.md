@@ -304,3 +304,6 @@ Result: PASS 2/2
 
 ## 2026-12-22 (default packaging + Config A/B at e76d2df CMake)
 - Default (non-bundled) CPack TGZ/DEB 1.0.0 generated (DEB shlibdeps ON); Config A 3/3, Config B 3/3, 0 warnings.
+
+## 2026-12-22 (tab-switch recovery flush)
+- `encryptedCrashRecovery` extended: tab switch flushes pending draft. Config C 4/4.

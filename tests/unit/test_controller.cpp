@@ -1590,6 +1590,12 @@ void ControllerTests::encryptedCrashRecovery() {
         QVERIFY(c.recoveryAvailable());
         QVERIFY(!c.saveDocumentToVault("saved.txt").isEmpty());
         QVERIFY(!c.recoveryAvailable());
+        // Switching tabs flushes the pending debounced draft immediately.
+        c.newDocument();
+        c.setDocumentText("tab-switch-draft");
+        c.selectTab(0);
+        QVERIFY(c.recoveryAvailable());
+        QVERIFY(c.recoveryPreview().contains("tab-switch-draft"));
         // Closing a modified tab with Discard clears the sealed draft as well.
         c.newDocument();
         c.setDocumentText("discarded-content");

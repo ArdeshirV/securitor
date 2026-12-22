@@ -505,3 +505,7 @@
 
 ## 2026-12-22 — CI green with self-contained bundle at e76d2df
 - GitHub Actions run 50941924189 (HEAD e76d2df): SUCCESS 4/4 jobs; linux-full includes bundle build, install, standalone smoke and CPack.
+
+## 2026-12-22 — Defect fix: recovery draft lost on tab switch before debounce
+- `selectTab`, `newDocument`, `openDocument`, `openVaultDocument` now flush a pending debounced recovery draft before switching/opening, so the previous modified tab's content is sealed rather than overwritten by whichever tab is active when the timer fires.
+- Test extended: type draft, `selectTab(0)` -> recovery draft present with previous content. Config C 4/4.

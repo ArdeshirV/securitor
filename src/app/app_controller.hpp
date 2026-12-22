@@ -419,6 +419,7 @@ private:
     QString recoveryPreview_;
     QTimer *recoveryTimer_ = nullptr;
     void saveRecoveryDraftNow();
+    void flushPendingRecovery();
     void clearRecoveryDraft(bool persistVault);
     void refreshRecoveryState();
     std::string lastTransferState_;

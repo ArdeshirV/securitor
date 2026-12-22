@@ -1691,6 +1691,7 @@ QString AppController::saveDocumentToVault(const QString &name) {
 }
 
 bool AppController::openVaultDocument(const QString &id) {
+    flushPendingRecovery();
     if (!documentStore_) {
         setStatus(tr("Vault is locked; unlock to open documents"));
         return false;
@@ -1796,6 +1797,7 @@ bool AppController::saveSettings() {
 }
 
 bool AppController::openDocument(const QString &path) {
+    flushPendingRecovery();
     const std::string p = path.toStdString();
     const auto ext = QFileInfo(path).suffix().toLower();
     if (ext != "txt" && ext != "md" && ext != "markdown" && ext != "rtf") {
@@ -2050,6 +2052,13 @@ void AppController::refreshRecoveryState() {
     emit recoveryChanged();
 }
 
+void AppController::flushPendingRecovery() {
+    if (recoveryTimer_ && recoveryTimer_->isActive()) {
+        recoveryTimer_->stop();
+        saveRecoveryDraftNow();
+    }
+}
+
 void AppController::flushRecoveryDraftForTest() {
     if (recoveryTimer_ && recoveryTimer_->isActive()) {
         recoveryTimer_->stop();
@@ -2088,6 +2097,7 @@ bool AppController::discardRecovery() {
 }
 
 void AppController::newDocument() {
+    flushPendingRecovery();
     vaultDocumentId_.clear();
     workspaceFileId_.clear();
     session_.newDocument();
@@ -2098,6 +2108,7 @@ void AppController::newDocument() {
 }
 
 void AppController::selectTab(int index) {
+    flushPendingRecovery();
     if (!session_.setActive(index)) return;
     resetTransientState();
     emit documentChanged();
