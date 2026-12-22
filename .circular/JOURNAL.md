@@ -637,3 +637,9 @@
 
 ## 2026-12-22 — CI green at a97a34e
 - GitHub Actions run 50982051170 (HEAD a97a34e): SUCCESS 4/4 jobs.
+
+## 2026-12-22 — libsecnet v1.0.3 migration
+- Exported v1.0.3 (f98b2ba) read-only; upstream 27/27 tests; installed /tmp/sn103-inst.
+- CMake requires find_package(secnet 1.0.3 CONFIG); SECNET_ROOT header check now requires major 1, minor 0, patch >=3. Runtime assertion secnet_version()=="1.0.3", ABI 2. Docs/CI pinned.
+- v1.0.3 includes security fixes from 1.0.1 (TLS server_name overread fix, blocking cancel from last chunk, META length parity, relay partial-send accounting, listener SO_EXCLUSIVEADDRUSE on Windows); ABI/API unchanged (77 symbols).
+- Config C 4/4, 0 warnings.

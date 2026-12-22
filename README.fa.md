@@ -9,7 +9,7 @@
 ## وابستگی‌ها
 - **SQLite** (الزامی) — ذخیره‌سازی گاوصندوق رمزنگاری‌شده، تنظیمات و فایل‌های اخیر (`SQLite::SQLite3`).
 - **BENC** (`ArdeshirV/benc`، **libbenc 2.0.0**، برچسب انتشار `v2.0.0`، کامیت `bc7f688`) — رمزنگاری محتوا (حالت گذرواژه، FIPS 203 ML-KEM-512/768/1024، قالب کانتینر **v7**). **اختیاری در زمان ساخت**: بدون `BENC_PREFIX`/`BENC_ROOT` ساخت موفق است و رمزنگاری ناموجود گزارش می‌شود (رمزنگاری جایگزین استفاده نمی‌شود). کانتینرهای قدیمی Kyber نسخه‌ی v5/v6 به‌عنوان پشتیبانی‌نشده رد می‌شوند؛ باید با BENC 2.0.0 دوباره رمزنگاری شوند.
-- **libsecnet** (`ArdeshirV/secnet`، **v1.0.0**، کامیت `37d3183`) — شبکه. **اختیاری در زمان ساخت**: با `SECNET_PREFIX`/`SECNET_ROOT`، Securitor کتابخانه‌های OpenSSL و libsecnet را لینک می‌کند و انتقال TLS 1.3 (نشست، پیام‌های قاب‌بندی‌شده، انتقال فایل همگام و ناهمگام با پیشرفت/توقف/ادامه/لغو، انتقال IPv4/IPv6، discovery دوپشته IPv4/IPv6، relay احراز هویت‌شده، pinning گواهی) را فعال می‌کند. بدون آن، شبکه ناموجود گزارش می‌شود.
+- **libsecnet** (`ArdeshirV/secnet`، **v1.0.3**، کامیت `37d3183`) — شبکه. **اختیاری در زمان ساخت**: با `SECNET_PREFIX`/`SECNET_ROOT`، Securitor کتابخانه‌های OpenSSL و libsecnet را لینک می‌کند و انتقال TLS 1.3 (نشست، پیام‌های قاب‌بندی‌شده، انتقال فایل همگام و ناهمگام با پیشرفت/توقف/ادامه/لغو، انتقال IPv4/IPv6، discovery دوپشته IPv4/IPv6، relay احراز هویت‌شده، pinning گواهی) را فعال می‌کند. بدون آن، شبکه ناموجود گزارش می‌شود.
 
 اصلاح مخازن وابستگی از این مخزن مجاز نیست. `docs/REPOSITORY_ISOLATION.md` را ببینید.
 
@@ -34,8 +34,8 @@ cmake -S . -B build \
 ```sh
 # بسته‌ی CMake نصب‌شده‌ی libsecnet (secnet::secnet)
 cmake -S . -B build \
-  -DCMAKE_PREFIX_PATH="/path/to/Qt/6.12.1/gcc_64;/path/to/secnet-1.0.0/install" \
-  -DSECNET_PREFIX=/path/to/secnet-1.0.0/install
+  -DCMAKE_PREFIX_PATH="/path/to/Qt/6.12.1/gcc_64;/path/to/secnet-1.0.3/install" \
+  -DSECNET_PREFIX=/path/to/secnet-1.0.3/install
 # یا مسیر checkout قدیمی
 cmake -S . -B build \
   -DCMAKE_PREFIX_PATH=/path/to/Qt/6.12.1/gcc_64 \

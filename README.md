@@ -9,7 +9,7 @@ Honest capability reporting: features not implemented are shown as such in the U
 ## Dependencies
 - **SQLite** (required) — vault storage, settings and recent-files storage (`SQLite::SQLite3` CMake target).
 - **BENC** (`ArdeshirV/benc`, **libbenc 2.0.0**, release tag `v2.0.0`, commit `bc7f688`) — content encryption (password mode, FIPS 203 ML-KEM-512/768/1024, container format **v7**). **Optional at build time**: without `BENC_PREFIX`/`BENC_ROOT` the build succeeds and encryption reports unavailable (no substitute crypto). Legacy Kyber v5/v6 containers are rejected as unsupported; re-encrypt with BENC 2.0.0.
-- **libsecnet** (`ArdeshirV/secnet`, **v1.0.0**, commit `37d3183`) — networking. **Optional at build time**: with `SECNET_PREFIX`/`SECNET_ROOT`, Securitor links OpenSSL + libsecnet and enables TLS 1.3 transport (session, framed messages, sync + async file transfer with progress/pause/resume/cancel, IPv4/IPv6 transport, dual-stack IPv4/IPv6 discovery, authenticated relay, certificate pinning). Without it, networking reports unavailable.
+- **libsecnet** (`ArdeshirV/secnet`, **v1.0.3**, commit `37d3183`) — networking. **Optional at build time**: with `SECNET_PREFIX`/`SECNET_ROOT`, Securitor links OpenSSL + libsecnet and enables TLS 1.3 transport (session, framed messages, sync + async file transfer with progress/pause/resume/cancel, IPv4/IPv6 transport, dual-stack IPv4/IPv6 discovery, authenticated relay, certificate pinning). Without it, networking reports unavailable.
 
 Neither dependency repository may be modified from this repository. See `docs/REPOSITORY_ISOLATION.md`.
 
@@ -28,14 +28,14 @@ cmake -S . -B build \
   -DCMAKE_PREFIX_PATH=/path/to/Qt/6.12.1/gcc_64 \
   -DBENC_PREFIX=/path/to/benc-2.0.0/install
 ```
-`CMake` requires libsecnet >= 1.0.0 (`find_package(secnet 1.0.0 CONFIG)`); older versions are rejected with a clear warning. `BENC_PREFIX` is the install prefix of the BENC 2.0.0 CMake package (`benc::benc`); `find_package(benc 2.0.0 CONFIG)` is required. Fallback: `BENC_ROOT` pointing at a v2.x source/export (`libbenc/include/benc/benc.h`, `libbenc/dist/native/libbenc.a`), rejected if `BENC_VERSION_MAJOR` is not 2. Without BENC, `BencAdapter` reports `Unavailable` and encryption returns an error. Build BENC 2.0.0 from a read-only `git archive HEAD` export into a temp prefix; never build inside the dependency repository.
+`CMake` requires libsecnet >= 1.0.0 (`find_package(secnet 1.0.3 CONFIG)`); older versions are rejected with a clear warning. `BENC_PREFIX` is the install prefix of the BENC 2.0.0 CMake package (`benc::benc`); `find_package(benc 2.0.0 CONFIG)` is required. Fallback: `BENC_ROOT` pointing at a v2.x source/export (`libbenc/include/benc/benc.h`, `libbenc/dist/native/libbenc.a`), rejected if `BENC_VERSION_MAJOR` is not 2. Without BENC, `BencAdapter` reports `Unavailable` and encryption returns an error. Build BENC 2.0.0 from a read-only `git archive HEAD` export into a temp prefix; never build inside the dependency repository.
 
 Optional libsecnet integration (requires OpenSSL 3.x):
 ```sh
 # Preferred: installed libsecnet CMake package (secnet::secnet)
 cmake -S . -B build \
-  -DCMAKE_PREFIX_PATH="/path/to/Qt/6.12.1/gcc_64;/path/to/secnet-1.0.0/install" \
-  -DSECNET_PREFIX=/path/to/secnet-1.0.0/install
+  -DCMAKE_PREFIX_PATH="/path/to/Qt/6.12.1/gcc_64;/path/to/secnet-1.0.3/install" \
+  -DSECNET_PREFIX=/path/to/secnet-1.0.3/install
 # or legacy checkout fallback
 cmake -S . -B build \
   -DCMAKE_PREFIX_PATH=/path/to/Qt/6.12.1/gcc_64 \
@@ -56,7 +56,7 @@ Self-contained package option (bundles Qt runtime, QML modules and platform plug
 `LD_LIBRARY_PATH`):
 ```sh
 cmake -S . -B build-bundle -DCMAKE_PREFIX_PATH=/path/to/Qt/6.12.1/gcc_64 \
-  -DBENC_PREFIX=/path/to/benc-2.0.0/install -DSECNET_PREFIX=/path/to/secnet-1.0.0/install \
+  -DBENC_PREFIX=/path/to/benc-2.0.0/install -DSECNET_PREFIX=/path/to/secnet-1.0.3/install \
   -DSECURITOR_BUNDLE_QT=ON
 cmake --build build-bundle -j && cd build-bundle && cpack
 ```

@@ -4,8 +4,8 @@
 
 ### Dependencies
 - BENC v2.0.0 (`v2.0.0`, `bc7f688`): container format v7, FIPS 203 ML-KEM-512/768/1024, hybrid password + ML-KEM mode; legacy Kyber v5/v6 rejected with a clear unsupported-format error.
-- libsecnet v1.0.0 (annotated tag `v1.0.0` -> `4636918`; release records `37d3183`): ABI 2, 77 public `SECNET_API` functions; async file transfer (progress/pause/resume/cancel), IPv4/IPv6 transport, dual-stack discovery (IPv4 broadcast + IPv6 loopback/link-local multicast), authenticated relay, certificate pinning.
-- CMake requires `find_package(benc 2.0.0 CONFIG)` and `find_package(secnet 1.0.0 CONFIG)`; older versions rejected.
+- libsecnet v1.0.3 (annotated tag `v1.0.3` -> `4636918`; release records `37d3183`): ABI 2, 77 public `SECNET_API` functions; async file transfer (progress/pause/resume/cancel), IPv4/IPv6 transport, dual-stack discovery (IPv4 broadcast + IPv6 loopback/link-local multicast), authenticated relay, certificate pinning.
+- CMake requires `find_package(benc 2.0.0 CONFIG)` and `find_package(secnet 1.0.3 CONFIG)`; older versions rejected.
 
 ### Added
 - Encrypted vault (in-memory SQLite + BENC-sealed snapshot, atomic owner-only writes, fail-closed).
@@ -23,7 +23,7 @@
 - Auto-lock (inactivity + lifecycle), Linux Secret Service keyring with manual fallback, Windows Credential Manager and Apple Keychain keyring adapters (source only; not compiled here), clipboard ownership tracking and safe auto-clear, owner-only file permissions, mTLS device identity, revoked-device authorization gate, no secrets in logs.
 
 ### Known limitations
-- Packaging: Linux TGZ/DEB from the Qt 6.12.1 build prefix. Default build dynamically links Qt 6.12.1 (DEB shlibdeps reflects the build host's system Qt). Optional self-contained bundle (`-DSECURITOR_BUNDLE_QT=ON`) deploys Qt libraries, QML modules, platform plugins and `$ORIGIN/../lib` RUNPATH; DEB/TGZ (~139 MB uncompressed tree) then run without Qt on `LD_LIBRARY_PATH`. BENC v2.0.0 and libsecnet v1.0.0 are statically linked.
+- Packaging: Linux TGZ/DEB from the Qt 6.12.1 build prefix. Default build dynamically links Qt 6.12.1 (DEB shlibdeps reflects the build host's system Qt). Optional self-contained bundle (`-DSECURITOR_BUNDLE_QT=ON`) deploys Qt libraries, QML modules, platform plugins and `$ORIGIN/../lib` RUNPATH; DEB/TGZ (~139 MB uncompressed tree) then run without Qt on `LD_LIBRARY_PATH`. BENC v2.0.0 and libsecnet v1.0.3 are statically linked.
 - B-006: BENC v2.0.0 public API is whole-buffer only; workspace files capped at 16 MiB, File Encryption at 64 MiB.
 - Linux x86_64 runtime-verified only; Windows/Android/macOS/iOS not built/runtime-tested; native secure storage not implemented on those platforms.
 - B-007: physical two-device LAN validation pending.
