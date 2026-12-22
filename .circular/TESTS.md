@@ -355,3 +355,6 @@ Result: PASS 2/2
 
 ## 2026-12-22 (workspace metadata rollback)
 - `workspaceFailureInjectionMorePaths` extended: create folder / rename persist failure rolls back. Config C 4/4.
+
+## 2026-12-22 (comm metadata rollback)
+- `commMetadataPersistRollback`: PASS. Config C 4/4.

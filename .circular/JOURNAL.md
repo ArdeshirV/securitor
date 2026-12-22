@@ -630,3 +630,7 @@
 
 ## 2026-12-22 — CI green at 6c91033
 - GitHub Actions run 50980443423 (HEAD 6c91033): SUCCESS 4/4 jobs. Note: intermediate commit 594695b had a controller test failure (locked-vault workspace in-memory semantics) fixed in 6c91033 before this run.
+
+## 2026-12-22 — Defect fix: comm metadata ops reported success on persist failure
+- `commCreateIdentity`, `commCreateContact`, `commVerifyIdentity`, `commSetTrusted`, `commOpenConversation` now snapshot the model + vault image and use `saveCommWithRollback`: on persist failure the model/vault are restored, active conversation restored, `peerError_` set, and empty/false returned. Locked vault (no commStore) retained as transient in-memory behavior.
+- Test `commMetadataPersistRollback`: persist failure on identity/contact creation returns failure, rolls back, nothing persisted; success persists. Config C 4/4 (controller 40).

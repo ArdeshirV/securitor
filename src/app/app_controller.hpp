@@ -433,5 +433,7 @@ private:
     void persistSettingsQuiet();
     bool saveWorkspaceWithRollback(const std::vector<WorkspaceNode> &prevNodes,
                                    const std::string &prevImage, bool haveImage);
+    bool saveCommWithRollback(const CommunicationModel &prevComm,
+                              const std::string &prevImage, bool haveImage);
     void persistCommQuiet();
 };

@@ -107,6 +107,7 @@ private slots:
     void revokedDeviceBlocksSending();
     void encryptedCrashRecovery();
     void settingsPersistOnChange();
+    void commMetadataPersistRollback();
 };
 
 void ControllerTests::initTestCase() {
@@ -1724,6 +1725,40 @@ void ControllerTests::settingsPersistOnChange() {
         QCOMPARE(c.clipboardClearSeconds(), 7);
         QCOMPARE(c.wordWrap(), false);
         QCOMPARE(c.tabSize(), 3);
+        c.lockVault();
+    }
+    qputenv("SECURITOR_CONFIG_DIR", prev);
+}
+
+void ControllerTests::commMetadataPersistRollback() {
+    if (infrastructure::BencAdapter::capabilities().memoryApi
+        != infrastructure::EncryptionAvailability::Available) {
+        QSKIP("BENC content encryption unavailable (not configured)");
+    }
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QByteArray prev = qgetenv("SECURITOR_CONFIG_DIR");
+    qputenv("SECURITOR_CONFIG_DIR", dir.path().toUtf8());
+    {
+        AppController c;
+        QVERIFY2(c.unlockVault("comm-metal-pw"), qPrintable(c.vaultError()));
+        QVERIFY(!c.commCreateIdentity("Me", "fp-1").isEmpty());
+        const QString contact = c.commCreateContact("Peer", "", "addr");
+        QVERIFY(!contact.isEmpty());
+        const int contactsBefore = c.contacts().size();
+        c.setPersistFailureForTest(true);
+        QVERIFY(c.commCreateIdentity("Lost", "fp-2").isEmpty());
+        QVERIFY(c.peerError().contains("persist failed"));
+        QVERIFY(c.commCreateContact("LostContact", "", "").isEmpty());
+        QVERIFY(c.peerError().contains("persist failed"));
+        c.setPersistFailureForTest(false);
+        QCOMPARE(c.contacts().size(), contactsBefore);
+        c.lockVault();
+    }
+    {
+        AppController c;
+        QVERIFY2(c.unlockVault("comm-metal-pw"), qPrintable(c.vaultError()));
+        QCOMPARE(c.contacts().size(), 1);
         c.lockVault();
     }
     qputenv("SECURITOR_CONFIG_DIR", prev);

@@ -1015,62 +1015,106 @@ QVariantList AppController::discoveredPeers() const {
     return out;
 }
 
+bool AppController::saveCommWithRollback(const CommunicationModel &prevComm,
+                                         const std::string &prevImage, bool haveImage) {
+    if (!commStore_) return true;
+    std::string saveErr;
+    if (saveCommMetadata(&saveErr)) return true;
+    comm_ = prevComm;
+    if (haveImage) vault_.restoreImage(prevImage, nullptr);
+    peerError_ = tr("Communication persist failed: %1").arg(QString::fromStdString(saveErr));
+    emit commChanged();
+    return false;
+}
+
 QString AppController::commCreateIdentity(const QString &name, const QString &fingerprint) {
+    const core::CommunicationModel prevComm = comm_;
+    std::string prevImage;
+    const bool haveImage = vault_.isOpen() && vault_.captureImage(&prevImage, nullptr);
     std::string err;
     const auto id = comm_.createIdentity(name.toStdString(), fingerprint.toStdString(), &err);
     if (id.empty()) {
         peerError_ = QString::fromStdString(err);
-    } else {
-        std::string saveErr;
-        if (!saveCommMetadata(&saveErr)) qWarning() << "Comm metadata save failed:"
-                                                          << QString::fromStdString(saveErr);
+        emit commChanged();
+        return {};
     }
+    if (!saveCommWithRollback(prevComm, prevImage, haveImage)) return {};
+    peerError_.clear();
     emit commChanged();
     return QString::fromStdString(id);
 }
 
 QString AppController::commCreateContact(const QString &name, const QString &identityId,
                                          const QString &address) {
+    const core::CommunicationModel prevComm = comm_;
+    std::string prevImage;
+    const bool haveImage = vault_.isOpen() && vault_.captureImage(&prevImage, nullptr);
     std::string err;
     const auto id = comm_.createContact(name.toStdString(), identityId.toStdString(),
                                         address.toStdString(), &err);
-    if (id.empty()) peerError_ = QString::fromStdString(err);
-    else {
-        std::string saveErr;
-        if (!saveCommMetadata(&saveErr)) qWarning() << "Comm metadata save failed:"
-                                                          << QString::fromStdString(saveErr);
+    if (id.empty()) {
+        peerError_ = QString::fromStdString(err);
+        emit commChanged();
+        return {};
     }
+    if (!saveCommWithRollback(prevComm, prevImage, haveImage)) return {};
+    peerError_.clear();
     emit commChanged();
     return QString::fromStdString(id);
 }
 
 bool AppController::commVerifyIdentity(const QString &id) {
+    const core::CommunicationModel prevComm = comm_;
+    std::string prevImage;
+    const bool haveImage = vault_.isOpen() && vault_.captureImage(&prevImage, nullptr);
     std::string err;
     const bool ok = comm_.verifyIdentity(id.toStdString(), &err);
-    if (!ok) peerError_ = QString::fromStdString(err);
-    else { std::string saveErr; saveCommMetadata(&saveErr); }
+    if (!ok) {
+        peerError_ = QString::fromStdString(err);
+        emit commChanged();
+        return false;
+    }
+    if (!saveCommWithRollback(prevComm, prevImage, haveImage)) return false;
+    peerError_.clear();
     emit commChanged();
-    return ok;
+    return true;
 }
 
 bool AppController::commSetTrusted(const QString &contactId, bool trusted) {
+    const core::CommunicationModel prevComm = comm_;
+    std::string prevImage;
+    const bool haveImage = vault_.isOpen() && vault_.captureImage(&prevImage, nullptr);
     std::string err;
     const bool ok = comm_.setContactTrusted(contactId.toStdString(), trusted, &err);
-    if (!ok) peerError_ = QString::fromStdString(err);
-    else { std::string saveErr; saveCommMetadata(&saveErr); }
+    if (!ok) {
+        peerError_ = QString::fromStdString(err);
+        emit commChanged();
+        return false;
+    }
+    if (!saveCommWithRollback(prevComm, prevImage, haveImage)) return false;
+    peerError_.clear();
     emit commChanged();
-    return ok;
+    return true;
 }
 
 QString AppController::commOpenConversation(const QString &contactId) {
+    const core::CommunicationModel prevComm = comm_;
+    const std::string prevActive = commActiveConversation_;
+    std::string prevImage;
+    const bool haveImage = vault_.isOpen() && vault_.captureImage(&prevImage, nullptr);
     std::string err;
     const auto id = comm_.openConversation(contactId.toStdString(), &err);
-    if (id.empty()) peerError_ = QString::fromStdString(err);
-    else {
-        commActiveConversation_ = id;
-        std::string saveErr;
-        saveCommMetadata(&saveErr);
+    if (id.empty()) {
+        peerError_ = QString::fromStdString(err);
+        emit commChanged();
+        return {};
     }
+    commActiveConversation_ = id;
+    if (!saveCommWithRollback(prevComm, prevImage, haveImage)) {
+        commActiveConversation_ = prevActive;
+        return {};
+    }
+    peerError_.clear();
     emit commChanged();
     return QString::fromStdString(id);
 }
