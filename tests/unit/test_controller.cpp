@@ -1001,6 +1001,16 @@ void ControllerTests::commTransportMessageIntegration() {
                  static_cast<int>(core::MessageState::Queued));
         // Unknown message id cannot be retried.
         QVERIFY(!c.commRetryMessage(conv, QStringLiteral("no-such-id")));
+        // Malformed inbound envelopes: oversized or non-printable peer ids are ignored.
+        {
+            const int before = c.commMessages().size();
+            const QString hugeId(200, QLatin1Char('a'));
+            c.peerInjectMessageForTest(QStringLiteral("SECURITOR-MSG|v1|") + hugeId +
+                                       QStringLiteral("|bad"));
+            c.peerInjectMessageForTest(QStringLiteral("SECURITOR-MSG|v1|bad id with space|bad"));
+            c.peerInjectMessageForTest(QStringLiteral("SECURITOR-ACK|v1|") + hugeId);
+            QCOMPARE(c.commMessages().size(), before);
+        }
         // Message persist failure before send: nothing sent, no phantom queued row.
         const int beforeCount = c.commMessages().size();
         c.setPersistFailureForTest(true);

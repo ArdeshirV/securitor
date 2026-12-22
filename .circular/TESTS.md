@@ -431,3 +431,6 @@ Result: PASS 2/2
 
 ## 2026-12-22 (Android cross-build)
 - Android arm64: `securitor` ELF aarch64 Android 28 built/linked (Qt Android 6.12, NDK r30, SQLite 3.45, BENC v2.1.2 static). No APK/emulator runtime.
+
+## 2026-12-22 (envelope id bounds)
+- commTransportMessageIntegration extended: oversized/invalid peer id envelopes ignored. Config C 4/4.

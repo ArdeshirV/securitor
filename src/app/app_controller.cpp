@@ -285,7 +285,13 @@ void AppController::handleInboundPeerMessage(const QString &text) {
                 const QString peerId = frame.mid(msgPrefix.size(), sep - msgPrefix.size());
                 const QString body = frame.mid(sep + 1);
                 constexpr int kMaxMessageBytes = 64 * 1024;
-                if (!peerId.isEmpty() && !peerId.contains(QLatin1Char('|')) && !body.isEmpty() &&
+                constexpr int kMaxIdLen = 64;
+                bool idOk = !peerId.isEmpty() && peerId.size() <= kMaxIdLen;
+                for (QChar ch : peerId) {
+                    const ushort u = ch.unicode();
+                    if (u < 0x21 || u > 0x7e) { idOk = false; break; }
+                }
+                if (idOk && !peerId.contains(QLatin1Char('|')) && !body.isEmpty() &&
                     body.toUtf8().size() <= kMaxMessageBytes) {
                     const std::string localId = "peer:" + peerId.toStdString();
                     if (!commActiveConversation_.empty() && !comm_.message(localId)) {
@@ -311,7 +317,12 @@ void AppController::handleInboundPeerMessage(const QString &text) {
         }
         if (frame.startsWith(QStringLiteral("SECURITOR-ACK|v1|"))) {
             const QString ackId = frame.mid(QStringLiteral("SECURITOR-ACK|v1|").size());
-            if (!ackId.isEmpty()) {
+            bool ackOk = !ackId.isEmpty() && ackId.size() <= 64;
+            for (QChar ch : ackId) {
+                const ushort u = ch.unicode();
+                if (u < 0x21 || u > 0x7e) { ackOk = false; break; }
+            }
+            if (ackOk) {
                 if (comm_.message(ackId.toStdString())) {
                     const auto *msg = comm_.message(ackId.toStdString());
                     if (msg && msg->outgoing &&
