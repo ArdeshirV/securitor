@@ -530,3 +530,6 @@
 ## 2026-12-22 — Defect fix: replaceAll did not schedule recovery
 - `replaceAll` now schedules the debounced sealed recovery draft after modifying content; shared `scheduleRecoveryIfDirty()` helper also skips scheduling while a recovered draft is active (so further edits don't overwrite the sealed copy before save/discard). Test covers replaceAll -> recovery draft present.
 - Config C 4/4.
+
+## 2026-12-22 — CI green at 90d6e7c
+- GitHub Actions run 50955779420 (HEAD 90d6e7c): SUCCESS 4/4 jobs.
