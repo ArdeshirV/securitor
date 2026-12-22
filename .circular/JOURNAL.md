@@ -674,3 +674,6 @@
 ## 2026-12-22 — Defect fix: pairing/revocation persistence failure reported success
 - `revokePairedDevice` and pairing completion (host HELLO accept, guest ACK) now snapshot paired devices + vault image and use `savePairingWithRollback`: on store/persist failure the list/vault are restored, `pairingError_` is set, host sends PAIR-REJECT, and false is returned. A revoked device cannot "resurrect" after restart.
 - Test extended in pairingControllerWorkflow: persist failure on revoke returns false and keeps the device. Config C 4/4.
+
+## 2026-12-22 — CI green at 3009304
+- GitHub Actions run 50996440855 (HEAD 3009304): SUCCESS 4/4 jobs.
