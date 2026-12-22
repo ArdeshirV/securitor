@@ -8,8 +8,8 @@
 
 ## وابستگی‌ها
 - **SQLite** (الزامی) — ذخیره‌سازی گاوصندوق رمزنگاری‌شده، تنظیمات و فایل‌های اخیر (`SQLite::SQLite3`).
-- **BENC** (`ArdeshirV/benc`، **libbenc 2.1.1**، برچسب انتشار `v2.1.1`، کامیت `4a44c3a`) — رمزنگاری محتوا (حالت گذرواژه، FIPS 203 ML-KEM-512/768/1024، قالب کانتینر **v7**). **اختیاری در زمان ساخت**: بدون `BENC_PREFIX`/`BENC_ROOT` ساخت موفق است و رمزنگاری ناموجود گزارش می‌شود (رمزنگاری جایگزین استفاده نمی‌شود). کانتینرهای قدیمی Kyber نسخه‌ی v5/v6 به‌عنوان پشتیبانی‌نشده رد می‌شوند؛ باید با BENC 2.1.1 دوباره رمزنگاری شوند.
-- **libsecnet** (`ArdeshirV/secnet`، **v1.0.3**، کامیت `37d3183`) — شبکه. **اختیاری در زمان ساخت**: با `SECNET_PREFIX`/`SECNET_ROOT`، Securitor کتابخانه‌های OpenSSL و libsecnet را لینک می‌کند و انتقال TLS 1.3 (نشست، پیام‌های قاب‌بندی‌شده، انتقال فایل همگام و ناهمگام با پیشرفت/توقف/ادامه/لغو، انتقال IPv4/IPv6، discovery دوپشته IPv4/IPv6، relay احراز هویت‌شده، pinning گواهی) را فعال می‌کند. بدون آن، شبکه ناموجود گزارش می‌شود.
+- **BENC** (`ArdeshirV/benc`، **libbenc 2.1.2**، برچسب انتشار `v2.1.2`، کامیت `c27d5f0`) — رمزنگاری محتوا (حالت گذرواژه، FIPS 203 ML-KEM-512/768/1024، قالب کانتینر **v7**). **اختیاری در زمان ساخت**: بدون `BENC_PREFIX`/`BENC_ROOT` ساخت موفق است و رمزنگاری ناموجود گزارش می‌شود (رمزنگاری جایگزین استفاده نمی‌شود). کانتینرهای قدیمی Kyber نسخه‌ی v5/v6 به‌عنوان پشتیبانی‌نشده رد می‌شوند؛ باید با BENC 2.1.2 دوباره رمزنگاری شوند.
+- **libsecnet** (`ArdeshirV/secnet`، **v1.1.3**، کامیت `37d3183`) — شبکه. **اختیاری در زمان ساخت**: با `SECNET_PREFIX`/`SECNET_ROOT`، Securitor کتابخانه‌های OpenSSL و libsecnet را لینک می‌کند و انتقال TLS 1.3 (نشست، پیام‌های قاب‌بندی‌شده، انتقال فایل همگام و ناهمگام با پیشرفت/توقف/ادامه/لغو، انتقال IPv4/IPv6، discovery دوپشته IPv4/IPv6، relay احراز هویت‌شده، pinning گواهی) را فعال می‌کند. بدون آن، شبکه ناموجود گزارش می‌شود.
 
 اصلاح مخازن وابستگی از این مخزن مجاز نیست. `docs/REPOSITORY_ISOLATION.md` را ببینید.
 
@@ -22,20 +22,20 @@ QT_QPA_PLATFORM=offscreen ./build/securitor --smoke
 ```
 ابزارهای Qt 6.12 (مانند `rcc`) و باینری‌های تست در صورت نبود Qt سیستمی به `LD_LIBRARY_PATH=<Qt prefix>/lib` نیاز دارند؛ `controller_unit` با `QT_QPA_PLATFORM=offscreen` اجرا می‌شود (توسط CTest تنظیم می‌شود).
 
-یکپارچه‌سازی اختیاری BENC 2.1.1 (رمزنگاری واقعی محتوا + ML-KEM):
+یکپارچه‌سازی اختیاری BENC 2.1.2 (رمزنگاری واقعی محتوا + ML-KEM):
 ```sh
 cmake -S . -B build \
   -DCMAKE_PREFIX_PATH=/path/to/Qt/6.12.1/gcc_64 \
-  -DBENC_PREFIX=/path/to/benc-2.1.1/install
+  -DBENC_PREFIX=/path/to/benc-2.1.2/install
 ```
-`BENC_PREFIX` پیشوند نصب بسته‌ی CMake کتابخانه‌ی BENC 2.1.1 است (`benc::benc`)؛ `find_package(benc 2.1.1 CONFIG)` الزامی است. جایگزین: `BENC_ROOT` به یک خروجی نسخه‌ی 2.x اشاره کند (`libbenc/include/benc/benc.h`، `libbenc/dist/native/libbenc.a`) و اگر `BENC_VERSION_MAJOR` برابر 2 نباشد رد می‌شود. بدون BENC، `BencAdapter` وضعیت `Unavailable` گزارش می‌کند و رمزنگاری خطا برمی‌گرداند. BENC 2.1.1 را از خروجی `git archive HEAD` فقط‌خواندنی در یک پیشوند موقت بسازید؛ هرگز داخل مخزن وابستگی build نکنید.
+`BENC_PREFIX` پیشوند نصب بسته‌ی CMake کتابخانه‌ی BENC 2.1.2 است (`benc::benc`)؛ `find_package(benc 2.1.2 CONFIG)` الزامی است. جایگزین: `BENC_ROOT` به یک خروجی نسخه‌ی 2.x اشاره کند (`libbenc/include/benc/benc.h`، `libbenc/dist/native/libbenc.a`) و اگر `BENC_VERSION_MAJOR` برابر 2 نباشد رد می‌شود. بدون BENC، `BencAdapter` وضعیت `Unavailable` گزارش می‌کند و رمزنگاری خطا برمی‌گرداند. BENC 2.1.2 را از خروجی `git archive HEAD` فقط‌خواندنی در یک پیشوند موقت بسازید؛ هرگز داخل مخزن وابستگی build نکنید.
 
 یکپارچه‌سازی اختیاری libsecnet (نیازمند OpenSSL 3.x):
 ```sh
 # بسته‌ی CMake نصب‌شده‌ی libsecnet (secnet::secnet)
 cmake -S . -B build \
-  -DCMAKE_PREFIX_PATH="/path/to/Qt/6.12.1/gcc_64;/path/to/secnet-1.0.3/install" \
-  -DSECNET_PREFIX=/path/to/secnet-1.0.3/install
+  -DCMAKE_PREFIX_PATH="/path/to/Qt/6.12.1/gcc_64;/path/to/secnet-1.1.3/install" \
+  -DSECNET_PREFIX=/path/to/secnet-1.1.3/install
 # یا مسیر checkout قدیمی
 cmake -S . -B build \
   -DCMAKE_PREFIX_PATH=/path/to/Qt/6.12.1/gcc_64 \

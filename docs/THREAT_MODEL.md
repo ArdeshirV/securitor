@@ -35,7 +35,7 @@ Scope: Securitor Linux implementation against currently verified dependencies
 - Memory zeroization of plaintext `std::string`/`std::vector` in file encryption is best-effort (pages may persist); secure erasure cannot be guaranteed on SSDs/flash (never claimed).
 - File Encryption uses BENC v2.1 streaming (container v8, bounded memory, per-chunk MAC, atomic temp+rename); legacy v5/v6/v7 containers decrypt through the whole-buffer memory API (64 MiB legacy cap). Workspace remains 16 MiB because the vault is one sealed SQLite snapshot.
 - Clipboard content encryption workflow not implemented (only auto-clear); OS clipboard managers may retain copies.
-- Secure storage: Linux Secret Service runtime-verified; Windows Credential Manager and Apple Keychain adapters exist in source (syntax-checked only for Windows; not compiled/linked/runtime-tested on Windows/macOS/iOS); Android Keystore not implemented. Only Linux runtime-verified.
+- Secure storage: Linux Secret Service runtime-verified; Windows Credential Manager and Apple Keychain adapters exist in source (syntax-checked only for Windows; not compiled/linked/runtime-tested on Windows/macOS/iOS); Android Keystore adapter (Qt JNI, AES-256-GCM non-exportable key) syntax-checked with NDK clang only. Only Linux runtime-verified.
 - Real two-device LAN/WAN validation pending (B-007); loopback only.
 - Progress reporting/cancellation for BENC memory encryption unavailable via public memory API (progress callback not invoked).
 - Auto-lock timer is an in-process QTimer; a blocked UI thread delays lock.

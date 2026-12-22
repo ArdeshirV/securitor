@@ -4,6 +4,8 @@
 
 #if defined(Q_OS_WIN)
 #define SECURITOR_KEYRING_WIN 1
+#elif defined(Q_OS_ANDROID)
+#define SECURITOR_KEYRING_ANDROID 1
 #elif defined(Q_OS_MACOS) || defined(Q_OS_IOS)
 #define SECURITOR_KEYRING_APPLE 1
 #elif defined(Q_OS_LINUX) || defined(Q_OS_UNIX)
@@ -397,6 +399,283 @@ bool Keyring::clear(const QString &service, const QString &account, QString *err
     if (st == errSecSuccess || st == errSecItemNotFound) return true;
     if (error) *error = QStringLiteral("Keychain SecItemDelete failed (OSStatus %1)").arg(static_cast<int>(st));
     return false;
+}
+
+#elif defined(SECURITOR_KEYRING_ANDROID)
+
+#include <QJniEnvironment>
+#include <QJniObject>
+#include <QCoreApplication>
+#include <QtCore/qcoreapplication_platform.h>
+#include <QByteArray>
+
+namespace {
+
+bool newException(JNIEnv *e) {
+    if (!e || !e->ExceptionCheck()) return false;
+    e->ExceptionClear();
+    return true;
+}
+
+QString aliasFor(const QString &service, const QString &account) {
+    return QStringLiteral("securitor_kr_aes_") +
+           QString::number(static_cast<uint>(qHash(service + QLatin1Char('/') + account, 0)), 16);
+}
+
+QString prefKey(const QString &service, const QString &account) {
+    return service + QLatin1Char('/') + account;
+}
+
+jbyteArray toJBytes(JNIEnv *env, const QByteArray &data) {
+    jbyteArray arr = env->NewByteArray(static_cast<jsize>(data.size()));
+    if (arr && !data.isEmpty())
+        env->SetByteArrayRegion(arr, 0, static_cast<jsize>(data.size()),
+                                reinterpret_cast<const jbyte *>(data.constData()));
+    return arr;
+}
+
+QByteArray fromJBytes(JNIEnv *env, jobject arrObj) {
+    auto arr = static_cast<jbyteArray>(arrObj);
+    if (!arr) return {};
+    const jsize n = env->GetArrayLength(arr);
+    QByteArray out(static_cast<int>(n), Qt::Uninitialized);
+    if (n > 0) env->GetByteArrayRegion(arr, 0, n, reinterpret_cast<jbyte *>(out.data()));
+    return out;
+}
+
+QJniObject keyStore(JNIEnv *env) {
+    QJniObject ks = QJniObject::callStaticObjectMethod(
+        "java/security/KeyStore", "getInstance",
+        "(Ljava/lang/String;)Ljava/security/KeyStore;",
+        QJniObject::fromString(QStringLiteral("AndroidKeyStore")).object<jstring>());
+    if (newException(env) || !ks.isValid()) return QJniObject();
+    ks.callMethod<void>("load", "(Ljava/security/KeyStore$LoadStoreParameter;)V",
+                        static_cast<jobject>(nullptr));
+    if (newException(env)) return QJniObject();
+    return ks;
+}
+
+QJniObject getOrCreateKey(JNIEnv *env, const QString &alias, QString *error) {
+    QJniObject ks = keyStore(env);
+    if (!ks.isValid()) {
+        if (error) *error = QStringLiteral("AndroidKeyStore unavailable");
+        return QJniObject();
+    }
+    QJniObject aliasStr = QJniObject::fromString(alias);
+    QJniObject key = ks.callObjectMethod(
+        "getKey", "(Ljava/lang/String;)Ljava/security/Key;", aliasStr.object<jstring>());
+    if (newException(env)) return QJniObject();
+    if (key.isValid()) return key;
+
+    QJniObject kg = QJniObject::callStaticObjectMethod(
+        "javax/crypto/KeyGenerator", "getInstance",
+        "(Ljava/lang/String;Ljava/lang/String;)Ljavax/crypto/KeyGenerator;",
+        QJniObject::fromString(QStringLiteral("AES")).object<jstring>(),
+        QJniObject::fromString(QStringLiteral("AndroidKeyStore")).object<jstring>());
+    if (newException(env) || !kg.isValid()) {
+        if (error) *error = QStringLiteral("AES key generator unavailable in AndroidKeyStore");
+        return QJniObject();
+    }
+    constexpr jint kPurposeEncryptDecrypt = 3;
+    QJniObject builder = QJniObject::callStaticObjectMethod(
+        "android/security/keystore/KeyGenParameterSpec$Builder", "newBuilder",
+        "(Ljava/lang/String;I)Landroid/security/keystore/KeyGenParameterSpec$Builder;",
+        aliasStr.object<jstring>(), kPurposeEncryptDecrypt);
+    if (newException(env) || !builder.isValid()) {
+        if (error) *error = QStringLiteral("cannot build KeyGenParameterSpec");
+        return QJniObject();
+    }
+    jclass strCls = env->FindClass("java/lang/String");
+    jobjectArray modes = env->NewObjectArray(1, strCls, env->NewStringUTF("GCM"));
+    jobjectArray paddings = env->NewObjectArray(1, strCls, env->NewStringUTF("NoPadding"));
+    builder = builder.callObjectMethod(
+        "setBlockModes", "([Ljava/lang/String;)Landroid/security/keystore/KeyGenParameterSpec$Builder;",
+        modes);
+    env->DeleteLocalRef(modes);
+    builder = builder.callObjectMethod(
+        "setEncryptionPaddings", "([Ljava/lang/String;)Landroid/security/keystore/KeyGenParameterSpec$Builder;",
+        paddings);
+    env->DeleteLocalRef(paddings);
+    builder = builder.callObjectMethod(
+        "setKeySize", "(I)Landroid/security/keystore/KeyGenParameterSpec$Builder;", jint(256));
+    builder = builder.callObjectMethod(
+        "setUserAuthenticationRequired",
+        "(Z)Landroid/security/keystore/KeyGenParameterSpec$Builder;", jboolean(false));
+    QJniObject spec = builder.callObjectMethod(
+        "build", "()Landroid/security/keystore/KeyGenParameterSpec;");
+    if (newException(env) || !spec.isValid()) {
+        if (error) *error = QStringLiteral("cannot build KeyGenParameterSpec");
+        return QJniObject();
+    }
+    kg.callMethod<void>("init", "(Ljava/security/spec/AlgorithmParameterSpec;)V", spec.object<jobject>());
+    if (newException(env)) {
+        if (error) *error = QStringLiteral("key generator init failed");
+        return QJniObject();
+    }
+    QJniObject gen = kg.callObjectMethod("generateKey", "()Ljavax/crypto/SecretKey;");
+    if (newException(env) || !gen.isValid()) {
+        if (error) *error = QStringLiteral("AndroidKeyStore key generation failed");
+        return QJniObject();
+    }
+    return gen;
+}
+
+QJniObject prefs(JNIEnv *env, QString *error) {
+    QJniObject ctxObj = QNativeInterface::QAndroidApplication::context();
+    if (!ctxObj.isValid()) {
+        if (error) *error = QStringLiteral("Android application context unavailable");
+        return QJniObject();
+    }
+    QJniObject p = ctxObj.callObjectMethod(
+        "getSharedPreferences",
+        "(Ljava/lang/String;I)Landroid/content/SharedPreferences;",
+        QJniObject::fromString(QStringLiteral("securitor_keyring")).object<jstring>(), jint(0));
+    if (newException(env) || !p.isValid()) {
+        if (error) *error = QStringLiteral("SharedPreferences unavailable");
+        return QJniObject();
+    }
+    return p;
+}
+
+QString hexEncode(const QByteArray &in) { return QString::fromLatin1(in.toHex()); }
+QByteArray hexDecode(const QString &s) { return QByteArray::fromHex(s.toLatin1()); }
+
+} // namespace
+
+bool Keyring::available() { return true; }
+
+bool Keyring::store(const QString &service, const QString &account, const QString &secret,
+                    QString *error) {
+    QJniEnvironment env;
+    JNIEnv *e = env.jniEnv();
+    if (!e) { if (error) *error = QStringLiteral("JNI environment unavailable"); return false; }
+    QJniObject key = getOrCreateKey(e, aliasFor(service, account), error);
+    if (!key.isValid()) return false;
+    QJniObject cipher = QJniObject::callStaticObjectMethod(
+        "javax/crypto/Cipher", "getInstance",
+        "(Ljava/lang/String;)Ljavax/crypto/Cipher;",
+        QJniObject::fromString(QStringLiteral("AES/GCM/NoPadding")).object<jstring>());
+    if (newException(e) || !cipher.isValid()) {
+        if (error) *error = QStringLiteral("AES/GCM cipher unavailable");
+        return false;
+    }
+    cipher.callMethod<void>("init", "(ILjava/security/Key;)V", jint(1 /* ENCRYPT_MODE */),
+                            key.object<jobject>());
+    if (newException(e)) { if (error) *error = QStringLiteral("cipher init failed"); return false; }
+    jbyteArray pt = toJBytes(e, secret.toUtf8());
+    QJniObject out = cipher.callObjectMethod("doFinal", "([B)[B", pt);
+    e->DeleteLocalRef(pt);
+    if (newException(e) || !out.isValid()) {
+        if (error) *error = QStringLiteral("keyring encryption failed");
+        return false;
+    }
+    QByteArray ct = fromJBytes(e, out.object<jobject>());
+    QJniObject iv = cipher.callObjectMethod("getIV", "()[B");
+    QByteArray ivBytes = fromJBytes(e, iv.object<jobject>());
+    if (newException(e) || ct.isEmpty() || ivBytes.isEmpty()) {
+        if (error) *error = QStringLiteral("keyring encryption produced no output");
+        return false;
+    }
+    QJniObject p = prefs(e, error);
+    if (!p.isValid()) return false;
+    QJniObject editor = p.callObjectMethod("edit", "()Landroid/content/SharedPreferences$Editor;");
+    QJniObject val = QJniObject::fromString(hexEncode(ivBytes) + QLatin1Char(':') + hexEncode(ct));
+    editor = editor.callObjectMethod(
+        "putString", "(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;",
+        QJniObject::fromString(prefKey(service, account)).object<jstring>(), val.object<jstring>());
+    editor.callMethod<jboolean>("commit", "()Z");
+    if (newException(e)) {
+        if (error) *error = QStringLiteral("cannot persist keyring entry");
+        return false;
+    }
+    return true;
+}
+
+bool Keyring::lookup(const QString &service, const QString &account, QString *secret,
+                     QString *error) {
+    QJniEnvironment env;
+    JNIEnv *e = env.jniEnv();
+    if (!e) { if (error) *error = QStringLiteral("JNI environment unavailable"); return false; }
+    QJniObject ks = keyStore(e);
+    if (!ks.isValid()) { if (error) *error = QStringLiteral("AndroidKeyStore unavailable"); return false; }
+    QJniObject key = ks.callObjectMethod(
+        "getKey", "(Ljava/lang/String;)Ljava/security/Key;",
+        QJniObject::fromString(aliasFor(service, account)).object<jstring>());
+    if (newException(e)) return false;
+    if (!key.isValid()) {
+        if (error) *error = QStringLiteral("keyring key missing for this device");
+        return false;
+    }
+    QJniObject p = prefs(e, error);
+    if (!p.isValid()) return false;
+    QJniObject stored = p.callObjectMethod(
+        "getString", "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",
+        QJniObject::fromString(prefKey(service, account)).object<jstring>(),
+        QJniObject::fromString(QStringLiteral("")).object<jstring>());
+    if (newException(e)) return false;
+    const QString blob = stored.toString();
+    const int sep = blob.indexOf(QLatin1Char(':'));
+    if (sep <= 0) {
+        if (error) *error = QStringLiteral("keyring entry missing");
+        return false;
+    }
+    const QByteArray ivBytes = hexDecode(blob.left(sep));
+    const QByteArray ct = hexDecode(blob.mid(sep + 1));
+    QJniObject cipher = QJniObject::callStaticObjectMethod(
+        "javax/crypto/Cipher", "getInstance",
+        "(Ljava/lang/String;)Ljavax/crypto/Cipher;",
+        QJniObject::fromString(QStringLiteral("AES/GCM/NoPadding")).object<jstring>());
+    if (newException(e) || !cipher.isValid()) {
+        if (error) *error = QStringLiteral("AES/GCM cipher unavailable");
+        return false;
+    }
+    jbyteArray ivArr = toJBytes(e, ivBytes);
+    QJniObject gcmSpec("javax/crypto/spec/GCMParameterSpec", "(I[B)V", jint(128), ivArr);
+    e->DeleteLocalRef(ivArr);
+    if (newException(e) || !gcmSpec.isValid()) {
+        if (error) *error = QStringLiteral("cannot construct GCM spec");
+        return false;
+    }
+    cipher.callMethod<void>(
+        "init", "(ILjava/security/Key;Ljava/security/spec/AlgorithmParameterSpec;)V",
+        jint(2 /* DECRYPT_MODE */), key.object<jobject>(), gcmSpec.object<jobject>());
+    if (newException(e)) {
+        if (error) *error = QStringLiteral("keyring key invalidated or unavailable (re-enter password)");
+        return false;
+    }
+    jbyteArray ctArr = toJBytes(e, ct);
+    QJniObject pt = cipher.callObjectMethod("doFinal", "([B)[B", ctArr);
+    e->DeleteLocalRef(ctArr);
+    if (newException(e) || !pt.isValid()) {
+        if (error) *error = QStringLiteral("keyring decryption failed (key invalidated or tampered)");
+        return false;
+    }
+    QByteArray plain = fromJBytes(e, pt.object<jobject>());
+    if (secret) *secret = QString::fromUtf8(plain);
+    if (!plain.isEmpty()) plain.fill('\0');
+    return true;
+}
+
+bool Keyring::clear(const QString &service, const QString &account, QString *error) {
+    QJniEnvironment env;
+    JNIEnv *e = env.jniEnv();
+    if (!e) { if (error) *error = QStringLiteral("JNI environment unavailable"); return false; }
+    QJniObject p = prefs(e, error);
+    if (!p.isValid()) return false;
+    QJniObject editor = p.callObjectMethod("edit", "()Landroid/content/SharedPreferences$Editor;");
+    editor = editor.callObjectMethod(
+        "remove", "(Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;",
+        QJniObject::fromString(prefKey(service, account)).object<jstring>());
+    editor.callMethod<jboolean>("commit", "()Z");
+    if (newException(e)) return false;
+    QJniObject ks = keyStore(e);
+    if (ks.isValid()) {
+        const QString alias = aliasFor(service, account);
+        ks.callMethod<void>("deleteEntry", "(Ljava/lang/String;)V",
+                            QJniObject::fromString(alias).object<jstring>());
+        newException(e);
+    }
+    return true;
 }
 
 #else // Android / other: no platform keychain adapter

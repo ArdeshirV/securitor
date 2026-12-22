@@ -414,3 +414,8 @@ Result: PASS 2/2
 
 ## 2026-12-22 (file-op timer stop + lock cancel)
 - Config C 4/4.
+
+## 2026-12-22 (BENC v2.1.2 + libsecnet v1.1.3 + Android keyring)
+- libsecnet v1.1.3 export: upstream 31/31.
+- Config C (BENC 2.1.2 + libsecnet 1.1.3 + OpenCV): CTest 4/4 (core 49, controller 41, secnet 13, smoke); Config A 3/3; B 3/3; 0 warnings.
+- Android keyring branch syntax-checked with NDK clang (not linked/runtime).

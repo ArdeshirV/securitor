@@ -70,8 +70,8 @@ void SecnetTransportTests::availability() {
     if (!SecnetTransport::available()) QSKIP("libsecnet not linked (set SECNET_ROOT)");
     QVERIFY(SecnetTransport::unavailableReason().empty());
 #if defined(SECURITOR_HAVE_SECNET)
-    // Runtime artifact check: must load libsecnet 1.0.3 (ABI 2).
-    QCOMPARE(QString::fromLatin1(secnet_version()), QStringLiteral("1.0.3"));
+    // Runtime artifact check: must load libsecnet 1.1.3 (ABI 2).
+    QCOMPARE(QString::fromLatin1(secnet_version()), QStringLiteral("1.1.3"));
     QCOMPARE(secnet_abi_version(), uint32_t(2));
 #endif
 }

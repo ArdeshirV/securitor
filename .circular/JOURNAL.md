@@ -745,3 +745,10 @@
 
 ## 2026-12-22 — CI green at 543d34f
 - GitHub Actions run 51115635226 (HEAD 543d34f): SUCCESS 4/4 jobs.
+
+## 2026-12-22 — Dependency upgrade (BENC v2.1.2, libsecnet v1.1.3) + Android Keystore adapter
+- BENC v2.1.2 (tag v2.1.2, c27d5f0) exported read-only to /tmp/benc-212-inst; CMake requires find_package(benc 2.1.2 CONFIG), BENC_ROOT requires 2.1.x patch >= 2.
+- libsecnet v1.1.3 (tag v1.1.3, 8c29cbe) exported read-only, 31/31 upstream tests, installed /tmp/sn113-inst; CMake requires find_package(secnet 1.1.3 CONFIG), SECNET_ROOT requires major 1, minor >= 1; runtime assertion secnet_version()=="1.1.3", ABI 2. v1.1.3 adds transfer bounds validation (zero-length chunk -> SECNET_ERR_INVALID_STATE, over-total chunk -> SECNET_ERR_LIMIT), STUN parser fuzzing, constant-time relay/pin comparisons (1.1.0), STUN binding API (78 symbols, API/ABI additive).
+- Securitor error paths already propagate `secnet_status_string` for SECNET_ERR_LIMIT/INVALID_STATE and report async transfer Failed states; verified via existing secnet tests (13/13).
+- Android Keystore keyring adapter implemented in `src/app/keyring.cpp` (`Q_OS_ANDROID` branch): AES-256-GCM key generated in AndroidKeyStore via KeyGenParameterSpec (non-exportable, no user-auth requirement), IV+ciphertext stored in app SharedPreferences, store/lookup/clear, honest errors (missing/invalidated key, unavailable keystore); no plaintext fallback. Syntax-checked cleanly with NDK aarch64-linux-android28-clang++ against Qt 6.12 android_arm64_v8a headers; not linked or runtime-tested.
+- Docs updated; Config A 3/3, B 3/3, C 4/4, 0 warnings.
