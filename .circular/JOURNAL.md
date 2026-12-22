@@ -627,3 +627,6 @@
 - Test extended in `workspaceFailureInjectionMorePaths` (persist failure on create folder/rename rolls back and reports error). Config C 4/4.
 
 - Fix follow-up: `saveWorkspaceWithRollback` returns true when `workspaceStore_` is null (locked vault transient model) preserving existing locked-state test behavior; persist failure while unlocked rolls back and reports error. Config C 4/4.
+
+## 2026-12-22 — CI green at 6c91033
+- GitHub Actions run 50980443423 (HEAD 6c91033): SUCCESS 4/4 jobs. Note: intermediate commit 594695b had a controller test failure (locked-vault workspace in-memory semantics) fixed in 6c91033 before this run.
