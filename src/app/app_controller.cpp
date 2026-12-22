@@ -2137,6 +2137,7 @@ bool AppController::isTabModified(int index) const {
 void AppController::closeTabWithDecision(int index, int decision) {
     // decision: 0 = save, 1 = discard, 2 = cancel
     if (index < 0 || index >= static_cast<int>(session_.count())) return;
+    const bool wasActive = (index == session_.activeIndex());
     if (!isTabModified(index)) {
         session_.close(index);
     } else if (decision == 0) {
@@ -2154,9 +2155,10 @@ void AppController::closeTabWithDecision(int index, int decision) {
     } else {
         return; // cancel
     }
-    // The sealed recovery draft corresponds to the active document; once a
-    // modified tab is saved or discarded it must not be offered again.
-    clearRecoveryDraft(true);
+    // The sealed recovery draft corresponds to the active document; only a
+    // closed active tab invalidates it (Save already cleared it). Closing a
+    // background tab must not discard the active tab's draft.
+    if (wasActive) clearRecoveryDraft(true);
     resetTransientState();
     setStatus(tr("Closed tab"));
     emit documentChanged();

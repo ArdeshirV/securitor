@@ -1608,11 +1608,29 @@ void ControllerTests::encryptedCrashRecovery() {
         c.setDocumentText("discarded-content");
         c.flushRecoveryDraftForTest();
         QVERIFY(c.recoveryAvailable());
-        c.closeTabWithDecision(0, 1);
+        c.closeTabWithDecision(c.activeTab(), 1);
+        QVERIFY(!c.recoveryAvailable());
+        // Discarding a background modified tab keeps the active tab's draft.
+        c.newDocument();
+        c.setDocumentText("keep-active-draft");
+        c.flushRecoveryDraftForTest();
+        const int keepIndex = c.tabs().size() - 1;
+        QVERIFY(c.recoveryAvailable());
+        QVERIFY(c.recoveryPreview().contains("keep-active-draft"));
+        c.newDocument();
+        const int bgIndex = c.tabs().size() - 1;
+        QVERIFY(bgIndex > keepIndex);
+        c.selectTab(keepIndex);
+        QCOMPARE(c.activeTab(), keepIndex);
+        // Closing a background tab must not clear the active tab's sealed draft.
+        c.closeTabWithDecision(bgIndex, 1);
+        QVERIFY(c.recoveryAvailable());
+        QVERIFY(c.recoveryPreview().contains("keep-active-draft"));
+        QVERIFY(c.discardRecovery());
         QVERIFY(!c.recoveryAvailable());
         c.lockVault();
     }
-    // Clearing the recovery draft on save is durably persisted (fresh process).
+    // Clearing the recovery draft on save/discard is durably persisted (fresh process).
     {
         AppController c;
         QVERIFY2(c.unlockVault("rec-pw"), qPrintable(c.vaultError()));
