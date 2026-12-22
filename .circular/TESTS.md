@@ -395,3 +395,7 @@ Result: PASS 2/2
 - `bencStreamFileApi`: PASS (v8 magic benc|8|, sizes 0/1/4KiB/1MiB+17, 100 MiB roundtrip SHA-256 equal, wrong password, tampered/truncated rejected without output, v7 legacy decrypt, CLI 2.1.1 interop both directions). Max RSS 78,860 KB, 3.9 s for full test.
 - `asyncFileOpProgressAndCancel`: PASS (12 MiB async encrypt/decrypt, cancel leaves no output).
 - Config A 3/3, B 3/3.
+
+## 2026-12-22 (BENC v2.1.1 CI + sanitizers)
+- Remote CI run 51086190896 (5e2ffe4): SUCCESS 4/4.
+- Config C ASan/UBSan (BENC 2.1.1 + libsecnet 1.0.3): build 0 warnings; CTest 4/4.

@@ -716,3 +716,8 @@
 - Workspace 16 MiB cap retained and documented (whole SQLite vault is serialized into one BENC-sealed snapshot; streaming workspace would require per-object vault redesign — out of scope).
 - Tests: `bencStreamFileApi` (v8 magic, sizes 0/1/4K/1M+17, 100 MiB roundtrip with SHA-256, wrong password, tampered, truncated, legacy v7 decrypt, CLI v2.1.1 interop both directions when SECURITOR_BENC_CLI set), `asyncFileOpProgressAndCancel` (12 MiB async encrypt/decrypt, cancel leaves no output). Updated hybrid test for v8 container; `fileEncryptionOver16MiB` now encrypts 65 MiB through v8 and verifies roundtrip.
 - Verification: Config A 3/3, B 3/3, C 4/4 (core 49, controller 41, secnet 13, smoke), 0 warnings; cli `benc 2.1.1` used for interop; process max RSS 78.9 MB for 100 MiB test (includes test harness buffers).
+
+## 2026-12-22 — CI green at 5e2ffe4 with BENC v2.1.1; ASan/UBSan verified
+- GitHub Actions run 51086190896 (HEAD 5e2ffe4): SUCCESS 4/4 jobs (linux-full builds BENC v2.1.1 from tag and runs CLI interop test).
+- Full Config C Debug ASan/UBSan with BENC v2.1.1 + libsecnet v1.0.3: build 0 warnings; CTest 4/4.
+- Local totals: core 49, controller 41, secnet 13; Config A 3/3, B 3/3, C 4/4, 0 warnings.

@@ -1,13 +1,13 @@
 {
   "repository": "ArdeshirV/securitor",
   "branch": "main",
-  "verified_head": "bfa5626",
+  "verified_head": "5e2ffe4",
   "remote_synced": true,
   "dependencies": {
     "BENC": {
-      "version": "2.0.0",
-      "commit": "bc7f688",
-      "tag": "v2.0.0",
+      "version": "2.1.1",
+      "commit": "4a44c3a",
+      "tag": "v2.1.1",
       "status": "export built to /tmp/benc-200-inst (read-only git archive); FIPS 203 ML-KEM-512/768/1024 integrated (BencAdapter keygen/hybrid/keys), container v7 verified, legacy v5/v6 rejected (B-004/B-005 RESOLVED). No public streaming/file API (B-006 open)"
     },
     "libsecnet": {
