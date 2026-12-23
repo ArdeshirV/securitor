@@ -440,3 +440,6 @@ Result: PASS 2/2
 
 ## 2026-12-22 (macOS probe)
 - SQLite cross-compiled for macOS x86_64; osxcross linker missing libdispatch.so — macOS build blocked (no Securitor macOS artifact).
+
+## 2026-12-22 (macOS cross-build)
+- macOS x86_64: `securitor` Mach-O x86_64 built via osxcross + ld64.lld + Qt 6.10.2 macOS + SQLite 3.45 + BENC v2.1.2 static. No runtime validation.

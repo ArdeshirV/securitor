@@ -796,3 +796,8 @@
 ## 2026-12-22 — macOS cross-build probe (blocked)
 - osxcross toolchain + MacOSX15.1 SDK + Qt 6.10.2 macOS kit present; SQLite 3.45 amalgamation cross-compiled for macOS x86_64 cleanly.
 - BENC v2.1.2 macOS configure blocked: osxcross `ld64` cannot load (`libdispatch.so` missing; `libxml2.so.2` only available from unrelated NDK/Studio installs). Did not modify Apple toolchain; macOS build remains BLOCKED. Securitor macOS not built.
+
+## 2026-12-22 — macOS x86_64 cross-build achieved
+- osxcross ld64 failed (missing libdispatch.so); used rustup-provided `ld64.lld` (LLVM 23) via PATH and `-fuse-ld=lld`.
+- Custom CMake toolchain (explicit osxcross x86_64-apple-darwin24.1 compilers/ar; MacOSX15.1 SDK; Qt 6.10.2 macOS kit as find root) + `-mmacosx-version-min=11.0` (std::filesystem needs 10.15+).
+- Cross-built BENC v2.1.2 static for macOS and SQLite 3.45 amalgamation; built Securitor `securitor` Mach-O x86_64 (Config B-mode; OpenCV QR off; no libsecnet). No macOS runtime (darling unavailable) — cross-build only.
