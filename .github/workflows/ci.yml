@@ -61,13 +61,13 @@ jobs:
             -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/benc-inst"
           cmake --build deps/benc-build -j
           cmake --install deps/benc-build
-      - name: Fetch libsecnet v1.1.7 (SHA-256 object format)
+      - name: Fetch libsecnet v1.1.8 (SHA-256 object format)
         run: |
           mkdir -p deps/secnet
           cd deps/secnet
           git init --object-format=sha256 .
           git remote add origin https://github.com/ArdeshirV/secnet.git
-          git fetch --depth=1 origin refs/tags/v1.1.7
+          git fetch --depth=1 origin refs/tags/v1.1.8
           git checkout FETCH_HEAD
       - name: Configure/build/install libsecnet
         run: |
@@ -75,7 +75,7 @@ jobs:
             -DSECNET_BUILD_TESTS=OFF -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/secnet-inst"
           cmake --build deps/secnet-build -j
           cmake --install deps/secnet-build
-      - name: Configure Securitor (BENC v2.1.11 + libsecnet v1.1.7)
+      - name: Configure Securitor (BENC v2.1.11 + libsecnet v1.1.8)
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
             -DBENC_PREFIX="$RUNNER_TEMP/benc-inst" \

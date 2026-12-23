@@ -3,7 +3,7 @@
 - Version: 1.0.0 (no release tag; Linux x86_64 verified, cross-platform runtime validation incomplete)
 - Branch: main
 - Last verified code HEAD: `fc9ae03` (origin/main synced; later commits are records/docs only)
-- Dependencies: BENC **v2.1.2** (tag `v2.1.2`, `c27d5f0`, container v8 streaming + v7/v6 legacy decrypt); libsecnet **v1.1.3** (tag `v1.1.3`, `8c29cbe`, ABI 2, 78 symbols). Both read-only exports in `/tmp`; CMake pins `find_package(benc 2.1.2 CONFIG)` and `find_package(secnet 1.1.3 CONFIG)`.
+- Dependencies: BENC **v2.1.11** (tag `v2.1.11`, `832b38b`, container v8 streaming + v7/v6 legacy decrypt); libsecnet **v1.1.7** (tag `v1.1.7`, `f98b2ba`, ABI 2). Both read-only exports in `/tmp` (/tmp/benc-2111-inst, /tmp/sn117-inst); CMake pins `find_package(benc 2.1.11 CONFIG)` and `find_package(secnet 1.1.7 CONFIG)`.
 
 ## Runtime-verified (Linux x86_64)
 - Encrypted vault (in-memory SQLite, BENC-sealed snapshot, atomic owner-only writes, fail-closed), documents, workspace (atomic metadata+content transactions, failure-injection rollback), recovery drafts (in-vault sealed, lifecycle-hardened), settings persistence, communication metadata/messages (persist-before-send, ACK-delivered state, dedupe, bounded IDs, revocation gate).

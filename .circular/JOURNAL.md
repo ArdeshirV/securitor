@@ -841,3 +841,23 @@
 - `bencStreamFileApi` asserts runtime version starts with "2.1.11".
 - Bounded retries: `Message::retryCount` persisted (`comm_messages.retry_count`, schema migration via PRAGMA table_info + ALTER TABLE for existing vaults), `CommunicationModel::setMessageRetryCount` (clamps negatives), `commRetryMessage` refuses after 5 attempts with an honest error and increments the count on each resend; test hooks `setMessageRetryCountForTest`.
 - Tests: core `communicationModelBasics` retry round-trip/persistence; controller retry-limit test. Config C 4/4 (core 49, controller 41, secnet 14, smoke), 0 warnings.
+
+
+## 2026-12-23 — BENC v2.1.11 migration + retry counter completion
+
+- Built BENC v2.1.11 from read-only `git archive v2.1.11` (commit 832b38b) into
+  /tmp/benc-2111-inst; CMake `find_package(benc 2.1.11 CONFIG)` and fallback
+  patch-version check updated; CI pinned to `ref: v2.1.11`.
+- libsecnet already v1.1.7 (/tmp/sn117-inst, ABI 2, 14/14 secnet tests).
+- Completed pre-existing uncommitted message retry-counter work:
+  - tests/unit/test_core.cpp: added missing
+    `communication_store_sqlite.hpp` include (compile fix).
+  - CommunicationStoreSqlite::load now SELECTs and restores `retry_count`
+    (save already wrote it; migration already present).
+  - controller test: message count updated for the added "retry-limit" message;
+    inbound message located by body rather than fixed index.
+  - removed duplicate includes in benc_adapter.cpp.
+- Docs: README.md/README.fa.md/CHANGELOG.md/DEPENDENCIES.md updated to 2.1.11.
+- Verification (Qt 6.12.1, Linux x86_64):
+  - Config A 3/3, Config B 3/3, Config C 4/4 (core 48+1 skip, controller 41,
+    secnet 14, smoke), ASan/UBSan 4/4; 0 build errors.

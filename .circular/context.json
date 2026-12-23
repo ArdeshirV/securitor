@@ -1,26 +1,27 @@
 {
   "repository": "ArdeshirV/securitor",
   "branch": "main",
-  "verified_head": "c832624",
+  "verified_head": "35fe0b2",
   "remote_synced": true,
   "dependencies": {
     "BENC": {
       "version": "2.1.11",
       "commit": "832b38b",
       "tag": "v2.1.11",
-      "status": "export built to /tmp/benc-200-inst (read-only git archive); FIPS 203 ML-KEM-512/768/1024 integrated (BencAdapter keygen/hybrid/keys), container v7 verified, legacy v5/v6 rejected (B-004/B-005 RESOLVED). No public streaming/file API (B-006 open)"
+      "status": "release export built read-only to /tmp/benc-2111-inst; find_package(benc 2.1.11 CONFIG) pinned; streaming file API + ML-KEM + v7/v6 legacy decrypt verified"
     },
     "libsecnet": {
       "version": "1.1.7",
       "commit": "f98b2ba",
       "tag": "v1.1.7",
-      "status": "verified 72/72 exported symbols; Securitor-side integration 8/8 (TLS message+file, discovery, relay auth, wrong-secret reject, pin mismatch reject)"
+      "status": "verified export /tmp/sn117-inst; 14/14 Securitor secnet tests pass (TLS message+file, discovery, relay auth, pinning, async transfer)"
     }
   },
   "configs": {
-    "A_no_deps": "build PASS 0 warnings; CTest 3/3",
-    "B_benc_2.0.0": "build PASS 0 warnings; CTest 3/3",
-    "C_benc_2.0.0_secnet_1.0.0": "build PASS 0 warnings; CTest 4/4 (core 48, controller 37, secnet 13, smoke); libsecnet 1.0.0 runtime assertion; async transfer pause/resume/cancel + interrupted resume; IPv6 transport/discovery loopback"
+    "A_no_deps": "3/3 pass",
+    "B_benc_2.1.11": "3/3 pass",
+    "C_benc_2.1.11_secnet_1.1.7": "4/4 pass (core 48+1 skip, controller 41, secnet 14, smoke)",
+    "C_ASan_UBSan": "4/4 pass"
   },
   "implemented": [
     "encrypted vault (in-memory SQLite + BENC snapshot)",
