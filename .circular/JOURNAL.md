@@ -898,3 +898,6 @@
 - Circular refreshed: verified_head, libsecnet 1.1.8 export /tmp/sn118-inst in status.
 - Verification (Linux x86_64, Qt 6.12.1): BENC v2.1.11 + libsecnet v1.1.8
   Config C 4/4 (core 48+1 skip, controller 41, secnet 14, smoke).
+
+## 2026-12-23 — CI green at 9b3887c
+- GitHub Actions run 51249375661 (HEAD 9b3887c): SUCCESS 4/4 jobs.
