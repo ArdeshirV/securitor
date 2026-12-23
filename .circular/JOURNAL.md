@@ -808,3 +808,6 @@
 ## 2026-12-22 — Windows test binaries cross-built; Wine runtime probe
 - Cross-built `securitor_core_tests.exe` and `securitor_controller_tests.exe` for Windows (mingw, Qt6Test, BENC static, SQLite amalgamation).
 - Wine run crashes with access violation during `settingsStorePersist` (std::filesystem rename path) and produces unreliable console output; not treated as a Securitor defect without a real Windows environment. Windows runtime remains NOT validated.
+
+## 2026-12-22 — Android emulator runtime probe (blocked)
+- Downloaded fresh emulator zip (~354 MB) into /tmp with symlinked SDK dirs (user SDK untouched); created AVD sec33 with reduced data partition; emulator fails: "Not enough space to create userdata partition. Available: 4933 MB, need 7372 MB" (/tmp tmpfs 7.5G total, /home 6.2G free) and no kvm group access. Cleaned up /tmp artifacts. Android runtime remains NOT validated.

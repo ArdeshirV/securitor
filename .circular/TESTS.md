@@ -446,3 +446,6 @@ Result: PASS 2/2
 
 ## 2026-12-22 (Windows test exes)
 - Windows core/controller test exes cross-built; Wine run crashes (not validated on Windows).
+
+## 2026-12-22 (Android emulator probe)
+- Fresh emulator in /tmp: AVD userdata requires 7.37 GB; insufficient free space; no kvm group. No Android runtime test performed.
