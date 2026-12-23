@@ -190,6 +190,8 @@ public:
     Q_INVOKABLE void setWorkspaceWriteFailureForTest();
     Q_INVOKABLE bool setMessageStateForTest(const QString &conversationId,
                                            const QString &messageId, int state);
+    Q_INVOKABLE bool setMessageRetryCountForTest(const QString &conversationId,
+                                                 const QString &messageId, int count);
     bool vaultLocked() const { return !vault_.isOpen(); }
     QString vaultError() const { return vaultError_; }
     Q_INVOKABLE QString saveDocumentToVault(const QString &name);

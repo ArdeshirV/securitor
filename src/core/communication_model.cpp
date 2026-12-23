@@ -236,6 +236,17 @@ std::string CommunicationModel::appendMessageWithId(const std::string &id,
     return key;
 }
 
+bool CommunicationModel::setMessageRetryCount(const std::string &messageId, int count,
+                                             std::string *error) {
+    auto it = messages_.find(messageId);
+    if (it == messages_.end()) {
+        setErr(error, "message not found");
+        return false;
+    }
+    it->second.retryCount = count < 0 ? 0 : count;
+    return true;
+}
+
 bool CommunicationModel::setMessageState(const std::string &messageId, MessageState state,
                                          std::string *error) {
     auto it = messages_.find(messageId);

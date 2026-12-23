@@ -459,3 +459,6 @@ Result: PASS 2/2
 
 ## 2026-12-23 (Windows Wine controller tests)
 - Static mingw `securitor_controller_tests.exe` under Wine: 36 passed, 0 failed, 5 skipped; `securitor_core_tests.exe`: 47 passed, 0 failed, 2 skipped. Linux Config C 4/4.
+
+## 2026-12-23 (BENC v2.1.11 + retry limit)
+- BENC v2.1.11 export built /tmp/benc-2111-inst; Config C 4/4; runtime version assertion; retry-count persistence and 5-attempt limit tested.

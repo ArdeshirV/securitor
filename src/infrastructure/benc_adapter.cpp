@@ -5,9 +5,9 @@
 #include <benc/benc_stream.h>
 #include <filesystem>
 #include <cstring>
+#include <cstdio>
 #include <algorithm>
 #include <cctype>
-#include <cstring>
 #include <utility>
 #include <vector>
 #endif
@@ -582,8 +582,13 @@ BencAdapter::ContainerInfo BencAdapter::containerInfo(const std::vector<uint8_t>
 
 
 bool BencAdapter::streamApiAvailable() {
-    const int major = parseVersionMajor(benc_version());
-    return major > 2 || (major == 2 && benc_version() && std::strstr(benc_version(), "2.1"));
+    // Streaming API is present in BENC >= 2.1; require the selected baseline
+    // (2.1.11) so older 2.1.x builds are not silently accepted.
+    const char *v = benc_version();
+    if (!v) return false;
+    int major = 0, minor = 0, patch = 0;
+    if (std::sscanf(v, "%d.%d.%d", &major, &minor, &patch) != 3) return false;
+    return major > 2 || (major == 2 && (minor > 1 || (minor == 1 && patch >= 11)));
 }
 
 BencStreamResult BencAdapter::encryptFileStream(const std::string &inPath, const std::string &outPath,

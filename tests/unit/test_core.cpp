@@ -11,6 +11,7 @@
 #include "securitor/core/text_codec.hpp"
 #include "securitor/core/workspace_model.hpp"
 #include "securitor/core/communication_model.hpp"
+#include "securitor/core/communication_store_sqlite.hpp"
 #include "securitor/core/sms_payload.hpp"
 #include "securitor/core/pairing.hpp"
 #include "securitor/infrastructure/qr_code.hpp"
@@ -938,6 +939,26 @@ void CoreTests::communicationModelBasics() {
     QVERIFY(m.message("peer:abc") != nullptr);
     QVERIFY(m.appendMessageWithId("peer:abc", conv, "peer", "again", false, 104, &err).empty());
     QCOMPARE(m.messagesIn(conv).size(), size_t(3));
+    // Retry counter: set/clamp and persistence round-trip.
+    QVERIFY(m.setMessageRetryCount(mid1, 3, &err));
+    QCOMPARE(m.message(mid1)->retryCount, 3);
+    QVERIFY(m.setMessageRetryCount(mid1, -2, &err));
+    QCOMPARE(m.message(mid1)->retryCount, 0);
+    QVERIFY(m.setMessageRetryCount(mid1, 4, &err));
+    QVERIFY(!m.setMessageRetryCount("no-such-id", 1, &err));
+    {
+        QTemporaryDir dbDir;
+        QVERIFY(dbDir.isValid());
+        core::Database db;
+        QVERIFY(db.open(nullptr));
+        core::CommunicationStoreSqlite store(&db);
+        QVERIFY(store.initialize(&err));
+        QVERIFY(store.save(m, &err));
+        core::CommunicationModel loaded;
+        QVERIFY(store.load(&loaded, &err));
+        QVERIFY(loaded.message(mid1) != nullptr);
+        QCOMPARE(loaded.message(mid1)->retryCount, 4);
+    }
     QCOMPARE(m.messagesIn(conv)[0].body, std::string("hello"));
     auto pending = m.pendingOutgoing();
     QCOMPARE(pending.size(), size_t(1));
@@ -1331,6 +1352,8 @@ void CoreTests::bencStreamFileApi() {
         != infrastructure::EncryptionAvailability::Available) {
         QSKIP("BENC content encryption unavailable");
     }
+    QVERIFY2(infrastructure::BencAdapter::capabilities().version.rfind("2.1.11", 0) == 0,
+             "BENC v2.1.11 runtime required");
     if (!infrastructure::BencAdapter::streamApiAvailable())
         QSKIP("BENC streaming API unavailable");
     QTemporaryDir dir;

@@ -38,10 +38,29 @@ bool CommunicationStoreSqlite::initialize(std::string *error) {
             timestamp INTEGER NOT NULL DEFAULT 0,
             state INTEGER NOT NULL DEFAULT 0,
             attachment_id TEXT NOT NULL DEFAULT '',
-            outgoing INTEGER NOT NULL DEFAULT 0
+            outgoing INTEGER NOT NULL DEFAULT 0,
+            retry_count INTEGER NOT NULL DEFAULT 0
         );
     )";
     if (!db_->exec(schema, error)) return false;
+    // Schema migration for vaults created before retry_count existed.
+    {
+        std::string migErr;
+        auto info = db_->prepare("PRAGMA table_info(comm_messages);", nullptr);
+        bool hasRetry = false;
+        if (info.step(nullptr)) {
+            do {
+                if (info.getText(1) == "retry_count") { hasRetry = true; break; }
+            } while (info.step(nullptr));
+        }
+        if (!hasRetry) {
+            if (!db_->exec("ALTER TABLE comm_messages ADD COLUMN retry_count INTEGER NOT NULL DEFAULT 0;",
+                           &migErr)) {
+                if (error) *error = "comm_messages migration failed: " + migErr;
+                return false;
+            }
+        }
+    }
     initialized_ = true;
     return true;
 }
@@ -124,8 +143,8 @@ bool CommunicationStoreSqlite::load(CommunicationModel *model, std::string *erro
     }
     {
         auto stmt = db_->prepare(
-            "SELECT id, conversation_id, sender_id, body, timestamp, state, attachment_id, outgoing "
-            "FROM comm_messages ORDER BY timestamp, rowid;", error);
+            "SELECT id, conversation_id, sender_id, body, timestamp, state, attachment_id, outgoing, "
+            "retry_count FROM comm_messages ORDER BY timestamp, rowid;", error);
         bool first = stmt.step(error);
         if (!first && stmt.hasError()) {
             if (error && error->empty()) *error = stmt.lastError();
@@ -142,6 +161,7 @@ bool CommunicationStoreSqlite::load(CommunicationModel *model, std::string *erro
                 m.state = static_cast<MessageState>(stmt.getInt64(5));
                 m.attachmentId = stmt.getText(6);
                 m.outgoing = stmt.getBool(7);
+                m.retryCount = static_cast<int>(stmt.getInt64(8));
                 if (!m.id.empty()) model->restoreMessage(m);
             } while (stmt.step(error));
             if (stmt.hasError()) {
@@ -206,13 +226,14 @@ bool CommunicationStoreSqlite::save(const CommunicationModel &model, std::string
             if (!ok) break;
             auto stmt = db_->prepare(
                 "INSERT INTO comm_messages(id, conversation_id, sender_id, body, timestamp, state, "
-                "attachment_id, outgoing) VALUES(?, ?, ?, ?, ?, ?, ?, ?);", error);
+                "attachment_id, outgoing, retry_count) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?);", error);
             if (!stmt.bind(1, m.id) || !stmt.bind(2, m.conversationId) ||
                 !stmt.bind(3, m.senderId) || !stmt.bind(4, m.body) ||
                 !stmt.bind(5, m.timestamp) ||
                 !stmt.bind(6, static_cast<int64_t>(m.state)) ||
                 !stmt.bind(7, m.attachmentId) ||
-                !stmt.bind(8, m.outgoing ? 1 : 0)) {
+                !stmt.bind(8, m.outgoing ? 1 : 0) ||
+                !stmt.bind(9, static_cast<int64_t>(m.retryCount))) {
                 ok = false;
                 break;
             }

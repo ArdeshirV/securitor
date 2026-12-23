@@ -1303,6 +1303,13 @@ bool AppController::commRetryMessage(const QString &conversationId, const QStrin
         emit commChanged();
         return false;
     }
+    constexpr int kMaxRetryAttempts = 5;
+    if (found->retryCount >= kMaxRetryAttempts) {
+        peerError_ = tr("Message retry limit reached (%1 attempts); not retrying")
+                         .arg(kMaxRetryAttempts);
+        emit commChanged();
+        return false;
+    }
     if (peerState_ != QStringLiteral("Connected")) {
         peerError_ = tr("Not connected; message stays queued");
         emit commChanged();
@@ -1324,6 +1331,7 @@ bool AppController::commRetryMessage(const QString &conversationId, const QStrin
         return false;
     }
     comm_.setMessageState(messageId.toStdString(), core::MessageState::Sending, nullptr);
+    comm_.setMessageRetryCount(found->id, found->retryCount + 1, nullptr);
     pendingSends_[found->id] = found->id;
     peerError_.clear();
     std::string saveErr;
@@ -1751,6 +1759,19 @@ void AppController::setUnsealFailureForTest(bool fail) {
 
 void AppController::setWorkspaceWriteFailureForTest() {
     if (workspaceStore_) workspaceStore_->setFailNextWriteForTest();
+}
+
+bool AppController::setMessageRetryCountForTest(const QString &conversationId,
+                                                const QString &messageId, int count) {
+    bool inConv = false;
+    for (const auto &m : comm_.messagesIn(conversationId.toStdString())) {
+        if (m.id == messageId.toStdString()) { inConv = true; break; }
+    }
+    if (!inConv) return false;
+    if (!comm_.setMessageRetryCount(messageId.toStdString(), count, nullptr)) return false;
+    persistCommQuiet();
+    emit commChanged();
+    return true;
 }
 
 bool AppController::setMessageStateForTest(const QString &conversationId,

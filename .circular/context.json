@@ -5,9 +5,9 @@
   "remote_synced": true,
   "dependencies": {
     "BENC": {
-      "version": "2.1.2",
-      "commit": "c27d5f0",
-      "tag": "v2.1.2",
+      "version": "2.1.11",
+      "commit": "832b38b",
+      "tag": "v2.1.11",
       "status": "export built to /tmp/benc-200-inst (read-only git archive); FIPS 203 ML-KEM-512/768/1024 integrated (BencAdapter keygen/hybrid/keys), container v7 verified, legacy v5/v6 rejected (B-004/B-005 RESOLVED). No public streaming/file API (B-006 open)"
     },
     "libsecnet": {

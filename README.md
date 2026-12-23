@@ -8,7 +8,7 @@ Honest capability reporting: features not implemented are shown as such in the U
 
 ## Dependencies
 - **SQLite** (required) — vault storage, settings and recent-files storage (`SQLite::SQLite3` CMake target).
-- **BENC** (`ArdeshirV/benc`, **libbenc 2.1.2**, release tag `v2.1.2`, commit `c27d5f0`) — content encryption (password mode, FIPS 203 ML-KEM-512/768/1024, container format **v8** (streaming) + v7/v6 legacy decrypt). **Optional at build time**: without `BENC_PREFIX`/`BENC_ROOT` the build succeeds and encryption reports unavailable (no substitute crypto). Legacy Kyber v5/v6 containers are rejected as unsupported; re-encrypt with BENC 2.1.2.
+- **BENC** (`ArdeshirV/benc`, **libbenc 2.1.11**, release tag `v2.1.11`, commit `832b38b`) — content encryption (password mode, FIPS 203 ML-KEM-512/768/1024, container format **v8** (streaming) + v7/v6 legacy decrypt). **Optional at build time**: without `BENC_PREFIX`/`BENC_ROOT` the build succeeds and encryption reports unavailable (no substitute crypto). Legacy Kyber v5/v6 containers are rejected as unsupported; re-encrypt with BENC 2.1.11.
 - **libsecnet** (`ArdeshirV/secnet`, **v1.1.7**, commit `0ca28b9`) — networking. **Optional at build time**: with `SECNET_PREFIX`/`SECNET_ROOT`, Securitor links OpenSSL + libsecnet and enables TLS 1.3 transport (session, framed messages, sync + async file transfer with progress/pause/resume/cancel, IPv4/IPv6 transport, dual-stack IPv4/IPv6 discovery, authenticated relay, certificate pinning). Without it, networking reports unavailable.
 
 Neither dependency repository may be modified from this repository. See `docs/REPOSITORY_ISOLATION.md`.
@@ -22,13 +22,13 @@ QT_QPA_PLATFORM=offscreen ./build/securitor --smoke
 ```
 Qt 6.12 tooling (`rcc`) and test binaries need `LD_LIBRARY_PATH=<Qt prefix>/lib` when Qt is not installed system-wide; `controller_unit` runs with `QT_QPA_PLATFORM=offscreen` (set by CTest).
 
-Optional BENC 2.1.2 integration (real content encryption + ML-KEM):
+Optional BENC 2.1.11 integration (real content encryption + ML-KEM):
 ```sh
 cmake -S . -B build \
   -DCMAKE_PREFIX_PATH=/path/to/Qt/6.12.1/gcc_64 \
-  -DBENC_PREFIX=/path/to/benc-2.1.2/install
+  -DBENC_PREFIX=/path/to/benc-2.1.11/install
 ```
-`CMake` requires libsecnet >= 1.0.0 (`find_package(secnet 1.1.7 CONFIG)`); older versions are rejected with a clear warning. `BENC_PREFIX` is the install prefix of the BENC 2.1.2 CMake package (`benc::benc`); `find_package(benc 2.1.2 CONFIG)` is required. Fallback: `BENC_ROOT` pointing at a v2.x source/export (`libbenc/include/benc/benc.h`, `libbenc/dist/native/libbenc.a`), rejected if `BENC_VERSION_MAJOR` is not 2. Without BENC, `BencAdapter` reports `Unavailable` and encryption returns an error. Build BENC 2.1.2 from a read-only `git archive HEAD` export into a temp prefix; never build inside the dependency repository.
+`CMake` requires libsecnet >= 1.0.0 (`find_package(secnet 1.1.7 CONFIG)`); older versions are rejected with a clear warning. `BENC_PREFIX` is the install prefix of the BENC 2.1.11 CMake package (`benc::benc`); `find_package(benc 2.1.11 CONFIG)` is required. Fallback: `BENC_ROOT` pointing at a v2.x source/export (`libbenc/include/benc/benc.h`, `libbenc/dist/native/libbenc.a`), rejected if `BENC_VERSION_MAJOR` is not 2. Without BENC, `BencAdapter` reports `Unavailable` and encryption returns an error. Build BENC 2.1.11 from a read-only `git archive HEAD` export into a temp prefix; never build inside the dependency repository.
 
 Optional libsecnet integration (requires OpenSSL 3.x):
 ```sh
@@ -56,7 +56,7 @@ Self-contained package option (bundles Qt runtime, QML modules and platform plug
 `LD_LIBRARY_PATH`):
 ```sh
 cmake -S . -B build-bundle -DCMAKE_PREFIX_PATH=/path/to/Qt/6.12.1/gcc_64 \
-  -DBENC_PREFIX=/path/to/benc-2.1.2/install -DSECNET_PREFIX=/path/to/secnet-1.1.7/install \
+  -DBENC_PREFIX=/path/to/benc-2.1.11/install -DSECNET_PREFIX=/path/to/secnet-1.1.7/install \
   -DSECURITOR_BUNDLE_QT=ON
 cmake --build build-bundle -j && cd build-bundle && cpack
 ```

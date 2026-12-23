@@ -49,11 +49,11 @@ jobs:
         with:
           version: '6.8.*'
           modules: ''
-      - name: Build BENC v2.1.2 (pinned release tag)
+      - name: Build BENC v2.1.11 (pinned release tag)
         uses: actions/checkout@v4
         with:
           repository: ArdeshirV/benc
-          ref: v2.1.2
+          ref: v2.1.11
           path: deps/benc
       - name: Configure/build/install BENC
         run: |
@@ -75,7 +75,7 @@ jobs:
             -DSECNET_BUILD_TESTS=OFF -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/secnet-inst"
           cmake --build deps/secnet-build -j
           cmake --install deps/secnet-build
-      - name: Configure Securitor (BENC v2.1.2 + libsecnet v1.1.7)
+      - name: Configure Securitor (BENC v2.1.11 + libsecnet v1.1.7)
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
             -DBENC_PREFIX="$RUNNER_TEMP/benc-inst" \

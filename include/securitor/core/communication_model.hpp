@@ -33,6 +33,7 @@ struct Message {
     MessageState state = MessageState::Draft;
     std::string attachmentId;
     bool outgoing = true;
+    int retryCount = 0;
 };
 
 struct Conversation {
@@ -74,6 +75,8 @@ public:
                                     std::string *error = nullptr);
     bool setMessageState(const std::string &messageId, MessageState state,
                          std::string *error = nullptr);
+    bool setMessageRetryCount(const std::string &messageId, int count,
+                              std::string *error = nullptr);
     bool setAttachment(const std::string &messageId, std::string attachmentId,
                        std::string *error = nullptr);
     const Message *message(const std::string &id) const;

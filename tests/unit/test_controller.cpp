@@ -1016,6 +1016,14 @@ void ControllerTests::commTransportMessageIntegration() {
             c.peerInjectMessageForTest(QStringLiteral("SECURITOR-ACK|v1|") + hugeId);
             QCOMPARE(c.commMessages().size(), before);
         }
+        // Retry limit: after 5 attempts the message is no longer retried.
+        {
+            const QString rid = c.commSendMessage(conv, "retry-limit");
+            QVERIFY(!rid.isEmpty());
+            QVERIFY(c.setMessageRetryCountForTest(conv, rid, 5));
+            QVERIFY(!c.commRetryMessage(conv, rid));
+            QVERIFY(c.peerError().contains("retry limit"));
+        }
         // Message persist failure before send: nothing sent, no phantom queued row.
         const int beforeCount = c.commMessages().size();
         c.setPersistFailureForTest(true);
@@ -1031,10 +1039,15 @@ void ControllerTests::commTransportMessageIntegration() {
         // Inbound transport frame is associated with the active conversation and persisted.
         c.peerInjectMessageForTest(QStringLiteral("hello-from-peer"));
         msgs = c.commMessages();
-        QCOMPARE(msgs.size(), 2);
-        QCOMPARE(msgs[1].toMap()["body"].toString(), QStringLiteral("hello-from-peer"));
-        QCOMPARE(msgs[1].toMap()["outgoing"].toBool(), false);
-        QCOMPARE(msgs[1].toMap()["state"].toInt(), static_cast<int>(core::MessageState::Delivered));
+        QCOMPARE(msgs.size(), 3);
+        int inboundIdx = -1;
+        for (int i = 0; i < msgs.size(); ++i)
+            if (msgs[i].toMap()["body"].toString() == QStringLiteral("hello-from-peer"))
+                inboundIdx = i;
+        QVERIFY(inboundIdx >= 0);
+        QCOMPARE(msgs[inboundIdx].toMap()["outgoing"].toBool(), false);
+        QCOMPARE(msgs[inboundIdx].toMap()["state"].toInt(),
+                 static_cast<int>(core::MessageState::Delivered));
         c.lockVault();
     }
     // Reopen fresh controller: conversation and both messages restored from vault.
@@ -1047,12 +1060,13 @@ void ControllerTests::commTransportMessageIntegration() {
         const QString conv = c.commOpenConversation(contact);
         QVERIFY(!conv.isEmpty());
         const auto msgs = c.commMessages();
-        QCOMPARE(msgs.size(), 2);
+        QCOMPARE(msgs.size(), 3);
         {
             QStringList bodies;
             for (const auto &m : msgs) bodies << m.toMap()["body"].toString();
             QVERIFY(bodies.contains(QStringLiteral("queued-offline")));
             QVERIFY(bodies.contains(QStringLiteral("hello-from-peer")));
+            QVERIFY(bodies.contains(QStringLiteral("retry-limit")));
         }
     }
     qputenv("SECURITOR_CONFIG_DIR", prev);

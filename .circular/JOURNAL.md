@@ -834,3 +834,10 @@
 
 ## 2026-12-23 — CI green at c832624
 - GitHub Actions run 51216309278 (HEAD c832624): SUCCESS 4/4 jobs with BENC v2.1.2 + libsecnet v1.1.7.
+
+## 2026-12-23 — BENC v2.1.11 migration + bounded message retries
+- BENC v2.1.11 (tag v2.1.11, 832b38b; published release, not main 791210a) exported read-only to /tmp/benc-2111-inst. Public API identical to v2.1.2 apart from version macros (178 exported benc_* symbols); v2.1.11 adds streaming compression-level validation (LZMA2 0..9, ZSTD 1..19) and Windows fixes. Securitor leaves compression at BENC defaults (0).
+- CMake requires find_package(benc 2.1.11 CONFIG); BENC_ROOT guard requires 2.1.x patch >= 11; runtime stream gating now parses benc_version() and requires >= 2.1.11 (sscanf 3-part). Docs/CI pinned to v2.1.11.
+- `bencStreamFileApi` asserts runtime version starts with "2.1.11".
+- Bounded retries: `Message::retryCount` persisted (`comm_messages.retry_count`, schema migration via PRAGMA table_info + ALTER TABLE for existing vaults), `CommunicationModel::setMessageRetryCount` (clamps negatives), `commRetryMessage` refuses after 5 attempts with an honest error and increments the count on each resend; test hooks `setMessageRetryCountForTest`.
+- Tests: core `communicationModelBasics` retry round-trip/persistence; controller retry-limit test. Config C 4/4 (core 49, controller 41, secnet 14, smoke), 0 warnings.
