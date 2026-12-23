@@ -826,3 +826,8 @@
 - CMake requires find_package(secnet 1.1.7 CONFIG); SECNET_ROOT header check requires major 1, minor 1, patch >= 7. Runtime assertion secnet_version()=="1.1.7", ABI 2. Docs/CI pinned.
 - New Securitor-level test `asyncTransferFailureDoesNotReportCompletion`: receive into non-existent dir -> receiver state Failed/Cancelled (never Completed), no published file; client fails too. secnet_transport 14 tests.
 - Config C (BENC 2.1.2 + libsecnet 1.1.7 + OpenCV) 4/4, 0 warnings.
+
+## 2026-12-23 — Windows controller tests pass under Wine; platform-aware test guards
+- Test guards for platform differences: symlinkOutputRefused skips when QFile::link creates a .lnk shortcut (Windows); clipboardOwnershipTracking skips when platform clipboard emits no change notifications or ignores programmatic clear (offscreen/Wine). Linux behavior unchanged (both pass).
+- Static mingw Windows tests under Wine with QT_QPA_PLATFORM=offscreen + qt.conf/plugins: core 47 passed 0 failed 2 skipped; controller 36 passed 0 failed 5 skipped. Not native Windows validation.
+- Linux Config C 4/4.

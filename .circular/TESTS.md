@@ -456,3 +456,6 @@ Result: PASS 2/2
 ## 2026-12-23 (libsecnet v1.1.7)
 - Export 0ca28b9 upstream 31/31; Config C 4/4 (core 49, controller 41, secnet 14, smoke), 0 warnings.
 - `asyncTransferFailureDoesNotReportCompletion`: PASS.
+
+## 2026-12-23 (Windows Wine controller tests)
+- Static mingw `securitor_controller_tests.exe` under Wine: 36 passed, 0 failed, 5 skipped; `securitor_core_tests.exe`: 47 passed, 0 failed, 2 skipped. Linux Config C 4/4.
