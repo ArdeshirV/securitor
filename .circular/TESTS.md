@@ -468,3 +468,9 @@ Result: PASS 2/2
 
 ## 2026-12-23 (CI at 1af304a)
 - Run 51238627824: SUCCESS 4/4 jobs; gui_smoke PASS after password-field fixes.
+
+
+## 2026-12-23 — BENC v2.1.11 + libsecnet v1.1.8 verification
+
+- Config A 3/3, Config B 3/3, Config C 4/4 (core 48+1 skip, controller 41, secnet 14, gui_smoke), ASan/UBSan 4/4.
+- CI run 51249375661 SUCCESS 4/4 jobs (BENC v2.1.11 + libsecnet v1.1.8).

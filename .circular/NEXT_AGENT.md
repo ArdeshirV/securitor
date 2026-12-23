@@ -1,38 +1,40 @@
 # Next Agent Instructions
 
-## Current Status
-- Branch: `main`, clean tree, `origin/main == HEAD` (fetch-verified at last commit).
-- Last verified code HEAD: see `.circular/context.json` `verified_head` (BENC v2.0.0 migration `d2c798a`; records commit follows).
-- Dependencies:
-  - BENC **v2.0.0** (tag `v2.0.0`, commit `bc7f688`). Build from read-only `git archive HEAD` to a temp prefix; CMake `-DBENC_PREFIX=<prefix>` uses `find_package(benc 2.0.0 CONFIG)` → `benc::benc`. Verified prefix `/tmp/benc-200-inst` (may need rebuild).
-  - libsecnet **v0.2.26** (tag `v0.2.26`, commit `8e44e22`) at `/tmp/kilo/inst26`; `-DSECNET_PREFIX=/tmp/kilo/inst26` (`secnet::secnet`).
-  - Qt 6.12.1 at `/home/asohishn/Documents/Apps/Qt/6.12/6.12.1/gcc_64`; export `LD_LIBRARY_PATH=$QT/lib` for `rcc` and tests; CTest sets `QT_QPA_PLATFORM=offscreen` for controller tests.
+## Current Status (2026-12-23)
+- Branch `main`, clean tree, `origin/main == HEAD` (6d26dbf).
+- Dependencies (pinned in CMake):
+  - BENC **v2.1.11** (tag `v2.1.11`, commit `832b38b`; release export, not main 791210a).
+    Read-only export built to `/tmp/benc-2111-inst` via `git archive v2.1.11`.
+    `find_package(benc 2.1.11 CONFIG)` → `benc::benc`; `BENC_ROOT` guard requires 2.1.x patch >= 11.
+  - libsecnet **v1.1.8** (ABI 2) at `/tmp/sn118-inst`; `find_package(secnet 1.1.8 CONFIG)`.
+  - Qt 6.12.1 at `/home/asohishn/Documents/Apps/Qt/6.12/6.12.1/gcc_64`;
+    `LD_LIBRARY_PATH=$Q/lib` for rcc/tests; CTest sets `QT_QPA_PLATFORM=offscreen`.
 
 ## Verification commands
 ```sh
 Q=/home/asohishn/Documents/Apps/Qt/6.12/6.12.1/gcc_64
-cmake -S . -B /tmp/vb-c -DCMAKE_PREFIX_PATH=$Q -DBENC_PREFIX=/tmp/benc-200-inst -DSECNET_PREFIX=/tmp/kilo/inst26
-LD_LIBRARY_PATH=$Q/lib cmake --build /tmp/vb-c -j
-LD_LIBRARY_PATH=$Q/lib ctest --test-dir /tmp/vb-c --output-on-failure
+cmake -S . -B /tmp/sec-c118 -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=$Q \
+  -DBENC_PREFIX=/tmp/benc-2111-inst -DSECNET_PREFIX=/tmp/sn118-inst
+LD_LIBRARY_PATH=$Q/lib cmake --build /tmp/sec-c118 -j4
+LD_LIBRARY_PATH=$Q/lib ctest --test-dir /tmp/sec-c118 --output-on-failure
 ```
-Expected: Config C 4/4 (core 45, controller 31, secnet 8, smoke); Config B (BENC only) 3/3; Config A 3/3; 0 warnings.
+Expected: Config C 4/4 (core 48+1 skip, controller 41, secnet 14, smoke).
+Config A (no deps) 3/3; Config B (BENC only) 3/3; ASan/UBSan 4/4.
 
 ## Implemented (latest)
-- BENC v2.0.0 adapter: ML-KEM-512/768/1024 keygen/hybrid encrypt-decrypt, key parse/encode, container v7 functional probe, legacy v5/v6 rejection; `bencMlkemHybridRoundTrip`.
-- Encrypted vault, documents, messages, workspace (atomic + failure injection), file encryption (whole-file, 64 MiB cap), clipboard ownership, auto-lock, keyring, owner-only permissions, libsecnet transport (TLS loopback/discovery/relay/pinning), comm messaging integration + retry + live two-controller loopback test.
-- Docs: README.md, README.fa.md, SECURITY.md, DEPENDENCIES.md, .circular records reconciled.
+- BENC v2.1.11: streaming file API (`benc_encrypt_file`/`benc_decrypt_file`, container v8,
+  bounded memory, atomic temp+rename), hybrid ML-KEM-512/768/1024, legacy v7/v6
+  bounded-memory decrypt (64 MiB cap); streaming compression-level validation from 2.1.11.
+- libsecnet v1.1.8: TLS 1.3 transport/session/message/file/discovery/relay/pinning,
+  async transfer pause/resume/cancel, IPv6.
+- Bounded message retries (persisted retryCount, 5 attempts, UI shows retry counter),
+  password wipe after use, keyring password zeroing, auto-lock, clipboard guard,
+  workspace atomic transactions, QR pairing, SMS .bct payload layer.
+- Docs: README.md/README.fa.md, SECURITY.md, DEPENDENCIES.md, docs/WORKSPACE_POLICY.md,
+  docs/PLATFORM_SUPPORT.md, docs/TWO_DEVICE_VALIDATION.md, docs/MIGRATION guide references.
 
-## Open Blockers
-- **B-006**: BENC v2.0.0 public API has no streaming/file API → large-file (>16 MiB workspace, whole-file FileEncryption) cannot be bounded-memory; `progress` callback not invoked by memory API in upstream source. Needs upstream API; continue independent work (document evidence, async worker, libsecnet file transfer limits).
-- **B-007**: real two-device LAN validation pending (no second device/network).
-- QR pairing, user-facing PQ key-file UX, platform adapters (Windows/Android/macOS/iOS), remote GitHub Actions run, formal threat model/fuzzing: NOT DONE.
-
-## Next Recommended Tasks (priority order)
-1. Stage 2/3: implement secure QR pairing state machine (short-lived one-time tokens, expiry, replay prevention, identity confirmation, persistence, revocation, UI) using libsecnet TLS/fingerprint primitives; if missing crypto/transport primitive, record precise blocker.
-2. Stage 2: large-file workflow within public APIs — evidence for B-006; async worker + bounded memory where possible; document manual two-device validation procedure (Stage 5).
-3. Stage 3/UX: user-facing PQ key-file workflow (generate ML-KEM keypair via BencAdapter, save pub/priv with owner-only perms, select key file in FilesPage, hybrid encrypt/decrypt).
-4. Platform adapters: abstraction audit + code paths for Windows/Android/macOS/iOS (cannot runtime-verify here — classify as configured/cross-compiled only, never "verified").
-5. Stage 6: security review (threat model doc, sanitizer runs), Stage 7 release readiness matrix.
-
-## Repository Isolation (CRITICAL)
-- Modify only `ArdeshirV/securitor`. Never modify, build into, or clean `ArdeshirV/benc` or `ArdeshirV/secnet`. Use read-only `git archive HEAD` exports in /tmp.
+## Open items (not code-blocking)
+- B-007: real two-device LAN validation pending (no second device/network).
+- Cross-platform runtime validation: Windows (Wine static tests pass; no native runner),
+  Android (APK built; emulator blocked), macOS/iOS (cross-build only).
+- Workspace 16 MiB architectural cap (whole SQLite snapshot sealed as one BENC container).
