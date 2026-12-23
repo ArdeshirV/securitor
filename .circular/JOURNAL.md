@@ -820,3 +820,9 @@
 
 ## 2026-12-23 — CI green at 789dbd0
 - GitHub Actions run 51211121625 (HEAD 789dbd0): SUCCESS 4/4 jobs.
+
+## 2026-12-23 — libsecnet v1.1.7 migration
+- v1.1.7 (tag v1.1.7, 0ca28b9; ABI 2, 78 symbols) exported read-only; upstream 31/31 tests. Changes since 1.1.3: STUN source IP/port validation (1.1.4), session_close pending-op fix (1.1.5), pure-C HMAC key wipe + relay auth_key wipe (1.1.6), netcheck fingerprint output + docs (1.1.7); no library API/ABI changes.
+- CMake requires find_package(secnet 1.1.7 CONFIG); SECNET_ROOT header check requires major 1, minor 1, patch >= 7. Runtime assertion secnet_version()=="1.1.7", ABI 2. Docs/CI pinned.
+- New Securitor-level test `asyncTransferFailureDoesNotReportCompletion`: receive into non-existent dir -> receiver state Failed/Cancelled (never Completed), no published file; client fails too. secnet_transport 14 tests.
+- Config C (BENC 2.1.2 + libsecnet 1.1.7 + OpenCV) 4/4, 0 warnings.

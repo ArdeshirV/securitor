@@ -64,14 +64,15 @@ private slots:
     void ipv6ConnectListens();
     void discoveryIpv6AndDedupe();
     void asyncFileTransferResumeAfterCancel();
+    void asyncTransferFailureDoesNotReportCompletion();
 };
 
 void SecnetTransportTests::availability() {
     if (!SecnetTransport::available()) QSKIP("libsecnet not linked (set SECNET_ROOT)");
     QVERIFY(SecnetTransport::unavailableReason().empty());
 #if defined(SECURITOR_HAVE_SECNET)
-    // Runtime artifact check: must load libsecnet 1.1.3 (ABI 2).
-    QCOMPARE(QString::fromLatin1(secnet_version()), QStringLiteral("1.1.3"));
+    // Runtime artifact check: must load libsecnet 1.1.7 (ABI 2).
+    QCOMPARE(QString::fromLatin1(secnet_version()), QStringLiteral("1.1.7"));
     QCOMPARE(secnet_abi_version(), uint32_t(2));
 #endif
 }
@@ -769,6 +770,62 @@ void SecnetTransportTests::asyncFileTransferResumeAfterCancel() {
     QTRY_VERIFY_WITH_TIMEOUT(!server.transferActive() && !client.transferActive(), 3000);
     QCOMPARE(server.transferProgress().state, std::string("Completed"));
     QCOMPARE(client.transferProgress().state, std::string("Completed"));
+
+    client.disconnect();
+    server.disconnect();
+    QTest::qWait(100);
+    server.stop();
+    client.stop();
+}
+
+void SecnetTransportTests::asyncTransferFailureDoesNotReportCompletion() {
+    if (!SecnetTransport::available()) QSKIP("libsecnet not linked (set SECNET_ROOT)");
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    std::string ca, cert, key;
+    QVERIFY2(generateCerts(dir.path(), &ca, &cert, &key), "openssl cert generation failed");
+    SecnetTlsParams serverTls; serverTls.certFile = cert; serverTls.keyFile = key;
+    SecnetTlsParams clientTls; clientTls.caFile = ca; clientTls.serverName = "localhost";
+    const uint16_t port = static_cast<uint16_t>(50250 + (QCoreApplication::applicationPid() % 50));
+
+    SecnetTransport server, client;
+    std::string err;
+    QVERIFY2(server.start(&err), err.c_str());
+    QVERIFY2(client.start(&err), err.c_str());
+    QVERIFY2(server.listen(port, serverTls, &err), err.c_str());
+    QTest::qWait(100);
+    QVERIFY2(client.connect("127.0.0.1", port, clientTls, 5000, &err), err.c_str());
+    auto waitState = [](SecnetTransport &t, const std::string &want, int ms) {
+        for (int i = 0; i < ms / 20; ++i) {
+            if (t.state() == want) return true;
+            QTest::qWait(20);
+        }
+        return t.state() == want;
+    };
+    QVERIFY2(waitState(server, "Connected", 8000), server.state().c_str());
+    QVERIFY2(waitState(client, "Connected", 8000), client.state().c_str());
+
+    const QString srcFile = dir.filePath("fail.bin");
+    {
+        QFile f(srcFile);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(QByteArray(1024 * 1024, 'x'));
+    }
+    // Receive into a nonexistent directory must fail, never report Completed.
+    const std::string missingDir = (dir.path().toStdString() + "/does-not-exist");
+    QVERIFY(server.receiveFileAsync(missingDir, 5000, &err));
+    QTest::qWait(100);
+    QVERIFY(client.sendFileAsync(srcFile.toStdString(), 5000, &err));
+    for (int i = 0; i < 1000; ++i) {
+        if (!server.transferActive() && !client.transferActive()) break;
+        QTest::qWait(10);
+    }
+    QTRY_VERIFY_WITH_TIMEOUT(!server.transferActive(), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(!client.transferActive(), 10000);
+    QVERIFY(server.transferProgress().state != "Completed");
+    QVERIFY(server.transferProgress().state == "Failed" ||
+            server.transferProgress().state == "Cancelled");
+    QVERIFY(!QFileInfo::exists(QString::fromStdString(missingDir) + "/fail.bin"));
 
     client.disconnect();
     server.disconnect();

@@ -452,3 +452,7 @@ Result: PASS 2/2
 
 ## 2026-12-23 (Windows core tests under Wine)
 - Static mingw `securitor_core_tests.exe` under Wine: 47 passed, 0 failed, 2 skipped. Not a native Windows validation; controller tests/GUI not validated.
+
+## 2026-12-23 (libsecnet v1.1.7)
+- Export 0ca28b9 upstream 31/31; Config C 4/4 (core 49, controller 41, secnet 14, smoke), 0 warnings.
+- `asyncTransferFailureDoesNotReportCompletion`: PASS.

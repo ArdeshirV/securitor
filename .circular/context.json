@@ -11,9 +11,9 @@
       "status": "export built to /tmp/benc-200-inst (read-only git archive); FIPS 203 ML-KEM-512/768/1024 integrated (BencAdapter keygen/hybrid/keys), container v7 verified, legacy v5/v6 rejected (B-004/B-005 RESOLVED). No public streaming/file API (B-006 open)"
     },
     "libsecnet": {
-      "version": "1.1.3",
+      "version": "1.1.7",
       "commit": "f98b2ba",
-      "tag": "v1.1.3",
+      "tag": "v1.1.7",
       "status": "verified 72/72 exported symbols; Securitor-side integration 8/8 (TLS message+file, discovery, relay auth, wrong-secret reject, pin mismatch reject)"
     }
   },
