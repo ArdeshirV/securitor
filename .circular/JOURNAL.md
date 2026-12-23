@@ -887,3 +887,14 @@
 ## 2026-12-23 — Secret hygiene: wipe temporary password copies in controller
 - Added volatile `wipeSecret` helper; unlockVault, sync file encrypt/decrypt (password and hybrid), and SMS encrypt/decrypt now wipe their temporary `std::string` password copies immediately after use (previously `.toStdString()` temporaries lingered until deallocation).
 - Config C 4/4, 0 warnings.
+
+
+## 2026-12-23 — password wipe hardening + circular refresh
+
+- AppController: password copies passed to vault.open / FileEncryption / BencAdapter
+  are now wiped via volatile-char wipeSecret() after use (unlockVault, encryptFileTo,
+  decryptFileTo, smsEncryptToFragments, smsDecryptFragments, encryptFileHybridTo,
+  decryptFileHybridTo).
+- Circular refreshed: verified_head, libsecnet 1.1.8 export /tmp/sn118-inst in status.
+- Verification (Linux x86_64, Qt 6.12.1): BENC v2.1.11 + libsecnet v1.1.8
+  Config C 4/4 (core 48+1 skip, controller 41, secnet 14, smoke).

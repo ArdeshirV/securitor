@@ -1,7 +1,7 @@
 {
   "repository": "ArdeshirV/securitor",
   "branch": "main",
-  "verified_head": "35fe0b2",
+  "verified_head": "ee49527",
   "remote_synced": true,
   "dependencies": {
     "BENC": {
@@ -14,14 +14,14 @@
       "version": "1.1.8",
       "commit": "f98b2ba",
       "tag": "v1.1.8",
-      "status": "verified export /tmp/sn117-inst; 14/14 Securitor secnet tests pass (TLS message+file, discovery, relay auth, pinning, async transfer)"
+      "status": "verified export /tmp/sn118-inst; 14/14 Securitor secnet tests pass (TLS message+file, discovery, relay auth, pinning, async transfer)"
     }
   },
   "configs": {
     "A_no_deps": "3/3 pass",
     "B_benc_2.1.11": "3/3 pass",
-    "C_benc_2.1.11_secnet_1.1.7": "4/4 pass (core 48+1 skip, controller 41, secnet 14, smoke)",
-    "C_ASan_UBSan": "4/4 pass"
+    "C_ASan_UBSan": "4/4 pass",
+    "C_benc_2.1.11_secnet_1.1.8": "4/4 pass (core 48+1 skip, controller 41, secnet 14, smoke)"
   },
   "implemented": [
     "encrypted vault (in-memory SQLite + BENC snapshot)",
