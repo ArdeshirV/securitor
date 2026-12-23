@@ -817,3 +817,6 @@
 - MinGW runtime-DLL build crashed under Wine inside std::filesystem; a static mingw build (`-DCMAKE_EXE_LINKER_FLAGS=-static`) of the Windows tests runs: `securitor_core_tests.exe` 47 passed, 0 failed, 2 skipped (8674 ms). This exercises the same core code paths on Windows PE (Wine, not native Windows).
 - Windows `securitor_controller_tests.exe` still exits code 2 under Wine (Qt GUI platform init), so controller/GUI runtime remains NOT validated on Windows.
 - Linux Config C 4/4 after test cleanup.
+
+## 2026-12-23 — CI green at 789dbd0
+- GitHub Actions run 51211121625 (HEAD 789dbd0): SUCCESS 4/4 jobs.
