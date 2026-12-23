@@ -364,6 +364,7 @@ Page {
                         enabled: app.bencStatus === "Available" && smsPlainField.text.length > 0
                         onClicked: {
                             var f = app.smsEncryptToFragments(smsPlainField.text, smsPasswordField.text)
+                            smsPasswordField.text = ""
                             smsFragmentsView.text = f.join("\n")
                         }
                     }
@@ -385,6 +386,7 @@ Page {
                         onClicked: {
                             var lines = smsFragmentsView.text.split("\n").filter(function(l) { return l.length > 0 })
                             var out = app.smsDecryptFragments(lines, smsPasswordField.text)
+                            smsPasswordField.text = ""
                             smsPlainField.text = out
                         }
                     }

@@ -131,6 +131,7 @@ ApplicationWindow {
         modal: true
         closePolicy: Popup.NoAutoClose
         standardButtons: Dialog.NoButton
+        onClosed: vaultPassword.text = ""
         ColumnLayout {
             spacing: 8
             Label {

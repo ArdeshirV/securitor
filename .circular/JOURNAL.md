@@ -871,3 +871,8 @@
 
 ## 2026-12-23 — Defect fix: password preserved in QML field when dialog cancelled
 - FilesPage approval dialog now clears `passwordField` in `onClosed` so Cancel/Escape/close cannot leave the password in the UI field; previously only the approve path cleared it.
+
+## 2026-12-23 — Secret retention fixes in QML password fields
+- Vault unlock dialog clears `vaultPassword` on `onClosed` (was retained if closed without a successful unlock).
+- SMS payload encrypt/decrypt actions clear `smsPasswordField` immediately after use (was retained in the UI field).
+- gui_smoke PASS.
