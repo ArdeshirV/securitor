@@ -915,3 +915,9 @@
 
 ## 2026-12-23 — CI green at d5186e6
 - GitHub Actions run 51263349100 (HEAD d5186e6): SUCCESS 4/4 jobs.
+
+## 2026-12-23 — Secret hygiene: wipe relay secret temporaries
+- `peerStartRelay` / `peerConnectRelay` previously passed `secret.toStdString()` as a
+  temporary to `SecnetTransport`; now converted into a local `relaySecret`, passed,
+  and wiped with `wipeSecret()` on both success and failure paths.
+- Config C 4/4, 0 warnings.
