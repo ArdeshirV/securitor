@@ -921,3 +921,7 @@
   temporary to `SecnetTransport`; now converted into a local `relaySecret`, passed,
   and wiped with `wipeSecret()` on both success and failure paths.
 - Config C 4/4, 0 warnings.
+
+## 2026-12-23 — Remove dead keyringPassword_ in-memory vault password copy
+- `keyringPassword_` was only assigned/zeroed, never read; removed. The vault password now exists only in the OS keyring (when remembered) and transiently during unlock/operations.
+- Config C 4/4, 0 warnings.
