@@ -912,3 +912,6 @@
 ## 2026-12-23 — Secret hygiene: wipe keyring lookup local
 - `unlockVaultFromKeyring` now zeroes the `secret` QString returned by `Keyring::lookup` on both success and failure paths (previously retained until deallocation).
 - Config C 4/4, 0 warnings.
+
+## 2026-12-23 — CI green at d5186e6
+- GitHub Actions run 51263349100 (HEAD d5186e6): SUCCESS 4/4 jobs.
