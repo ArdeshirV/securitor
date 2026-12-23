@@ -1046,7 +1046,10 @@ bool AppController::peerStartRelay(int port, const QString &secret) {
         emit peerChanged();
         return false;
     }
-    if (!transport_.startRelay(static_cast<uint16_t>(port), secret.toStdString(), &err)) {
+    std::string relaySecret = secret.toStdString();
+    const bool relayOk = transport_.startRelay(static_cast<uint16_t>(port), relaySecret, &err);
+    wipeSecret(relaySecret);
+    if (!relayOk) {
         peerError_ = QString::fromStdString(err);
         emit peerChanged();
         return false;
@@ -1085,9 +1088,12 @@ bool AppController::peerConnectRelay(const QString &host, int port, const QStrin
         p.caFile = caFile.toStdString();
         p.serverName = "localhost";
     }
-    if (!transport_.connectRelay(host.toStdString(), static_cast<uint16_t>(port),
-                                 room.toStdString(), p, tlsIsServer,
-                                 secret.toStdString(), 5000, &err)) {
+    std::string relaySecret = secret.toStdString();
+    const bool relayOk = transport_.connectRelay(host.toStdString(), static_cast<uint16_t>(port),
+                                                  room.toStdString(), p, tlsIsServer,
+                                                  relaySecret, 5000, &err);
+    wipeSecret(relaySecret);
+    if (!relayOk) {
         peerError_ = QString::fromStdString(err);
         emit peerChanged();
         return false;
@@ -1911,11 +1917,6 @@ void AppController::lockVault() {
     session_ = core::DocumentSession();
     clearClipboardNow();
     vault_.close();
-    // Keyring-held password is kept only in keyring, not in memory after lock.
-    if (!keyringPassword_.isEmpty()) {
-        keyringPassword_.fill(QChar(0));
-        keyringPassword_.clear();
-    }
     vaultError_.clear();
     emit vaultChanged();
     emit settingsChanged();
@@ -2058,7 +2059,6 @@ bool AppController::rememberVaultPassword(const QString &password) {
         emit vaultChanged();
         return false;
     }
-    keyringPassword_ = password;
     vaultError_.clear();
     emit vaultChanged();
     return true;
@@ -2080,7 +2080,6 @@ bool AppController::unlockVaultFromKeyring() {
         secret.fill(QChar(0));
         return false;
     }
-    keyringPassword_ = secret;
     secret.fill(QChar(0));
     return true;
 }
@@ -2089,10 +2088,6 @@ void AppController::forgetVaultPassword() {
     if (Keyring::available()) {
         QString err;
         Keyring::clear(QStringLiteral("securitor"), QStringLiteral("vault"), &err);
-    }
-    if (!keyringPassword_.isEmpty()) {
-        keyringPassword_.fill(QChar(0));
-        keyringPassword_.clear();
     }
     emit vaultChanged();
 }

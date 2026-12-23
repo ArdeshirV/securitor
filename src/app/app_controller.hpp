@@ -420,7 +420,6 @@ private:
     QString vaultDocumentId_;
     QString workspaceFileId_;
     QString vaultError_;
-    QString keyringPassword_;
     std::string commActiveConversation_;
     bool commPolling_ = false;
     QTimer *peerTimer_ = nullptr;
