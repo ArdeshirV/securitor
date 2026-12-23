@@ -801,3 +801,6 @@
 - osxcross ld64 failed (missing libdispatch.so); used rustup-provided `ld64.lld` (LLVM 23) via PATH and `-fuse-ld=lld`.
 - Custom CMake toolchain (explicit osxcross x86_64-apple-darwin24.1 compilers/ar; MacOSX15.1 SDK; Qt 6.10.2 macOS kit as find root) + `-mmacosx-version-min=11.0` (std::filesystem needs 10.15+).
 - Cross-built BENC v2.1.2 static for macOS and SQLite 3.45 amalgamation; built Securitor `securitor` Mach-O x86_64 (Config B-mode; OpenCV QR off; no libsecnet). No macOS runtime (darling unavailable) — cross-build only.
+
+## 2026-12-22 — CI green at fc9ae03 (macOS cross-build)
+- GitHub Actions run 51204732526 (HEAD fc9ae03): SUCCESS 4/4 jobs.
