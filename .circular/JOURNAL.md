@@ -831,3 +831,6 @@
 - Test guards for platform differences: symlinkOutputRefused skips when QFile::link creates a .lnk shortcut (Windows); clipboardOwnershipTracking skips when platform clipboard emits no change notifications or ignores programmatic clear (offscreen/Wine). Linux behavior unchanged (both pass).
 - Static mingw Windows tests under Wine with QT_QPA_PLATFORM=offscreen + qt.conf/plugins: core 47 passed 0 failed 2 skipped; controller 36 passed 0 failed 5 skipped. Not native Windows validation.
 - Linux Config C 4/4.
+
+## 2026-12-23 — CI green at c832624
+- GitHub Actions run 51216309278 (HEAD c832624): SUCCESS 4/4 jobs with BENC v2.1.2 + libsecnet v1.1.7.
