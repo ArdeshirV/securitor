@@ -2077,7 +2077,10 @@ void AppController::forgetVaultPassword() {
         QString err;
         Keyring::clear(QStringLiteral("securitor"), QStringLiteral("vault"), &err);
     }
-    keyringPassword_.clear();
+    if (!keyringPassword_.isEmpty()) {
+        keyringPassword_.fill(QChar(0));
+        keyringPassword_.clear();
+    }
     emit vaultChanged();
 }
 

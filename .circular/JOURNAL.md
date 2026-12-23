@@ -879,3 +879,7 @@
 
 ## 2026-12-23 — CI green at 1af304a
 - GitHub Actions run 51238627824 (HEAD 1af304a): SUCCESS 4/4 jobs (BENC v2.1.11 + libsecnet v1.1.8).
+
+## 2026-12-23 — Secret zeroing: forgetVaultPassword
+- `forgetVaultPassword` now zeroes `keyringPassword_` (QChar fill 0) before clearing, matching `lockVault`; previously `clear()` left the password characters in the QString buffer.
+- Config C 4/4.
