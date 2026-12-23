@@ -2759,7 +2759,7 @@ bool AppController::encryptFileToAsync(const QString &inputPath, const QString &
     emit fileOpChanged();
     if (fileOpPollTimer_ && !fileOpPollTimer_->isActive()) fileOpPollTimer_->start();
     const std::string in = inputPath.toStdString(), out = outputPath.toStdString();
-    const std::string pw = password.toStdString();
+    std::string pw = password.toStdString();
     const std::string keyPath = publicKeyPath.toStdString();
     const bool hybrid = !publicKeyPath.isEmpty();
     std::thread([state, in, out, pw, keyPath, hybrid, overwriteApproved]() mutable {
@@ -2799,7 +2799,7 @@ bool AppController::decryptFileToAsync(const QString &inputPath, const QString &
     emit fileOpChanged();
     if (fileOpPollTimer_ && !fileOpPollTimer_->isActive()) fileOpPollTimer_->start();
     const std::string in = inputPath.toStdString(), out = outputPath.toStdString();
-    const std::string pw = password.toStdString();
+    std::string pw = password.toStdString();
     const std::string keyPath = secretKeyPath.toStdString();
     const bool hybrid = !secretKeyPath.isEmpty();
     std::thread([state, in, out, pw, keyPath, hybrid, overwriteApproved]() mutable {

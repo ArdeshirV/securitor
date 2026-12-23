@@ -901,3 +901,7 @@
 
 ## 2026-12-23 — CI green at 9b3887c
 - GitHub Actions run 51249375661 (HEAD 9b3887c): SUCCESS 4/4 jobs.
+
+## 2026-12-23 — Secret hygiene: async file-op worker wipes captured password
+- Worker lambdas in `encryptFileToAsync`/`decryptFileToAsync` are mutable and wipe their captured password copy (`wipeSecret(pw)`) immediately after the crypto call, before reporting completion; captured password is non-const at the call site.
+- Config C 4/4, 0 warnings.
