@@ -45,6 +45,12 @@ struct AppController::FileOpState {
 
 namespace {
 
+void wipeSecret(std::string &s) {
+    volatile char *p = s.data();
+    for (size_t i = 0; i < s.size(); ++i) p[i] = 0;
+    s.clear();
+}
+
 QString configDir() {
     const QString dir = qEnvironmentVariable("SECURITOR_CONFIG_DIR");
     const QString base = dir.isEmpty()
@@ -1672,7 +1678,10 @@ bool AppController::saveCommMetadata(std::string *error) {
 bool AppController::unlockVault(const QString &password) {
     if (vault_.isOpen()) { emit vaultChanged(); return true; }
     std::string err;
-    if (!vault_.open(password.toStdString(), &err)) {
+    std::string pwCopy = password.toStdString();
+    const bool opened = vault_.open(pwCopy, &err);
+    wipeSecret(pwCopy);
+    if (!opened) {
         vaultError_ = QString::fromStdString(err);
         emit vaultChanged();
         return false;
@@ -2816,8 +2825,10 @@ bool AppController::decryptFileToAsync(const QString &inputPath, const QString &
 
 bool AppController::encryptFileTo(const QString &inputPath, const QString &outputPath,
                                   const QString &password, bool overwriteApproved) {
+    std::string pwCopy = password.toStdString();
     auto r = infrastructure::FileEncryption::encryptFile(
-        inputPath.toStdString(), outputPath.toStdString(), password.toStdString(), overwriteApproved);
+        inputPath.toStdString(), outputPath.toStdString(), pwCopy, overwriteApproved);
+    wipeSecret(pwCopy);
     if (!r.ok) {
         setStatus(tr("Encrypt failed: %1").arg(QString::fromStdString(r.error)));
         return false;
@@ -2828,8 +2839,10 @@ bool AppController::encryptFileTo(const QString &inputPath, const QString &outpu
 
 bool AppController::decryptFileTo(const QString &inputPath, const QString &outputPath,
                                   const QString &password, bool overwriteApproved) {
+    std::string pwCopy = password.toStdString();
     auto r = infrastructure::FileEncryption::decryptFile(
-        inputPath.toStdString(), outputPath.toStdString(), password.toStdString(), overwriteApproved);
+        inputPath.toStdString(), outputPath.toStdString(), pwCopy, overwriteApproved);
+    wipeSecret(pwCopy);
     if (!r.ok) {
         setStatus(tr("Decrypt failed: %1").arg(QString::fromStdString(r.error)));
         return false;
@@ -2855,8 +2868,9 @@ QVariantList AppController::smsEncryptToFragments(const QString &plaintext,
                       .arg(QString::fromStdString(caps.detail)));
         return out;
     }
-    auto enc = infrastructure::BencAdapter::encryptString(plaintext.toStdString(),
-                                                          password.toStdString());
+    std::string pwCopy = password.toStdString();
+    auto enc = infrastructure::BencAdapter::encryptString(plaintext.toStdString(), pwCopy);
+    wipeSecret(pwCopy);
     if (!enc.ok) {
         setStatus(tr("SMS payload encryption failed: %1")
                       .arg(QString::fromStdString(enc.error)));
@@ -2898,7 +2912,9 @@ QString AppController::smsDecryptFragments(const QVariantList &fragments,
         setStatus(tr("SMS reassembly failed: %1").arg(why));
         return {};
     }
-    auto dec = infrastructure::BencAdapter::decryptString(r.payload, password.toStdString());
+    std::string pwCopy = password.toStdString();
+    auto dec = infrastructure::BencAdapter::decryptString(r.payload, pwCopy);
+    wipeSecret(pwCopy);
     if (!dec.ok) {
         setStatus(tr("SMS payload decryption failed: %1")
                       .arg(QString::fromStdString(dec.error)));
@@ -2970,9 +2986,11 @@ bool AppController::generateMlkemKeyFiles(const QString &publicKeyPath,
 bool AppController::encryptFileHybridTo(const QString &inputPath, const QString &outputPath,
                                         const QString &password, const QString &publicKeyPath,
                                         bool overwriteApproved) {
+    std::string pwCopy = password.toStdString();
     auto r = infrastructure::FileEncryption::encryptFileHybrid(
-        inputPath.toStdString(), outputPath.toStdString(), password.toStdString(),
+        inputPath.toStdString(), outputPath.toStdString(), pwCopy,
         publicKeyPath.toStdString(), overwriteApproved);
+    wipeSecret(pwCopy);
     if (!r.ok) {
         setStatus(tr("Encrypt failed: %1").arg(QString::fromStdString(r.error)));
         return false;
@@ -2984,9 +3002,11 @@ bool AppController::encryptFileHybridTo(const QString &inputPath, const QString 
 bool AppController::decryptFileHybridTo(const QString &inputPath, const QString &outputPath,
                                         const QString &password, const QString &secretKeyPath,
                                         bool overwriteApproved) {
+    std::string pwCopy = password.toStdString();
     auto r = infrastructure::FileEncryption::decryptFileHybrid(
-        inputPath.toStdString(), outputPath.toStdString(), password.toStdString(),
+        inputPath.toStdString(), outputPath.toStdString(), pwCopy,
         secretKeyPath.toStdString(), overwriteApproved);
+    wipeSecret(pwCopy);
     if (!r.ok) {
         setStatus(tr("Decrypt failed: %1").arg(QString::fromStdString(r.error)));
         return false;

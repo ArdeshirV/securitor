@@ -883,3 +883,7 @@
 ## 2026-12-23 — Secret zeroing: forgetVaultPassword
 - `forgetVaultPassword` now zeroes `keyringPassword_` (QChar fill 0) before clearing, matching `lockVault`; previously `clear()` left the password characters in the QString buffer.
 - Config C 4/4.
+
+## 2026-12-23 — Secret hygiene: wipe temporary password copies in controller
+- Added volatile `wipeSecret` helper; unlockVault, sync file encrypt/decrypt (password and hybrid), and SMS encrypt/decrypt now wipe their temporary `std::string` password copies immediately after use (previously `.toStdString()` temporaries lingered until deallocation).
+- Config C 4/4, 0 warnings.
