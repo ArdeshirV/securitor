@@ -465,3 +465,6 @@ Result: PASS 2/2
 
 ## 2026-12-23 (libsecnet v1.1.8)
 - Export 0b5105c upstream 31/31; Config C 4/4 (BENC 2.1.11 + libsecnet 1.1.8), 0 warnings.
+
+## 2026-12-23 (CI at 1af304a)
+- Run 51238627824: SUCCESS 4/4 jobs; gui_smoke PASS after password-field fixes.

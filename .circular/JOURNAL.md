@@ -876,3 +876,6 @@
 - Vault unlock dialog clears `vaultPassword` on `onClosed` (was retained if closed without a successful unlock).
 - SMS payload encrypt/decrypt actions clear `smsPasswordField` immediately after use (was retained in the UI field).
 - gui_smoke PASS.
+
+## 2026-12-23 — CI green at 1af304a
+- GitHub Actions run 51238627824 (HEAD 1af304a): SUCCESS 4/4 jobs (BENC v2.1.11 + libsecnet v1.1.8).

@@ -1382,6 +1382,7 @@ QVariantList AppController::commMessages() const {
         m["body"] = QString::fromStdString(msg.body);
         m["outgoing"] = msg.outgoing;
         m["state"] = static_cast<int>(msg.state);
+        m["retryCount"] = msg.retryCount;
         out.append(m);
     }
     return out;

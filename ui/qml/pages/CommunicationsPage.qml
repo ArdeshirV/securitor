@@ -627,6 +627,7 @@ Page {
                         }
                         Label {
                             text: stateText(modelData.state)
+                                + (modelData.retryCount > 0 ? " (retry " + modelData.retryCount + "/5)" : "")
                             opacity: 0.6
                             font.pixelSize: Math.max(9, app.fontSize - 2)
                         }
