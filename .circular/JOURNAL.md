@@ -861,3 +861,7 @@
 - Verification (Qt 6.12.1, Linux x86_64):
   - Config A 3/3, Config B 3/3, Config C 4/4 (core 48+1 skip, controller 41,
     secnet 14, smoke), ASan/UBSan 4/4; 0 build errors.
+
+## 2026-12-23 — libsecnet v1.1.8 migration
+- v1.1.8 (tag v1.1.8, 0b5105c; ABI 2, 78 symbols, API unchanged) exported read-only, upstream 31/31 tests. Delta: STUN `secnet_stun_binding` validates IPv4/IPv6 literal host (hostnames return SECNET_ERR_INVALID_ARGUMENT), fuzz corpus tooling and docs.
+- CMake requires find_package(secnet 1.1.8 CONFIG); SECNET_ROOT guard requires 1.1.x patch >= 8; runtime assertion secnet_version()=="1.1.8". Docs/CI pinned. Config C 4/4 with BENC v2.1.11, 0 warnings.

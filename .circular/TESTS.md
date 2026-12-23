@@ -462,3 +462,6 @@ Result: PASS 2/2
 
 ## 2026-12-23 (BENC v2.1.11 + retry limit)
 - BENC v2.1.11 export built /tmp/benc-2111-inst; Config C 4/4; runtime version assertion; retry-count persistence and 5-attempt limit tested.
+
+## 2026-12-23 (libsecnet v1.1.8)
+- Export 0b5105c upstream 31/31; Config C 4/4 (BENC 2.1.11 + libsecnet 1.1.8), 0 warnings.
