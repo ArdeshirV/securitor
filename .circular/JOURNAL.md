@@ -925,3 +925,6 @@
 ## 2026-12-23 — Remove dead keyringPassword_ in-memory vault password copy
 - `keyringPassword_` was only assigned/zeroed, never read; removed. The vault password now exists only in the OS keyring (when remembered) and transiently during unlock/operations.
 - Config C 4/4, 0 warnings.
+
+## 2026-12-23 — CI green at 9625c53
+- GitHub Actions run 51286288245 (HEAD 9625c53): SUCCESS 4/4 jobs. Concurrent commits 86745ef/b8a2d9a wiped relay secret temporaries in peerStartRelay/peerConnectRelay.
