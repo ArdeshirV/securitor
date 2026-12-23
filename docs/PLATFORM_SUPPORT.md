@@ -29,6 +29,7 @@ Status terms: source-compatible / configured / compiled / cross-compiled / packa
 ## Honest classification summary
 
 - Native runtime verified: Linux x86_64 only.
-- Cross-compiled: Windows Qt-free core partial (syntax/objects compile with mingw, no link, no runtime); Linux ARM64 not attempted (no aarch64 toolchain in environment).
+- Cross-compiled (linked executable, no runtime): Windows x64 (mingw, Config B), Android x86_64 APK + arm64 executable, macOS x86_64 Mach-O (osxcross + ld64.lld).
+- Not attempted: Linux ARM64 (no aarch64-linux-gnu-g++/qemu), iOS (no iPhoneOS SDK).
 - Physical two-device validated: none (B-007).
 - Externally validated: none.

@@ -1,35 +1,25 @@
 # State
 
-- Version: 1.0.0 (no tag yet — Linux x86_64 verified, production validation incomplete)
+- Version: 1.0.0 (no release tag; Linux x86_64 verified, cross-platform runtime validation incomplete)
 - Branch: main
-- Last verified code HEAD: `d55aea3` (origin/main synced)
-- Platform: Linux x86_64 (Qt 6.12.1 at `/home/asohishn/Documents/Apps/Qt/6.12/6.12.1/gcc_64`); other platforms not built/runtime-tested.
+- Last verified code HEAD: `fc9ae03` (origin/main synced; later commits are records/docs only)
+- Dependencies: BENC **v2.1.2** (tag `v2.1.2`, `c27d5f0`, container v8 streaming + v7/v6 legacy decrypt); libsecnet **v1.1.3** (tag `v1.1.3`, `8c29cbe`, ABI 2, 78 symbols). Both read-only exports in `/tmp`; CMake pins `find_package(benc 2.1.2 CONFIG)` and `find_package(secnet 1.1.3 CONFIG)`.
 
-## Dependencies (current)
-- BENC **v2.0.0** (tag `v2.0.0`, commit `bc7f688`) — FIPS 203 ML-KEM-512/768/1024, container v7. Built from read-only `git archive HEAD` export to `/tmp/benc-200-inst`; CMake `find_package(benc 2.0.0 CONFIG)` via `BENC_PREFIX`. Legacy Kyber v5/v6 rejected as unsupported. B-004/B-005 RESOLVED.
-- libsecnet **v1.0.3** (tag `v1.0.3` -> `f98b2ba`) — installed `/tmp/sn103-inst`, `secnet::secnet` package (ABI 2, 77 symbols); upstream 27/27 tests; 13/13 Securitor transport tests (async transfer progress/pause/resume/cancel/resume, IPv6 transport, dual-stack discovery), controller live loopback with envelope/ACK. CMake requires >= 1.0.3 and rejects older versions. v1.0.3 carries 1.0.1 security fixes (TLS server_name overread, blocking cancel from last chunk, META length parity, relay accounting, Windows SO_EXCLUSIVEADDRUSE).
+## Runtime-verified (Linux x86_64)
+- Encrypted vault (in-memory SQLite, BENC-sealed snapshot, atomic owner-only writes, fail-closed), documents, workspace (atomic metadata+content transactions, failure-injection rollback), recovery drafts (in-vault sealed, lifecycle-hardened), settings persistence, communication metadata/messages (persist-before-send, ACK-delivered state, dedupe, bounded IDs, revocation gate).
+- BENC v2.1.2: password + hybrid ML-KEM file encryption through streaming file API (container v8, bounded memory, atomic temp+rename); legacy v5/v6/v7 decrypt via bounded memory API (64 MiB legacy cap); 100 MiB roundtrip verified (max RSS ~79 MB); BENC CLI v2.1.2 interop both directions.
+- libsecnet v1.1.3: TLS loopback messaging/files/discovery/relay/pinning, async transfer progress/pause/resume/cancel/resume, IPv6 transport, live two-controller loopback with ACK.
+- Async file ops on worker thread with GUI-thread polling, progress, cancel, lock cancellation; clipboard ownership; auto-lock; Linux Secret Service keyring; QR pairing; SMS `.bct`/SC1 payload layer.
+- Tests: Config A 3/3, B 3/3, C 4/4 (core 49, controller 41, secnet 13, gui_smoke); ASan/UBSan 4/4; CPack TGZ/DEB 1.0.0 + installed smoke; remote CI green 4/4 (run 51204732526).
 
-## Implemented and verified (Linux)
-- Encrypted vault: in-memory SQLite (`:memory:`, no disk WAL/SHM/journal), BENC-sealed v7 snapshot written atomically with owner-only permissions; wrong password/tamper fail closed. Holds settings, recent files, comm metadata + message bodies, workspace hierarchy + sealed file content, vault documents.
-- BENC adapter: password memory API + functional v7 probe, `mlkemAvailable`, ML-KEM keygen/hybrid encrypt-decrypt, key file parse/encode (raw binary + base64), containerInfo (version/mode/mlkemParamSet), legacy-format error mapping. No crypto implemented in Securitor.
-- File encryption: `.bcb`/`.bct` workflows with approval dialog, overwrite refusal, symlink refusal, 64 MiB cap, atomic writes; whole-file in-memory (BENC public API has no streaming/file API — B-006).
-- Workspace: hierarchy + sealed content in vault, atomic metadata+content transactions, failure-injection rollback tests (persist/seal/unseal/SQLite mid-transaction/delete rollback), honest failure reporting; 16 MiB workspace file cap.
-- Editor: TXT/MD/RTF, multi-tab, Markdown preview, search/replace, go-to-line, encoding detection/save (UTF-8/UTF-16LE/BE/Latin-1), line endings, binary rejection, 16 MiB cap, modified-tab close decision, external-change guard.
-- Communication: identities/contacts/conversations/messages in vault; `commSendMessage` via libsecnet when Connected (Queued offline, Failed on error), inbound frames persisted to active conversation, `commRetryMessage` (no duplicate resend, honest refusals), state labels + Retry UI; live two-controller TLS loopback test.
-- Transport: worker-thread libsecnet TLS 1.3 loopback (message/file/discovery/relay auth/pin mismatch/wrong-secret rejection), certificate fingerprint display + verify + pinned connect + reconnect.
-- Security: auto-lock (inactivity + lifecycle), keyring (Linux Secret Service), clipboard ownership tracking (Qt clipboard change releases ownership and cancels auto-clear; editor Ctrl+C/X via `copySecureText`; `ClipboardGuard`), owner-only file permissions for vault/containers/settings/logs, no secrets in logs.
-- SMS payload: fragmentation/reassembly/CRC/duplicate/missing/corruption detection; encrypted `.bct` production and OS SMS bridge NOT_IMPLEMENTED.
-- Packaging: Linux desktop entry/icon + CPack TGZ/DEB; CI workflow config exists (GitHub Actions NOT run remotely).
+## Cross-compiled only (not runtime-validated)
+- Windows x64: `securitor.exe` (mingw-w64, Qt 6.10.2 mingw_64, SQLite 3.45 amalgamation, BENC v2.1.2 static; no libsecnet; Config B mode). Wine runtime hangs.
+- Android: x86_64 APK (`android-build/securitor.apk`, Qt Android 6.12, NDK r30, SQLite 3.45, BENC v2.1.2 static, Keystore keyring branch compiled); arm64 executable. Emulator blocked (incomplete emulator package, no kvm).
+- macOS x86_64: `securitor` Mach-O (osxcross + ld64.lld, MacOSX15.1 SDK, Qt 6.10.2 macOS, SQLite 3.45, BENC static; OpenCV QR off; no libsecnet). No macOS runtime.
+- Secure storage: Linux Secret Service runtime-tested; Windows Credential Manager and Apple Keychain source (syntax-checked for Windows); Android Keystore source (compiled for Android, not runtime-tested).
+- SMS capability response honest (`smsTransportAvailable=false`); no OS SMS bridge.
 
-## Verification (current HEAD with BENC 2.0.0 + secnet 0.2.26)
-- Config A (no deps): build PASS 0 warnings; CTest 3/3.
-- Config B (BENC 2.0.0): build PASS 0 warnings; CTest 3/3.
-- Config C (BENC 2.0.0 + secnet 1.0.3 + OpenCV 4.10): build PASS 0 warnings; CTest 4/4 (core_unit 48, controller_unit 40, secnet_transport 13, gui_smoke); remote CI green 4/4 (run 50987705733); ASan/UBSan 4/4 (re-verify after 1.0.3); CPack TGZ/DEB + installed smoke PASS.
-- CI: GitHub Actions verified 4/4 jobs (run 50929565613).
-- Run notes: exports `LD_LIBRARY_PATH=<Qt>/lib`; tests use `QT_QPA_PLATFORM=offscreen`.
-
-## Blockers / not done
-- B-006: no public BENC streaming/file API → large files (>16 MiB workspace, whole-file FileEncryption) cannot be bounded-memory; no progress/cancellation via memory API progress callback (not invoked upstream).
-- B-007: real two-device LAN validation pending (no second device/network).
-- QR pairing, user-facing PQ key-file UX, Windows/Android/macOS/iOS adapters/packaging, real GitHub Actions run, formal threat model/fuzzing: NOT DONE.
-- B-001/B-002/B-003/B-004/B-005 RESOLVED (see BLOCKERS.md).
+## Blockers
+- B-007 physical two-device LAN validation (no second device/network).
+- Cross-platform runtime validation (Windows Wine hang, Android emulator incomplete/no kvm, no macOS runner, no iOS SDK).
+- Cross-platform libsecnet/OpenSSL artifacts; workspace 16 MiB architectural cap (documented in `docs/WORKSPACE_POLICY.md`); OS SMS bridge deferred.

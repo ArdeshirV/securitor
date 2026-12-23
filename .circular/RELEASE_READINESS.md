@@ -1,9 +1,9 @@
 # Release Readiness
 
-Status: **NOT READY for release candidate** — core implementation and Linux verification are largely complete, but several acceptance criteria remain unverified or externally blocked.
-- Ready (Linux): BENC v2.1.1 integration (ML-KEM API + container v7, legacy rejection), encrypted vault, encrypted workspace with atomic transactions + failure injection, editor workflows, messaging transport integration + retry + live loopback, clipboard ownership/auto-clear, auto-lock, keyring, owner-only permissions, TLS loopback/relay/pinning tests, packaging (TGZ/DEB) locally.
-- Remote GitHub Actions: verified green (run 50919970728: linux-core, linux-full, linux-sanitizers).
-- Open acceptance gaps: B-006 large-file streaming (no BENC public streaming/file API), QR pairing not implemented, user-facing PQ key-file UX not wired, Windows/Android/macOS/iOS adapters and packaging not implemented, real two-device LAN validation pending (B-007), GitHub Actions not run remotely, formal threat model/fuzzing/sanitizer matrix incomplete.
-- Not verified: physical-device validation, real LAN/WAN, cross-platform native runtime.
-- Verified (libsecnet v1.0.3, BENC v2.1.1): Config A 3/3, B 3/3, C 4/4; core_unit 48, controller_unit 40, secnet_transport 13; full Config C ASan/UBSan 4/4; TSan tooling-only failures (races in uninstrumented Qt/libdbus, no Securitor-source frame; full TSan Config C rebuild aborted); encrypted crash recovery + mTLS + revocation gate + async resume; QML smoke clean (built + installed); CPack TGZ/DEB + install smoke PASS; `pairingStateMachine`, `qrCodeRoundTrip`, `pairingControllerWorkflow`, `liveTransportMessagingLoopback`, `largeFileTransferLoopback`, `fileEncryptionOver16MiB`, `mlkemKeyFileHybridWorkflow`, `bencMlkemHybridRoundTrip`.
-- Resolved blockers: B-001..B-005. Open: B-006 (BENC streaming API), B-007 (two-device physical validation). See `.circular/BLOCKERS.md`.
+Status: **IMPLEMENTATION COMPLETE — PRODUCTION VALIDATION INCOMPLETE** (no release tag).
+- Linux x86_64: implementation and automated verification complete against BENC v2.1.2 and libsecnet v1.1.3 — Config A 3/3, B 3/3, C 4/4 (core 49, controller 41, secnet 13, gui_smoke), ASan/UBSan 4/4, CPack TGZ/DEB 1.0.0 + installed smoke, 100 MiB streaming roundtrip (max RSS ~79 MB), remote CI green 4/4 (run 51204732526).
+- Cross-compiled but NOT runtime-validated: Windows x64 (`securitor.exe`), Android x86_64 APK + arm64 executable, macOS x86_64 Mach-O. No cross-platform libsecnet/OpenSSL artifacts.
+- Secure storage: Linux Secret Service runtime-tested; Windows Credential Manager, Apple Keychain and Android Keystore adapters exist in source (compiled for Windows syntax / Android build; not runtime-tested); no plaintext fallback.
+- Open validation: B-007 physical two-device LAN validation; Windows/Android/macOS runtime; iOS SDK absent; OS SMS bridge deferred; workspace 16 MiB architectural cap documented (`docs/WORKSPACE_POLICY.md`).
+- Resolved: B-006 for file encryption (BENC v2.1.2 streaming); B-001..B-005.
+- A release tag is withheld until cross-platform and physical-device validation are available.
