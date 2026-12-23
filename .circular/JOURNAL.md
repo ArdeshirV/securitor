@@ -908,3 +908,7 @@
 
 ## 2026-12-23 — CI green at be71431
 - GitHub Actions run 51259125563 (HEAD be71431): SUCCESS 4/4 jobs.
+
+## 2026-12-23 — Secret hygiene: wipe keyring lookup local
+- `unlockVaultFromKeyring` now zeroes the `secret` QString returned by `Keyring::lookup` on both success and failure paths (previously retained until deallocation).
+- Config C 4/4, 0 warnings.

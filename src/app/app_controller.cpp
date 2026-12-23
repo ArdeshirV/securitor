@@ -2076,8 +2076,12 @@ bool AppController::unlockVaultFromKeyring() {
         emit vaultChanged();
         return false;
     }
-    if (!unlockVault(secret)) return false;
+    if (!unlockVault(secret)) {
+        secret.fill(QChar(0));
+        return false;
+    }
     keyringPassword_ = secret;
+    secret.fill(QChar(0));
     return true;
 }
 
