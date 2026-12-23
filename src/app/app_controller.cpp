@@ -2762,7 +2762,7 @@ bool AppController::encryptFileToAsync(const QString &inputPath, const QString &
     const std::string pw = password.toStdString();
     const std::string keyPath = publicKeyPath.toStdString();
     const bool hybrid = !publicKeyPath.isEmpty();
-    std::thread([state, in, out, pw, keyPath, hybrid, overwriteApproved]() {
+    std::thread([state, in, out, pw, keyPath, hybrid, overwriteApproved]() mutable {
         infrastructure::FileCryptoCallbacks cb;
         cb.progress = [state](uint64_t done, uint64_t total) {
             if (total > 0) state->progressPercent.store(static_cast<int>((done * 100) / total));
@@ -2775,6 +2775,7 @@ bool AppController::encryptFileToAsync(const QString &inputPath, const QString &
         } else {
             r = infrastructure::FileEncryption::encryptFile(in, out, pw, overwriteApproved, cb);
         }
+        wipeSecret(pw);
         state->success = r.ok;
         state->error = QString::fromStdString(r.error);
         state->outputBytes = r.outputBytes;
@@ -2801,7 +2802,7 @@ bool AppController::decryptFileToAsync(const QString &inputPath, const QString &
     const std::string pw = password.toStdString();
     const std::string keyPath = secretKeyPath.toStdString();
     const bool hybrid = !secretKeyPath.isEmpty();
-    std::thread([state, in, out, pw, keyPath, hybrid, overwriteApproved]() {
+    std::thread([state, in, out, pw, keyPath, hybrid, overwriteApproved]() mutable {
         infrastructure::FileCryptoCallbacks cb;
         cb.progress = [state](uint64_t done, uint64_t total) {
             if (total > 0) state->progressPercent.store(static_cast<int>((done * 100) / total));
@@ -2814,6 +2815,7 @@ bool AppController::decryptFileToAsync(const QString &inputPath, const QString &
         } else {
             r = infrastructure::FileEncryption::decryptFile(in, out, pw, overwriteApproved, cb);
         }
+        wipeSecret(pw);
         state->success = r.ok;
         state->error = QString::fromStdString(r.error);
         state->outputBytes = r.outputBytes;

@@ -1,9 +1,37 @@
 # Release Readiness
 
 Status: **IMPLEMENTATION COMPLETE — PRODUCTION VALIDATION INCOMPLETE** (no release tag).
-- Linux x86_64: implementation and automated verification complete against BENC v2.1.2 and libsecnet v1.1.3 — Config A 3/3, B 3/3, C 4/4 (core 49, controller 41, secnet 13, gui_smoke), ASan/UBSan 4/4, CPack TGZ/DEB 1.0.0 + installed smoke, 100 MiB streaming roundtrip (max RSS ~79 MB), remote CI green 4/4 (run 51204732526).
-- Cross-compiled but NOT runtime-validated: Windows x64 (`securitor.exe`), Android x86_64 APK + arm64 executable, macOS x86_64 Mach-O. No cross-platform libsecnet/OpenSSL artifacts.
-- Secure storage: Linux Secret Service runtime-tested; Windows Credential Manager, Apple Keychain and Android Keystore adapters exist in source (compiled for Windows syntax / Android build; not runtime-tested); no plaintext fallback.
-- Open validation: B-007 physical two-device LAN validation; Windows/Android/macOS runtime; iOS SDK absent; OS SMS bridge deferred; workspace 16 MiB architectural cap documented (`docs/WORKSPACE_POLICY.md`).
-- Resolved: B-006 for file encryption (BENC v2.1.2 streaming); B-001..B-005.
-- A release tag is withheld until cross-platform and physical-device validation are available.
+
+## Verified state (2026-12-23, Linux x86_64, Qt 6.12.1)
+- Dependencies: **BENC v2.1.11** (release tag `v2.1.11`, `832b38b`, read-only export `/tmp/benc-2111-inst`);
+  **libsecnet v1.1.8** (`v1.1.8`, ABI 2, `/tmp/sn118-inst`). CMake pins 2.1.11 / 1.1.8.
+- Config A (no deps): 3/3.
+- Config B (BENC 2.1.11): 3/3.
+- Config C (BENC 2.1.11 + libsecnet 1.1.8): 4/4 — core 48+1 skip, controller 41, secnet 14, gui_smoke.
+- ASan + UBSan: 4/4.
+- CI green 4/4 at BENC v2.1.11 + libsecnet v1.1.8 (runs 51248962632, 51249375661, 51245488984).
+- CPack TGZ/DEB 1.0.0 + installed smoke previously verified; 100 MiB streaming roundtrip
+  (max RSS ~79 MB); BENC CLI interop both directions.
+
+## Cross-platform (built, NOT runtime-validated)
+- Windows x64 MinGW `securitor.exe`; Windows Qt-free core tests under Wine (47 pass, 2 skip);
+  Windows controller tests under Wine (36 pass, 5 skip) — static build only, not native Windows.
+- Android x86_64 APK + arm64 executable (emulator blocked: no KVM/incomplete emulator package).
+- macOS x86_64 Mach-O cross-build only.
+- Secure storage: Linux Secret Service runtime-tested; Windows Credential Manager, Apple Keychain,
+  Android Keystore adapters exist in source only.
+
+## Open validation (external infrastructure)
+- B-007: physical two-device LAN validation (no second device/network); procedure in
+  `docs/TWO_DEVICE_VALIDATION.md`.
+- Native Windows/Android/macOS/iOS runtime; iOS SDK absent.
+- OS SMS bridge deferred (BENC `.bct` payload + `SC1|` fragmentation layer implemented).
+- Workspace 16 MiB architectural cap (`docs/WORKSPACE_POLICY.md`).
+
+## Resolved
+- B-001..B-006 (BENC streaming file API in v2.1.11; v8 container; legacy v5/v6/v7 bounded-memory
+  decrypt 64 MiB cap).
+- Message retry bound (5 attempts) with persisted retry count + schema migration.
+- Password copies wiped after use; keyring-held password zeroed.
+
+A release tag is withheld until cross-platform and physical-device validation are available.
