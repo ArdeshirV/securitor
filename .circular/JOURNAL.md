@@ -868,3 +868,6 @@
 
 ## 2026-12-23 — CI green at d1682c3
 - GitHub Actions run 51234078772 (HEAD d1682c3): SUCCESS 4/4 jobs with BENC v2.1.11 + libsecnet v1.1.8.
+
+## 2026-12-23 — Defect fix: password preserved in QML field when dialog cancelled
+- FilesPage approval dialog now clears `passwordField` in `onClosed` so Cancel/Escape/close cannot leave the password in the UI field; previously only the approve path cleared it.

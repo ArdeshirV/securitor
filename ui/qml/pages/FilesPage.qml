@@ -225,6 +225,8 @@ Page {
             title: "Confirm operation"
             modal: true
             standardButtons: Dialog.NoButton
+            // Clear the password whenever the dialog closes, including Cancel/Esc.
+            onClosed: passwordField.text = ""
             ColumnLayout {
                 spacing: 4
                 Repeater {
