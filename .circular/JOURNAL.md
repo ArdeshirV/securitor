@@ -905,3 +905,6 @@
 ## 2026-12-23 — Secret hygiene: async file-op worker wipes captured password
 - Worker lambdas in `encryptFileToAsync`/`decryptFileToAsync` are mutable and wipe their captured password copy (`wipeSecret(pw)`) immediately after the crypto call, before reporting completion; captured password is non-const at the call site.
 - Config C 4/4, 0 warnings.
+
+## 2026-12-23 — CI green at be71431
+- GitHub Actions run 51259125563 (HEAD be71431): SUCCESS 4/4 jobs.
