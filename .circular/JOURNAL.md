@@ -804,3 +804,7 @@
 
 ## 2026-12-22 — CI green at fc9ae03 (macOS cross-build)
 - GitHub Actions run 51204732526 (HEAD fc9ae03): SUCCESS 4/4 jobs.
+
+## 2026-12-22 — Windows test binaries cross-built; Wine runtime probe
+- Cross-built `securitor_core_tests.exe` and `securitor_controller_tests.exe` for Windows (mingw, Qt6Test, BENC static, SQLite amalgamation).
+- Wine run crashes with access violation during `settingsStorePersist` (std::filesystem rename path) and produces unreliable console output; not treated as a Securitor defect without a real Windows environment. Windows runtime remains NOT validated.

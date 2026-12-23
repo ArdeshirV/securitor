@@ -443,3 +443,6 @@ Result: PASS 2/2
 
 ## 2026-12-22 (macOS cross-build)
 - macOS x86_64: `securitor` Mach-O x86_64 built via osxcross + ld64.lld + Qt 6.10.2 macOS + SQLite 3.45 + BENC v2.1.2 static. No runtime validation.
+
+## 2026-12-22 (Windows test exes)
+- Windows core/controller test exes cross-built; Wine run crashes (not validated on Windows).
