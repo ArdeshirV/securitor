@@ -449,3 +449,6 @@ Result: PASS 2/2
 
 ## 2026-12-22 (Android emulator probe)
 - Fresh emulator in /tmp: AVD userdata requires 7.37 GB; insufficient free space; no kvm group. No Android runtime test performed.
+
+## 2026-12-23 (Windows core tests under Wine)
+- Static mingw `securitor_core_tests.exe` under Wine: 47 passed, 0 failed, 2 skipped. Not a native Windows validation; controller tests/GUI not validated.

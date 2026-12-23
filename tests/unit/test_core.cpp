@@ -131,10 +131,6 @@ void CoreTests::settingsStorePersist() {
     s.theme = "light";
     s.fontSize = 20;
     std::string err;
-    std::cerr << "Save err: " << err << std::endl;
-    if (!store.save(s, &err)) {
-        std::cerr << "Save failed: " << err << std::endl;
-    }
     QVERIFY2(store.save(s, &err), err.c_str());
     core::Settings loaded;
     QVERIFY2(store.load(&loaded, &err), err.c_str());

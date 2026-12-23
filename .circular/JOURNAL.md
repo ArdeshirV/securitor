@@ -811,3 +811,9 @@
 
 ## 2026-12-22 — Android emulator runtime probe (blocked)
 - Downloaded fresh emulator zip (~354 MB) into /tmp with symlinked SDK dirs (user SDK untouched); created AVD sec33 with reduced data partition; emulator fails: "Not enough space to create userdata partition. Available: 4933 MB, need 7372 MB" (/tmp tmpfs 7.5G total, /home 6.2G free) and no kvm group access. Cleaned up /tmp artifacts. Android runtime remains NOT validated.
+
+## 2026-12-23 — Windows core unit tests pass under Wine (static build)
+- Removed leftover debug std::cerr from settingsStorePersist test.
+- MinGW runtime-DLL build crashed under Wine inside std::filesystem; a static mingw build (`-DCMAKE_EXE_LINKER_FLAGS=-static`) of the Windows tests runs: `securitor_core_tests.exe` 47 passed, 0 failed, 2 skipped (8674 ms). This exercises the same core code paths on Windows PE (Wine, not native Windows).
+- Windows `securitor_controller_tests.exe` still exits code 2 under Wine (Qt GUI platform init), so controller/GUI runtime remains NOT validated on Windows.
+- Linux Config C 4/4 after test cleanup.
