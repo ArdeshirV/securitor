@@ -44,6 +44,23 @@ cmake -S . -B build \
 ```
 `secnet::secnet` وابستگی OpenSSL خود را منتقل می‌کند؛ حالت جایگزین OpenSSL SSL/Crypto را صریحاً لینک می‌کند. ساخت‌های فعال تست `secnet_transport` را اضافه می‌کنند (TLS 1.3 loopback، پیام و فایل، discovery، relay احراز هویت‌شده، رد secret اشتباه و رد fingerprint نامطابق).
 
+API آداپتور BENC (`src/infrastructure/benc_adapter.*`): `capabilities()` (شامل `mlkemAvailable`)، `encryptMemory`، `decryptMemory`، `encryptString`، `decryptString`، `containerInfo` (گزارش نسخه‌ی کانتینر، حالت، مجموعه‌پارامتر ML-KEM)، `mlkemGenerateKeyPair`، `encryptMemoryHybrid`، `decryptMemoryHybrid`، `parseMlkemKey`، `encodeMlkemKey`.
+
+## بسته‌بندی لینوکس
+```sh
+cmake -S . -B build -DCMAKE_PREFIX_PATH=/path/to/Qt/6.12.1/gcc_64
+cmake --build build -j
+cd build && cpack        # ساخت securitor-<ver>-Linux.tar.gz و .deb (روی سیستم‌های Debian-مانند)
+```
+گزینه‌ی بسته‌ی خودکفا (Qt runtime، ماژول‌های QML و pluginها را همراه می‌کند؛ بدون Qt روی `LD_LIBRARY_PATH` اجرا می‌شود):
+```sh
+cmake -S . -B build-bundle -DCMAKE_PREFIX_PATH=/path/to/Qt/6.12.1/gcc_64 \
+  -DBENC_PREFIX=/path/to/benc-2.1.11/install -DSECNET_PREFIX=/path/to/secnet-1.1.8/install \
+  -DSECURITOR_BUNDLE_QT=ON
+cmake --build build-bundle -j && cd build-bundle && cpack
+```
+بسته‌ها شامل `bin/securitor`، ورودی دسکتاپ (`share/applications/securitor.desktop`) و آیکون هستند. فایل `.deb` وابستگی‌های Qt 6 را فهرست می‌کند؛ Qt مطابق پیشوند build باید روی مقصد نصب باشد.
+
 ## تست‌ها
 `ctest --test-dir build --output-on-failure` اجرا می‌کند:
 - `core_unit` — تست‌های هسته‌ی بدون Qt (تنظیمات، ذخیره‌سازهای SQLite، جستجو، RTF، workspace، ClipboardGuard، logger، مجوزهای فایل، آداپتور BENC/ML-KEM در صورت لینک).
