@@ -474,3 +474,8 @@ Result: PASS 2/2
 
 - Config A 3/3, Config B 3/3, Config C 4/4 (core 48+1 skip, controller 41, secnet 14, gui_smoke), ASan/UBSan 4/4.
 - CI run 51249375661 SUCCESS 4/4 jobs (BENC v2.1.11 + libsecnet v1.1.8).
+
+## 2026-12-23 - CI at fda45b4 (verified HEAD record)
+
+- Run 51287951329 at HEAD fda45b4: SUCCESS 4/4 jobs (linux-core, linux-full, linux-sanitizers, linux-tsan); later commits are docs/records only.
+- Documentation and Circular sync: BENC v2.1.11, libsecnet v1.1.8, honest platform/keyring/threat-model statements, context.json and STATE.md refreshed. No code changes; no fresh local runtime run in this environment.

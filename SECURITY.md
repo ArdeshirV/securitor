@@ -10,8 +10,8 @@
 - Secure erasure cannot be guaranteed on SSDs, flash, or cloud-synced storage; never claim it.
 
 ## Cryptography boundary
-- BENC: content encryption/decryption and container handling (`BencAdapter` verified memory API). FIPS 203 ML-KEM is NOT available in the released BENC version used (B-004); no ML-KEM claims are made. Vault and per-object content sealing use BENC authenticated containers.
-- libsecnet: transport networking (`SecnetTransport`, TLS 1.3 sessions, framing, discovery, authenticated relay, certificate pinning). Securitor does not implement a duplicate network stack.
+- BENC v2.1.11: content encryption/decryption and container handling (`BencAdapter`, verified public memory + streaming file API). FIPS 203 ML-KEM-512/768/1024 is integrated (keygen, hybrid encrypt/decrypt, key files); no FIPS 140/NIST validation claim is made. Vault and per-object content sealing use BENC authenticated containers; File Encryption streams via BENC container v8.
+- libsecnet v1.1.8 (ABI 2): transport networking (`SecnetTransport`, TLS 1.3 sessions, framing, discovery, authenticated relay, certificate pinning, sync + async file transfer). Securitor does not implement a duplicate network stack.
 - Encryption does not authenticate the sender; KEM is not a digital signature. Peer certificate fingerprints are shown and must be verified by the user (TOFU-style trust state).
 - Do not claim Forward Secrecy without a verified session protocol.
 
@@ -32,7 +32,7 @@
 - Vault unlock requires a non-empty password; password buffer zeroed on close/lock.
 - Optional Linux Secret Service keyring integration for remembering the vault password; in-memory copy zeroed on lock. Manual password remains available. Fallback is honest about unavailability.
 - Auto-lock: inactivity timer (configurable minutes, reset on user activity) and immediate lock when the application leaves the active state.
-- Platform-specific secure storage: Linux Secret Service runtime-verified; Windows Credential Manager and Apple Keychain adapters exist in source (not compiled/linked/runtime-tested here); Android Keystore adapter implemented in source via Qt JNI (AES-256-GCM key in AndroidKeyStore, IV+ciphertext in shared prefs; no plaintext fallback) and syntax-checked with NDK clang only. Linux-only runtime verification.
+- Platform-specific secure storage: Linux Secret Service runtime-verified; Windows Credential Manager, Apple Keychain and Android Keystore adapters exist in source (compiled in cross-builds where applicable; not runtime-tested on Windows/Android/macOS/iOS). Linux-only runtime verification.
 
 ## Clipboard
 - Copy/Cut in the editor and `copySecureText` place content on the OS clipboard and track ownership via `ClipboardGuard` (exact-content compare).

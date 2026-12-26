@@ -6,13 +6,13 @@ code paths (`secnet_transport`, `liveTransportMessagingLoopback`,
 `pairingControllerWorkflow`) but do not prove real LAN interoperability.
 
 ## Prerequisites (both devices)
-- Securitor built with `BENC_PREFIX` (BENC 2.1.1) and `SECNET_PREFIX` (libsecnet 1.0.3).
+- Securitor built with `BENC_PREFIX` (BENC 2.1.11) and `SECNET_PREFIX` (libsecnet 1.1.8).
 - Devices on the same LAN (first run), then on two different networks (second run, see "Across networks").
 - TLS certificate/key for the listener (self-signed or local CA) and the CA certificate available on the client.
 - Peer SHA-256 fingerprint exchanged out-of-band (e.g. read aloud / printed) for verification.
 
 ## Procedure
-1. **Unlock** both vaults (password). Confirm `BENC v7` status on the Files page.
+1. **Unlock** both vaults (password). Confirm BENC status on the Files page.
 2. **Listener (Device A)**: Communications page → start listen with cert/key on a LAN port (e.g. 47888). Note its peer SHA-256 fingerprint.
 3. **Client (Device B)**: connect to A's LAN IP/port with the CA cert and server name; verify A's fingerprint via "Verify Fingerprint" and/or "Connect & Pin" with the out-of-band fingerprint. Expect `Connected` on both.
 4. **Pairing**: Device A → "Create Pairing Offer" with advertised host + port; "Save QR" (or copy payload). Device B → "Import QR" (or paste payload) → "Send Pairing Hello". Device A shows `Paired`; Device B receives ACK and shows `Paired`; paired device appears in both lists with endpoint + fingerprint.

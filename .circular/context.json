@@ -1,48 +1,51 @@
 {
   "repository": "ArdeshirV/securitor",
   "branch": "main",
-  "verified_head": "86745ef",
+  "verified_head": "9625c53",
+  "ci_verified_head": "fda45b4",
   "remote_synced": true,
   "dependencies": {
     "BENC": {
       "version": "2.1.11",
       "commit": "832b38b",
       "tag": "v2.1.11",
-      "status": "release export built read-only to /tmp/benc-2111-inst; find_package(benc 2.1.11 CONFIG) pinned; streaming file API + ML-KEM + v7/v6 legacy decrypt verified"
+      "status": "release export built read-only to /tmp/benc-2111-inst; find_package(benc 2.1.11 CONFIG) pinned; streaming file API (container v8) + ML-KEM + v7/v6 legacy decrypt verified"
     },
     "libsecnet": {
       "version": "1.1.8",
-      "commit": "f98b2ba",
+      "commit": "0b5105c",
       "tag": "v1.1.8",
-      "status": "verified export /tmp/sn118-inst; 14/14 Securitor secnet tests pass (TLS message+file, discovery, relay auth, pinning, async transfer)"
+      "status": "verified read-only export /tmp/sn118-inst (upstream 31/31); 14/14 Securitor secnet tests pass (TLS message+file, discovery, relay auth, pinning, async transfer)"
     }
   },
   "configs": {
     "A_no_deps": "3/3 pass",
     "B_benc_2.1.11": "3/3 pass",
     "C_ASan_UBSan": "4/4 pass",
-    "C_benc_2.1.11_secnet_1.1.8": "4/4 pass (core 48+1 skip, controller 41, secnet 14, smoke)"
+    "C_benc_2.1.11_secnet_1.1.8": "4/4 pass (core 48+1 skip, controller 41, secnet 14, smoke)",
+    "ci_run_51287951329": "SUCCESS 4/4 jobs at fda45b4 (linux-core, linux-full, linux-sanitizers, linux-tsan)"
   },
   "implemented": [
     "encrypted vault (in-memory SQLite + BENC snapshot)",
-    "keyring (Linux Secret Service)",
+    "keyring (Linux Secret Service runtime-verified; Windows/Apple/Android adapters in source, cross-compiled where applicable, not runtime-tested)",
     "documents in vault",
     "messages in vault",
     "workspace hierarchy+file contents sealed in vault",
     "workspace metadata+content atomic transactions with failure-injection rollback tests",
     "auto-lock C++",
     "clipboard safe clear guard",
-    "libsecnet transport: TLS/session/message/file/discovery/auth relay/pinning",
+    "libsecnet v1.1.8 transport: TLS/session/message/file/discovery/auth relay/pinning/async transfer",
     "BENC v2.1.11 FIPS 203 ML-KEM adapter + container v8 streaming file API; PQ key-file workflow (generate/encrypt/decrypt hybrid in FileEncryption + controller + FilesPage)",
+    "async file ops with progress/cancel/lock cancellation and secret wiping",
     "commRetryMessage + message state/retry UI",
     "message transport<->conversation model integration (inbound persisted, outbound via transport when Connected, offline queue otherwise; live two-controller loopback verified); commRetryMessage + message state labels/retry UI"
   ],
   "blockers": [
-    "B-006 resolved for file encryption via BENC v2.1.11 streaming (container v8); workspace 16 MiB architectural cap documented in docs/WORKSPACE_POLICY.md",
-    "real 2-device LAN validation",
-    "QR pairing",
-    "platform adapters Windows/Android/macOS/iOS (docs/PLATFORM_SUPPORT.md; only Linux runtime-verified; keyring Linux-guarded)",
-    "real 2-device LAN validation (B-007)"
+    "B-007 real 2-device LAN validation",
+    "platform runtime validation Windows/Android/macOS/iOS (cross-built only; only Linux runtime-verified)",
+    "cross-platform libsecnet/OpenSSL artifacts",
+    "workspace 16 MiB architectural cap documented in docs/WORKSPACE_POLICY.md",
+    "OS SMS bridge deferred"
   ],
-  "next": "Remote CI verified green 3/3 (run 50919970728). Next: platform native builds (Windows/Android/macOS/iOS), physical two-device validation (B-007), Android Keystore adapter; release tag decision for v1.0.0 (Linux-validated scope)."
+  "next": "Dependencies and docs synced to BENC v2.1.11 + libsecnet v1.1.8; CI green 4/4 at fda45b4 (run 51287951329). Remaining: native Windows/Android/macOS/iOS runtime and packaging, physical two-device validation (B-007), independent audit; release tag withheld until then."
 }

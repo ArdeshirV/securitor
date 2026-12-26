@@ -928,3 +928,7 @@
 
 ## 2026-12-23 — CI green at 9625c53
 - GitHub Actions run 51286288245 (HEAD 9625c53): SUCCESS 4/4 jobs. Concurrent commits 86745ef/b8a2d9a wiped relay secret temporaries in peerStartRelay/peerConnectRelay.
+
+## 2026-12-23 — CI green at fda45b4 + documentation/Circular sync
+- GitHub Actions run 51287951329 (HEAD fda45b4, record commit): SUCCESS 4/4 jobs.
+- Documentation/Circular synchronized to BENC v2.1.11 + libsecnet v1.1.8, tag commits `832b38b`/`0b5105c`, upstream 31/31, accurate platform/runtime and threat-model claims. No code or dependency changes; no local runtime re-run (Windows host lacks Qt/WSL).

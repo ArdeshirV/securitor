@@ -3,7 +3,7 @@
 ## Current architecture
 - The vault is an in-memory SQLite database (`:memory:`) whose full serialized image is sealed as one BENC container and written atomically with owner-only permissions.
 - Workspace metadata (`workspace_nodes`) and sealed file contents (`workspace_content`) live inside that single snapshot; every persist re-seals the entire snapshot.
-- Therefore the workspace import cap (16 MiB per file) and the vault's overall size are bounded by the whole-snapshot design, not by BENC's file API. BENC v2.1.1 streaming (container v8) is used for File Encryption (`.bcb`/`.bct`), not for the vault snapshot.
+- Therefore the workspace import cap (16 MiB per file) and the vault's overall size are bounded by the whole-snapshot design, not by BENC's file API. BENC v2.1.11 streaming (container v8) is used for File Encryption (`.bcb`/`.bct`), not for the vault snapshot.
 
 ## Decision
 - **Retain** the 16 MiB workspace file cap for v1.0.x.

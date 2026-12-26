@@ -2,7 +2,7 @@
 
 ## Vault
 - On first start choose a vault password (unlock dialog). Optionally remember it in the system keyring (Linux Secret Service; Windows Credential Manager / Apple Keychain adapters exist in source but were not compiled or tested here).
-- The vault is an in-memory SQLite database sealed by BENC (container v7) and written atomically with owner-only permissions. Wrong password or tampering fails closed.
+- The vault is an in-memory SQLite database sealed by BENC (memory containers v7; File Encryption uses v8 streaming) and written atomically with owner-only permissions. Wrong password or tampering fails closed.
 - Lock manually ("Lock Vault"), on application deactivation, or automatically after inactivity (Settings → auto-lock minutes). Locking clears the clipboard when Securitor owns it.
 
 ## Editor
@@ -20,14 +20,14 @@
 ## File encryption (Files page)
 - Password mode: encrypt/decrypt files to `.bcb` (binary) or `.bct` (text) through BENC. Encrypt/decrypt requires explicit confirmation showing operation, input, output, overwrite approval and plaintext warning.
 - Post-quantum hybrid mode (password + FIPS 203 ML-KEM): generate an ML-KEM-512/768/1024 key pair (base64 key files, owner-only permissions, never overwrites), then Encrypt (PQ) with the public key or Decrypt (PQ) with the secret key.
-- Large files are processed with BENC v2.1 streaming (container v8, bounded memory, atomic output); legacy v5/v6 containers are capped at 64 MiB (memory API); no partial output on failure; output overwrite requires approval; symlink outputs are refused; legacy Kyber v5/v6 containers are rejected as unsupported (re-encrypt with BENC 2.1.1).
+- Large files are processed with BENC v2.1.11 streaming (container v8, bounded memory, atomic output); legacy v5/v6/v7 containers are decrypted via the memory API (64 MiB legacy cap); no partial output on failure; output overwrite requires approval; symlink outputs are refused; legacy Kyber v5/v6 containers are rejected as unsupported (re-encrypt with BENC 2.1.11).
 
 ## Communication and pairing
 - Create a local identity and contacts; conversations store message history encrypted in the vault.
 - Connection: listener (certificate/key, optional mTLS requiring a client certificate and CA) or client connect (CA file, server name; optional pinned fingerprint; optional mTLS client certificate/key). Verify the peer SHA-256 fingerprint out-of-band before trusting.
 - QR pairing: host creates an offer (`SECURITOR-PAIR|v1|host|port|token|expiry`, 120 s TTL, 128-bit one-time token), saves it as a QR PNG (OpenCV) or shares the text payload; guest imports the QR or pastes the payload, connects, and sends the pairing hello; host accepts once and both sides show Paired. Paired devices persist in the vault and can be revoked; revoking the connected peer drops the session and blocks sending until the fingerprint is re-verified.
 - Messaging: send when connected (`SECURITOR-MSG|v1|<id>|<body>`); state progresses Queued → Sending → Sent → Delivered only after the peer ACK (`SECURITOR-ACK|v1|<id>`); failures can be retried; duplicate envelopes are ignored; messages interrupted during crash/session loss return to Queued on unlock.
-- File transfer: Send File / Recv File use libsecnet v1.0.0 async transfer with progress, Pause, Resume, Cancel; completion is reported only after libsecnet COMPLETED (SHA-256 verified), cancelled transfers keep `.part` for a later resumed transfer. 100 MiB loopback verified.
+- File transfer: Send File / Recv File use libsecnet v1.1.8 async transfer with progress, Pause, Resume, Cancel; completion is reported only after libsecnet COMPLETED (SHA-256 verified), cancelled transfers keep `.part` for a later resumed transfer. 100 MiB loopback verified.
 - Discovery: LAN discovery uses libsecnet SNPD (IPv4 broadcast + IPv6 loopback/link-local multicast) and is not authentication — always verify fingerprints/pair.
 
 ## SMS payload (payload layer only)

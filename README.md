@@ -28,7 +28,7 @@ cmake -S . -B build \
   -DCMAKE_PREFIX_PATH=/path/to/Qt/6.12.1/gcc_64 \
   -DBENC_PREFIX=/path/to/benc-2.1.11/install
 ```
-`CMake` requires libsecnet >= 1.0.0 (`find_package(secnet 1.1.8 CONFIG)`); older versions are rejected with a clear warning. `BENC_PREFIX` is the install prefix of the BENC 2.1.11 CMake package (`benc::benc`); `find_package(benc 2.1.11 CONFIG)` is required. Fallback: `BENC_ROOT` pointing at a v2.x source/export (`libbenc/include/benc/benc.h`, `libbenc/dist/native/libbenc.a`), rejected if `BENC_VERSION_MAJOR` is not 2. Without BENC, `BencAdapter` reports `Unavailable` and encryption returns an error. Build BENC 2.1.11 from a read-only `git archive HEAD` export into a temp prefix; never build inside the dependency repository.
+`CMake` requires libsecnet >= 1.1.8 (`find_package(secnet 1.1.8 CONFIG)`); older versions are rejected with a clear warning. `BENC_PREFIX` is the install prefix of the BENC 2.1.11 CMake package (`benc::benc`); `find_package(benc 2.1.11 CONFIG)` is required. Fallback: `BENC_ROOT` pointing at a v2.x source/export (`libbenc/include/benc/benc.h`, `libbenc/dist/native/libbenc.a`), rejected if `BENC_VERSION_MAJOR` is not 2. Without BENC, `BencAdapter` reports `Unavailable` and encryption returns an error. Build BENC 2.1.11 from a read-only `git archive HEAD` export into a temp prefix; never build inside the dependency repository.
 
 Optional libsecnet integration (requires OpenSSL 3.x):
 ```sh
