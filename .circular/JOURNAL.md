@@ -932,3 +932,9 @@
 ## 2026-12-23 â€” CI green at fda45b4 + documentation/Circular sync
 - GitHub Actions run 51287951329 (HEAD fda45b4, record commit): SUCCESS 4/4 jobs.
 - Documentation/Circular synchronized to BENC v2.1.11 + libsecnet v1.1.8, tag commits `832b38b`/`0b5105c`, upstream 31/31, accurate platform/runtime and threat-model claims. No code or dependency changes; no local runtime re-run (Windows host lacks Qt/WSL).
+
+## 2026-12-26 — Native Windows x64 local build + test run
+
+- Built BENC v2.1.11 and libsecnet v1.1.8 natively (MinGW GCC 15.1.0) from read-only `git archive` exports; no dependency repo touched.
+- Built Securitor natively (Qt 6.12.1 mingw_64, SQLite 3.49.1, OpenSSL 3.4.1, Config C: BENC + libsecnet) and ran CTest: 4/4 PASS (core 48+1 skip, controller 40+1 skip, secnet 14/14, gui_smoke).
+- Cert-dependent tests need `openssl` CLI on PATH; initially absent, resolved via Git OpenSSL 4.1.0. Not CI; single local host.

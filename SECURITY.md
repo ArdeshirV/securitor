@@ -32,7 +32,7 @@
 - Vault unlock requires a non-empty password; password buffer zeroed on close/lock.
 - Optional Linux Secret Service keyring integration for remembering the vault password; in-memory copy zeroed on lock. Manual password remains available. Fallback is honest about unavailability.
 - Auto-lock: inactivity timer (configurable minutes, reset on user activity) and immediate lock when the application leaves the active state.
-- Platform-specific secure storage: Linux Secret Service runtime-verified; Windows Credential Manager, Apple Keychain and Android Keystore adapters exist in source (compiled in cross-builds where applicable; not runtime-tested on Windows/Android/macOS/iOS). Linux-only runtime verification.
+- Platform-specific secure storage: Linux Secret Service and Windows Credential Manager runtime-verified; Apple Keychain and Android Keystore adapters exist in source and are not runtime-tested on macOS/iOS/Android.
 
 ## Clipboard
 - Copy/Cut in the editor and `copySecureText` place content on the OS clipboard and track ownership via `ClipboardGuard` (exact-content compare).
@@ -54,4 +54,4 @@
 
 ## Current state
 Security-relevant features implemented and tested on Linux: encrypted vault, BENC-sealed workspace content, keyring, auto-lock, clipboard ownership + auto-clear, TLS transport with pinning/relay auth, owner-only file permissions, encrypted message/document persistence with failure-injection rollback.
-NOT verified or unavailable: real LAN/WAN physical two-device validation, Windows/Android/macOS/iOS native runtime and packaging, workspace streaming beyond 16 MiB (architectural), OS SMS bridge, independent security certification.
+NOT verified or unavailable: real LAN/WAN physical two-device validation, Android/macOS/iOS native runtime, Windows/Android/macOS/iOS packaging, workspace streaming beyond 16 MiB (architectural), OS SMS bridge, independent security certification.

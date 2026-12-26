@@ -1,7 +1,7 @@
 {
   "repository": "ArdeshirV/securitor",
   "branch": "main",
-  "verified_head": "9625c53",
+  "verified_head": "110a9aa",
   "ci_verified_head": "fda45b4",
   "remote_synced": true,
   "dependencies": {
@@ -23,11 +23,12 @@
     "B_benc_2.1.11": "3/3 pass",
     "C_ASan_UBSan": "4/4 pass",
     "C_benc_2.1.11_secnet_1.1.8": "4/4 pass (core 48+1 skip, controller 41, secnet 14, smoke)",
+    "windows_native_local_2026_12_26": "4/4 pass (core 48+1 skip, controller 40+1 skip, secnet 14/14, smoke); MinGW GCC 15.1.0 + Qt 6.12.1 + BENC 2.1.11 + libsecnet 1.1.8 + SQLite 3.49.1 + OpenSSL 3.4.1; openssl CLI from Git required for cert generation",
     "ci_run_51287951329": "SUCCESS 4/4 jobs at fda45b4 (linux-core, linux-full, linux-sanitizers, linux-tsan)"
   },
   "implemented": [
     "encrypted vault (in-memory SQLite + BENC snapshot)",
-    "keyring (Linux Secret Service runtime-verified; Windows/Apple/Android adapters in source, cross-compiled where applicable, not runtime-tested)",
+    "keyring (Linux Secret Service and Windows Credential Manager runtime-verified; Apple/Android adapters in source, not runtime-tested)",
     "documents in vault",
     "messages in vault",
     "workspace hierarchy+file contents sealed in vault",
@@ -42,10 +43,10 @@
   ],
   "blockers": [
     "B-007 real 2-device LAN validation",
-    "platform runtime validation Windows/Android/macOS/iOS (cross-built only; only Linux runtime-verified)",
+    "platform runtime validation Android/macOS/iOS (cross-built only; Linux and Windows x64 runtime-verified)",
     "cross-platform libsecnet/OpenSSL artifacts",
     "workspace 16 MiB architectural cap documented in docs/WORKSPACE_POLICY.md",
     "OS SMS bridge deferred"
   ],
-  "next": "Dependencies and docs synced to BENC v2.1.11 + libsecnet v1.1.8; CI green 4/4 at fda45b4 (run 51287951329). Remaining: native Windows/Android/macOS/iOS runtime and packaging, physical two-device validation (B-007), independent audit; release tag withheld until then."
+  "next": "Dependencies and docs synced to BENC v2.1.11 + libsecnet v1.1.8; CI green 4/4 at fda45b4 (run 51287951329); native Windows x64 local CTest 4/4 on 110a9aa (2026-12-26). Remaining: Android/macOS/iOS runtime, Windows/Android/macOS/iOS packaging, physical two-device validation (B-007), independent audit; release tag withheld until then."
 }

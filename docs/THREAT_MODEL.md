@@ -1,7 +1,6 @@
 # Threat Model (focused review, updated 2026-12-23)
 
-Scope: Securitor Linux x86_64 implementation against verified dependencies
-(BENC v2.1.11, libsecnet v1.1.8, Qt 6.12.1). Not a formal certification.
+Scope: Securitor Linux x86_64 and Windows x64 MinGW (local run 2026-12-26) implementations against verified dependencies (BENC v2.1.11, libsecnet v1.1.8, Qt 6.12.1). Not a formal certification.
 Platform coverage matrix: `docs/PLATFORM_SUPPORT.md`.
 
 ## Assets
@@ -36,7 +35,8 @@ Platform coverage matrix: `docs/PLATFORM_SUPPORT.md`.
 - Memory zeroization of plaintext `std::string`/`std::vector` in file encryption is best-effort (pages may persist); secure erasure cannot be guaranteed on SSDs/flash (never claimed).
 - File Encryption uses BENC v2.1.11 streaming (container v8, bounded memory, per-chunk MAC, atomic temp+rename); legacy v4-v7 containers decrypt through the whole-buffer memory API (64 MiB legacy cap). Workspace remains 16 MiB because the vault is one sealed SQLite snapshot (`docs/WORKSPACE_POLICY.md`).
 - Clipboard content encryption workflow not implemented (only auto-clear); OS clipboard managers may retain copies.
-- Secure storage: Linux Secret Service runtime-verified; Windows Credential Manager, Apple Keychain and Android Keystore adapters exist in source (compiled in cross-builds where applicable; not runtime-tested on Windows/Android/macOS/iOS). Only Linux runtime-verified.
+- Secure storage: Linux Secret Service and Windows Credential Manager runtime-verified; Apple Keychain and Android Keystore adapters exist in source (compiled in cross-builds where applicable; not runtime-tested on macOS/iOS/Android).
+- Windows x64: POSIX owner-only file permission enforcement is compiled out (`_WIN32`); Windows ACL handling is pending.
 - Real two-device LAN/WAN validation pending (B-007); loopback only.
 - Auto-lock timer is an in-process QTimer; a blocked UI thread delays lock.
 - Local `SECURITOR_CONFIG_DIR` env override selects config/vault directory and log location (test/portable use); a hostile local environment can redirect it.

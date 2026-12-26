@@ -479,3 +479,10 @@ Result: PASS 2/2
 
 - Run 51287951329 at HEAD fda45b4: SUCCESS 4/4 jobs (linux-core, linux-full, linux-sanitizers, linux-tsan); later commits are docs/records only.
 - Documentation and Circular sync: BENC v2.1.11, libsecnet v1.1.8, honest platform/keyring/threat-model statements, context.json and STATE.md refreshed. No code changes; no fresh local runtime run in this environment.
+
+## 2026-12-26 — native Windows x64 local build
+
+- Native Windows x64, MinGW-w64 GCC 15.1.0, Qt 6.12.1 (mingw_64), Ninja, SQLite 3.49.1, OpenSSL 3.4.1, BENC v2.1.11 (mingw build from read-only tag export), libsecnet v1.1.8 (mingw build from read-only tag export).
+- Test certs require an `openssl` CLI on PATH (`C:\Program Files\Git\usr\bin\openssl.exe`, OpenSSL 4.1.0); without it controller/secnet cert tests fail at cert generation only.
+- CTest 4/4 PASS: `core_unit` 48 passed / 1 skipped (`qrCodeRoundTrip`: OpenCV QR not built), `controller_unit` 40 passed / 1 skipped (`symlinkOutputRefused`: Windows link is shortcut), `secnet_transport` 14/14, `gui_smoke` PASS.
+- `securitor.exe --version` -> `Securitor 1.0.0`. Not a CI run; single-host local run.

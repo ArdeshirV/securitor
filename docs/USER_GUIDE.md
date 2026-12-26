@@ -1,7 +1,7 @@
 # Securitor User Guide (v1.0.0, Linux x86_64 verified)
 
 ## Vault
-- On first start choose a vault password (unlock dialog). Optionally remember it in the system keyring (Linux Secret Service; Windows Credential Manager / Apple Keychain adapters exist in source but were not compiled or tested here).
+- On first start choose a vault password (unlock dialog). Optionally remember it in the system keyring (Linux Secret Service; Windows Credential Manager runtime-tested on Windows x64; Apple Keychain adapter exists in source, not runtime-tested).
 - The vault is an in-memory SQLite database sealed by BENC (memory containers v7; File Encryption uses v8 streaming) and written atomically with owner-only permissions. Wrong password or tampering fails closed.
 - Lock manually ("Lock Vault"), on application deactivation, or automatically after inactivity (Settings → auto-lock minutes). Locking clears the clipboard when Securitor owns it.
 

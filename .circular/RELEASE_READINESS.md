@@ -13,18 +13,20 @@ Status: **IMPLEMENTATION COMPLETE — PRODUCTION VALIDATION INCOMPLETE** (no rel
 - CPack TGZ/DEB 1.0.0 + installed smoke previously verified; self-contained Qt bundle built/installed/smoked in CI;
   100 MiB streaming roundtrip (max RSS ~79 MB); BENC CLI interop both directions.
 
+## Native Windows x64 local run (2026-12-26, MinGW GCC 15.1.0, Qt 6.12.1)
+- Config C (BENC v2.1.11 + libsecnet v1.1.8 built from read-only tag exports, SQLite 3.49.1, OpenSSL 3.4.1): CTest 4/4 — core 48+1 skip, controller 40+1 skip, secnet 14/14, gui_smoke. Requires `openssl` CLI on PATH for test certs.
+- Not a CI run; single local host. Windows packaging NOT_DONE. Earlier Wine results are historical.
+
 ## Cross-platform (built, NOT runtime-validated)
-- Windows x64 MinGW `securitor.exe`; Windows Qt-free core tests under Wine (47 pass, 2 skip);
-  Windows controller tests under Wine (36 pass, 5 skip) — static build only, not native Windows.
 - Android x86_64 APK + arm64 executable (emulator blocked: no KVM/incomplete emulator package).
 - macOS x86_64 Mach-O cross-build only.
-- Secure storage: Linux Secret Service runtime-tested; Windows Credential Manager, Apple Keychain,
+- Secure storage: Linux Secret Service and Windows Credential Manager runtime-tested; Apple Keychain,
   Android Keystore adapters exist in source only (compiled where applicable, not runtime-tested).
 
 ## Open validation (external infrastructure)
 - B-007: physical two-device LAN validation (no second device/network); procedure in
   `docs/TWO_DEVICE_VALIDATION.md`.
-- Native Windows/Android/macOS/iOS runtime; iOS SDK absent.
+- Native Android/macOS/iOS runtime; iOS SDK absent.
 - OS SMS bridge deferred (BENC `.bct` payload + `SC1|` fragmentation layer implemented).
 - Workspace 16 MiB architectural cap (`docs/WORKSPACE_POLICY.md`).
 
